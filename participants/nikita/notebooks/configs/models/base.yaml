@@ -1,0 +1,3 @@
+# The shared competition dimensions are inherited without duplication.
+input_size: 112
+output_size: 2

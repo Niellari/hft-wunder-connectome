@@ -1,0 +1,12 @@
+defaults:
+  - /workflow
+  - _self_
+
+hydra:
+  searchpath:
+    - pkg://hft.configs
+
+outputs:
+  artifact: artifacts/nikita/gru-v1
+  report: outputs/nikita/gru-v1-validation.json
+  submission: participants/nikita/submissions/gru-v1.zip

@@ -1,0 +1,44 @@
+from pathlib import Path
+
+import pytest
+from omegaconf import OmegaConf
+
+
+def test_repeated_composition_from_another_cwd(tmp_path, monkeypatch):
+    from hft.configuration import compose_notebook_config, resolve_path
+
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.chdir(tmp_path)
+    for version, size in [("v1", 128), ("v2", 64)]:
+        cfg = compose_notebook_config(
+            root / "src/hft/configs",
+            "workflow",
+            project_root=root,
+            overrides=[f"models/gru@model={version}"],
+        )
+        assert cfg.model.hidden_size == size
+        assert cfg.model.input_size == 112
+        assert cfg.model.output_size == 2
+        assert resolve_path(Path(cfg.project_root), cfg.data.train) == root / "data/train.parquet"
+    existing = OmegaConf.load(root / "participants/nikita/notebooks/configs/analysis_baseline.yaml")
+    assert existing.baseline_onnx == "data/baseline.onnx"
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("epochs", 0),
+        ("epochs", True),
+        ("chunk_length", 0),
+        ("learning_rate", float("nan")),
+        ("learning_rate", 0),
+        ("weight_decay", -1),
+        ("gradient_clip", float("inf")),
+        ("seed", True),
+    ],
+)
+def test_training_config_invalid_values(key, value):
+    from hft.models.training import TrainingConfig
+
+    with pytest.raises(ValueError):
+        TrainingConfig.from_config({key: value})

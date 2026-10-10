@@ -1,5 +1,35 @@
 # Alfa Connectome: ML competition by Wunder Fund
 
+## Обучение и оценка моделей в `hft`
+
+Реализован общий контракт `BaseModel`: `fit`, потоковый `predict`, `save`,
+`load`, `create_predictor`. Первый адаптер — обучаемая PyTorch GRU.
+Пошаговый предиктор хранит собственную память и сбрасывает её между `seq_ix`.
+LSTM, tsai, бустинги и ансамбли пока не реализованы.
+
+Из корня репозитория:
+
+```sh
+uv sync --locked
+uv run python -m hft.scripts.train.train data.max_sequences=1
+uv run python -m hft.scripts.validate.validate data.max_sequences=1
+uv run python -m hft.scripts.evaluate.evaluate data.max_sequences=1
+uv run python -m hft.scripts.build_submission.build_submission
+```
+
+Скрипты используют `data/train.parquet` и `data/valid.parquet`; пути можно
+переопределить в Hydra. Для `validate` и `evaluate` укажите разные
+`outputs.report`, если запускаете оба: существующие файлы не перезаписываются.
+`data.max_sequences=1` ограничивает запуск одной полной последовательностью.
+Без этого параметра обучение и оценка используют весь выбранный датасет.
+
+Сборщик создаёт ZIP с автономным `solution.py`, ONNX-моделью и метаданными,
+затем проверяет архив в отдельном процессе. Проверка на Windows не доказывает
+соблюдение времени полного скрытого теста или совместимость с Linux.
+
+Контракты, конфиги, команды и пример ноутбука:
+[работа с моделями](docs/model_workflows.md).
+
 Predict `t0` and `t1`, two indicators of future price movements of instrument
 `i0`, from the L11 book-feature representation, trade and additional features.
 
@@ -38,23 +68,19 @@ See [METRIC.md](METRIC.md) for the full scoring reference.
 - `datasets/train.parquet`: labeled training sequences.
 - `datasets/valid.parquet`: labeled validation sequences with `is_scored`.
 - `datasets/valid_mask.parquet`: the validation mask as a separate table.
-- `utils.py`: callback types and input-column definitions.
+- `src/hft/utils.py`: callback types, input-column definitions and official scoring.
 - `METRIC.md`: scoring specification and reference functions.
-- `baseline/`: ready-to-run stateful ONNX baseline (inference only).
+- `src/hft/solution.py`: original inference-only baseline wrapper; its ONNX weights are external.
 - `docs/`: competition website documentation.
 
 ## Baseline
 
-The included vanilla GRU baseline scores **0.617052 WP** on the complete
-validation set. It runs statefully on CPU with one ONNX Runtime compute thread.
-
-```bash
-python baseline/solution.py --validation datasets/valid.parquet
-```
-
-The baseline contains only inference code and an ONNX model. A ready-to-upload
-archive is provided as `baseline/baseline_submission.zip`; no training code or
-training checkpoint is included.
+The competition starterpack reports **0.617052 WP** for its vanilla GRU
+baseline on complete validation. That score has not been reproduced here.
+Its original wrapper is preserved in `src/hft/solution.py`; it expects external
+`baseline.onnx` beside the wrapper. This repository does not bundle the
+starterpack weights or submission ZIP. The new trainable GRU is a separate
+implementation; its training procedure and score do not reproduce that baseline.
 
 ## Submission
 

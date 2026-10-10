@@ -1,0 +1,17 @@
+defaults:
+  - data: connectome
+  - training: default
+  - models/gru@model: v1
+  - _self_
+
+project_root: .
+outputs:
+  artifact: artifacts/gru-v1
+  report: outputs/gru-v1-validation.json
+  submission: outputs/gru-v1-submission.zip
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: outputs/hydra/${now:%Y-%m-%d}/${now:%H-%M-%S}
