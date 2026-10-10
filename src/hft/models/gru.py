@@ -86,21 +86,21 @@ class GRUModel(BaseModel):
     def predict(self, data: Iterable[SequenceBatch]):
         runtime = self.create_predictor()
         seen = set()
-        with torch.inference_mode():
-            for batch in data:
-                batch.validate()
-                if batch.seq_ix in seen:
-                    raise ValueError("duplicate sequence ID")
-                seen.add(batch.seq_ix)
-                runtime.reset()
-                predictions = np.empty((len(batch.steps), 2), np.float32)
+        for batch in data:
+            batch.validate()
+            if batch.seq_ix in seen:
+                raise ValueError("duplicate sequence ID")
+            seen.add(batch.seq_ix)
+            runtime.reset()
+            predictions = np.empty((len(batch.steps), 2), np.float32)
+            with torch.inference_mode():
                 for start in range(0, len(batch.steps), 512):
                     features = torch.from_numpy(batch.features[start : start + 512].copy())[None]
                     output, runtime.hidden = runtime.network(features, runtime.hidden)
                     predictions[start : start + len(features[0])] = output[0].numpy()
-                if not np.isfinite(predictions).all():
-                    raise ValueError("model produced nonfinite predictions")
-                yield PredictionBatch(batch, predictions)
+            if not np.isfinite(predictions).all():
+                raise ValueError("model produced nonfinite predictions")
+            yield PredictionBatch(batch, predictions)
 
     def fit(self, train_data, *, val_data=None, training: TrainingConfig):
         from hft.evaluation import evaluate

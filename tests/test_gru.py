@@ -27,3 +27,23 @@ def test_unfitted_model_rejects_prediction():
 
     with pytest.raises(ValueError, match="fit|load"):
         GRUModel().create_predictor()
+
+
+def test_suspended_prediction_iterator_preserves_caller_autograd(write_sequences):
+    from hft.data import SequenceDataset
+    from hft.models import GRUModel, TrainingConfig
+
+    data = SequenceDataset(write_sequences(ids=(11,)))
+    model = GRUModel(hidden_size=2, num_layers=1).fit(
+        data, training=TrainingConfig(chunk_length=1000)
+    )
+    iterator = model.predict(data)
+    previous_modes = torch.is_grad_enabled(), torch.is_inference_mode_enabled()
+    try:
+        next(iterator)
+        assert (torch.is_grad_enabled(), torch.is_inference_mode_enabled()) == previous_modes
+        tensor = torch.ones(2, requires_grad=True)
+        tensor.square().sum().backward()
+        torch.testing.assert_close(tensor.grad, torch.full((2,), 2.0))
+    finally:
+        iterator.close()
