@@ -94,3 +94,5 @@ uv run ruff format .
 
 Добавляйте зависимости через `uv add <package>` и сохраняйте изменения
 `pyproject.toml` и `uv.lock` вместе в Git.
+
+## Изучай Roadmap
