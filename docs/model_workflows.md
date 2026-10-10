@@ -1,0 +1,159 @@
+# Обучение, оценка и submission
+
+Первый этап поддерживает PyTorch GRU. Математические ячейки берутся из
+`torch.nn.GRU`, выходная голова — `Linear(hidden_size, 2)`. Два слоя и 128
+скрытых компонент — параметры v1; v2 использует 64 компоненты. Это новая
+обучаемая модель, а не восстановленное обучение ONNX baseline.
+
+## Общий контракт
+
+`BaseModel.fit(train_data, val_data=None, training=...)` обучает модель и
+возвращает её. Источники train и validation должны поддерживать повторный обход.
+`SequenceDataset` читает Parquet по одной полной последовательности, не
+загружая весь датасет. Батч в терминах проекта — один `seq_ix` из 20 000 строк.
+
+`model.predict(data)` возвращает итератор `PredictionBatch`. В каждом элементе
+есть `sequence` и `predictions` формы `(20000, 2)`, включая прогрев.
+Собирать все предсказания большого датасета в один массив не требуется.
+
+`model.create_predictor()` создаёт независимый снимок весов и памяти.
+`predictor.predict_step(features)` принимает `(112,)` и возвращает `(2,)`;
+`predictor.reset()` начинает новую последовательность. Изменение исходной
+модели через fit не изменяет уже созданный предиктор.
+
+`save(path)` сохраняет новую или пустую директорию артефакта; `GRUModel.load`
+или `load_model(path)` восстанавливает веса. Необученную модель сохранять
+и использовать для предсказаний нельзя.
+
+## Конфигурация Hydra
+
+Общие конфиги установлены вместе с `hft`:
+
+```text
+configs/workflow.yaml
+configs/data/connectome.yaml
+configs/training/default.yaml
+configs/models/base.yaml
+configs/models/gru/base.yaml
+configs/models/gru/v1.yaml
+configs/models/gru/v2.yaml
+```
+
+Композиция идёт от общей базы через базу семейства к версии. Версии содержат
+только отличия. Выбранная модель находится в `cfg.model`:
+
+```sh
+uv run python -m hft.scripts.train.train "models/gru@model=v2" data.max_sequences=1
+```
+
+Посмотреть итоговый конфиг без обучения:
+
+```sh
+uv run python -m hft.scripts.train.train --cfg job
+```
+
+Конфиг участника может добавлять `pkg://hft.configs` в `hydra.searchpath`,
+переопределяя локальные версии. Ядро не знает структуры participants.
+Все относительные пути данных и артефактов отсчитываются от `project_root`,
+а не от директории YAML. Скрипты по умолчанию запускаются из корня репозитория;
+из другой директории передавайте `project_root` явно. В ноутбуке helper получает
+этот корень аргументом.
+
+## Пример ноутбука
+
+```python
+from pathlib import Path
+from hydra.utils import instantiate
+from hft.configuration import compose_notebook_config, resolve_path
+from hft.data import SequenceDataset
+from hft.evaluation import evaluate
+from hft.models import TrainingConfig, load_model
+
+project_root = next(
+    p for p in (Path.cwd(), *Path.cwd().parents)
+    if (p / "pyproject.toml").is_file() and (p / "src/hft").is_dir()
+)
+cfg = compose_notebook_config(
+    project_root / "participants/nikita/notebooks/configs",
+    "model",
+    project_root=project_root,
+    overrides=["data.max_sequences=1", "model.hidden_size=16"],
+)
+train = SequenceDataset(resolve_path(project_root, cfg.data.train), max_sequences=1)
+valid = SequenceDataset(resolve_path(project_root, cfg.data.valid), max_sequences=1)
+model = instantiate(cfg.model)
+model.fit(train, val_data=valid, training=TrainingConfig.from_config(cfg.training))
+model.save(resolve_path(project_root, cfg.outputs.artifact))
+loaded = load_model(resolve_path(project_root, cfg.outputs.artifact))
+
+# Только одна выбранная последовательность собирается в NumPy.
+batch = next(loaded.predict(valid))
+predictions = batch.predictions
+targets = batch.sequence.targets
+report = evaluate(loaded, valid, split="valid", max_sequences=1)
+report
+```
+
+При повторном эксперименте задавайте новый `outputs.artifact`: существующий
+непустой артефакт не перезаписывается. Предсказания не обрезаются; обрезка
+до `[-2, 2]` применяется только внутри официальной метрики.
+
+## Обучение и метрика
+
+Обучение использует AdamW и MSE по исходным таргетам. Последовательность
+обрабатывается соседними фрагментами `training.chunk_length`. Память между
+ними переносится, история градиентов обрывается через detach. Шаги 0–98
+влияют на память, но исключаются из loss. Между последовательностями память
+сбрасывается. Каждый fit начинает обучение заново с заданным seed.
+
+Если validation включён, после каждой эпохи рассчитывается глобальная метрика
+и восстанавливаются веса лучшей эпохи. Без validation сохраняется последняя.
+Артефакт предназначен для инференса: продолжение состояния оптимизатора
+и early stopping пока не реализованы.
+
+Официальная оценка выбирает `need_prediction & is_scored`, объединяет
+взвешенные моменты по всем последовательностям и усредняет две корреляции
+по таргетам. Средние корреляции отдельных последовательностей не используются.
+Внешняя маска сопоставляется по `(seq_ix, step_in_seq)`; при наличии встроенной
+маски значения должны совпасть. Для диагностической оценки train явно задайте:
+
+```sh
+uv run python -m hft.scripts.evaluate.evaluate data.split=train data.scoring_policy=need_prediction data.max_sequences=1 outputs.report=outputs/train-diagnostic.json
+```
+
+## Полный запуск одной экспериментальной версии
+
+```sh
+uv sync --locked
+uv run python -m hft.scripts.train.train data.max_sequences=1 outputs.artifact=artifacts/experiment-01
+uv run python -m hft.scripts.validate.validate data.max_sequences=1 outputs.artifact=artifacts/experiment-01 outputs.report=outputs/experiment-01-valid.json
+uv run python -m hft.scripts.build_submission.build_submission outputs.artifact=artifacts/experiment-01 outputs.submission=outputs/experiment-01.zip
+```
+
+`data.max_sequences=1` — проверка на одной последовательности, а не полный
+validation score. Уберите ограничение для полного эксперимента. CUDA можно
+выбрать через `training.device=cuda`, если она доступна; submission работает на CPU.
+
+Артефакт содержит `manifest.json`, `resolved_config.yaml` и CPU `model.pt`.
+Формат манифеста — версия 1; поддерживаемый kind — gru. Сохраняются архитектура,
+порядок признаков/таргетов, конфиг, seed и история эпох. Загружается state_dict
+через `weights_only=True`, а не произвольный объект Python.
+
+ZIP содержит только `solution.py`, `model.onnx` и `deployment.json`. Модель
+экспортируется на один шаг с явным входом hidden; PyTorch и ONNX сравниваются
+с допусками float32. Распакованный callback запускается независимо, проверяются
+прогрев, сброс памяти, повторяемость и размер до 20 000 000 байт.
+В сообщении сборщика есть численная погрешность и скорость проверочного прогона.
+Это не измерение всего скрытого теста; запуск в целевой Linux-среде также
+нужно проверять отдельно. Для экспорта выбран проверенный legacy-экспортёр
+PyTorch; его предупреждение об устаревании известно.
+
+## Следующие адаптеры
+
+LSTM, tsai, CatBoost, XGBoost, LightGBM и ансамбли ещё не реализованы.
+Они будут соблюдать тот же контракт модели. Stacking располагается в
+`ensembles/`, но реализует BaseModel и выбирается через группу models/stacking.
+Конфиг ансамбля подключает версии компонентов через Hydra defaults с отдельными
+packages; параметры компонентов не копируются целиком.
+Метамодель должна обучаться на out-of-fold предсказаниях с разбиением по seq_ix.
+Официальный validation не используется для обучения метамодели.

@@ -1,325 +1,346 @@
-# Model Workflows Implementation Plan
+# План реализации обучения, оценки и сборки моделей
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Для исполнителей-агентов:** ОБЯЗАТЕЛЬНЫЙ НАВЫК: использовать superpowers:subagent-driven-development (рекомендуемый вариант навыка) или superpowers:executing-plans для последовательного выполнения задач этого плана. Для отслеживания шагов используются флажки (`- [ ]`).
 
-**Goal:** Train and save a GRU through a reusable model contract, evaluate the
-saved artifact with the official metric, and build an independent submission.
+**Цель:** Обучить и сохранить GRU через общий контракт модели, оценить
+сохранённую модель по официальной метрике и собрать автономный submission.
 
-**Architecture:** A re-iterable sequence source feeds a model adapter and a
-streaming evaluator. A separate predictor owns sequence state. Hydra composes
-shared and participant configs; the builder exports and independently checks
-an ONNX runtime without packaging the training stack.
+**Архитектура:** Источник последовательностей с возможностью повторного обхода
+передаёт данные адаптеру модели и потоковому оценщику. Отдельный объект
+предсказания хранит состояние последовательности. Hydra объединяет общие
+конфиги и конфиги участника; сборщик экспортирует и независимо проверяет
+ONNX-инференс, не включая в архив средства обучения.
 
-**Tech Stack:** Python >=3.11, uv, NumPy, PyArrow, PyTorch, Hydra 1.3,
-OmegaConf 2.3, ONNX, ONNX Runtime, pytest and Ruff.
+**Технологии:** Python >=3.11, uv, NumPy, PyArrow, PyTorch, Hydra 1.3,
+OmegaConf 2.3, ONNX, ONNX Runtime, pytest и Ruff.
 
-**Spec:** [Approved design](../specs/2026-10-10-model-workflows-design.md)
+**Спецификация:** [Согласованная архитектура](../specs/2026-10-10-model-workflows-design.md)
 
-## Global Constraints
+## Общие ограничения
 
-- Preserve public exports and scoring behavior in hft.utils.
-- Keep solution.py under src/hft; do not introduce a repository-root solution.py, baseline/ directory or cli/ directory.
-- Common code never imports participants or assumes Nikita.
-- All relative data/artifact paths resolve against an explicit repository root.
-- Use uv and update pyproject.toml and uv.lock together for dependencies.
-- Work on a thematic branch; preserve unrelated user changes.
-- Defaults: 112 inputs, 128 hidden units, two layers, dropout 0.
-- Training uses AdamW and raw-target MSE; warm-up is excluded from loss.
-- Sequence length is 20,000; warm-up is steps 0 through 98.
-- The scoring mask is need_prediction AND is_scored.
-- Reject archives over 20,000,000 bytes; refuse existing submission files.
-- Target environment: Linux Python 3.11, 1 vCPU, 16 GB RAM, no internet and 60 minutes for the entire hidden test.
-- No full-dataset training or benchmark is required for implementation verification.
-- LSTM, tsai, boosting and ensembles are future deliveries, not first-stage adapters.
+- Сохранить публичные экспорты и поведение расчёта метрики в hft.utils.
+- Оставить solution.py внутри src/hft; не создавать solution.py в корне репозитория, директорию baseline/ или cli/.
+- Общий код не импортирует participants и не предполагает работу только с Никитой.
+- Все относительные пути к данным и артефактам разрешаются относительно явно заданного корня репозитория.
+- Использовать uv; при изменении зависимостей обновлять pyproject.toml и uv.lock вместе.
+- Работать в тематической ветке; сохранять посторонние изменения пользователя.
+- Параметры по умолчанию: 112 входов, 128 скрытых компонент, два слоя, dropout 0.
+- Обучение использует AdamW и MSE по исходным таргетам; прогрев исключается из функции потерь.
+- Длина последовательности — 20 000; прогрев — шаги с 0 по 98 включительно.
+- Маска оценки — need_prediction AND is_scored.
+- Отклонять архивы размером более 20 000 000 байт; не перезаписывать существующие submission-файлы.
+- Целевая среда: Linux Python 3.11, 1 vCPU, 16 ГБ RAM, без интернета; 60 минут на весь скрытый тест.
+- Для проверки реализации не требуется обучение или измерение скорости на полном датасете.
+- LSTM, tsai, бустинги и ансамбли относятся к следующим этапам, а не к адаптерам первого этапа.
 
-## Review Focus
+## На что обратить внимание при проверке
 
-1. A failed generator halfway through evaluation must not publish a success report (Task 3).
-2. Empty datasets and epoch iterators must fail instead of saving an untrained artifact (Task 4).
-3. Nested manifest filenames must not escape the selected artifact directory (Task 4).
-4. Invocation and output paths containing spaces must work in subprocess checks (Task 6).
-5. Invalid submission order must be rejected without silently advancing stored state (Task 6).
+1. Если генератор падает во время оценки, отчёт об успешной оценке не должен сохраняться (задача 3).
+2. Пустые датасеты и итераторы эпох должны приводить к ошибке, а не к сохранению необученной модели (задача 4).
+3. Вложенные имена файлов в манифесте не должны позволять выходить за пределы выбранной директории артефакта (задача 4).
+4. Пути запуска и выходных файлов с пробелами должны работать при проверках в отдельном процессе (задача 6).
+5. Неверный порядок вызовов submission должен отклоняться без скрытого изменения сохранённого состояния (задача 6).
 
-## File map and public types
+## Файлы и публичные типы
 
-All paths below are relative to the repository root. Leave unrelated files
-untouched. Existing script placeholders are completed in their current locations.
+Все пути ниже указаны относительно корня репозитория. Посторонние файлы
+не менять. Существующие заготовки скриптов реализовать на их текущих местах.
 
-- `src/hft/data/datasets.py`: SequenceBatch, SequenceDataset, input validation.
-- `src/hft/data/masks.py`: external-mask alignment by keys.
+- `src/hft/data/datasets.py`: SequenceBatch, SequenceDataset, проверка входных данных.
+- `src/hft/data/masks.py`: сопоставление внешней маски по ключам.
 - `src/hft/models/base.py`: BaseModel, BasePredictor, PredictionBatch.
-- `src/hft/models/training.py`: TrainingConfig, EpochRecord, GRU training helpers.
+- `src/hft/models/training.py`: TrainingConfig, EpochRecord, вспомогательная логика обучения GRU.
 - `src/hft/models/gru.py`: GRUNetwork, GRUModel, GRUPredictor.
-- `src/hft/models/artifacts.py`: versioned manifests and explicit load_model.
-- `src/hft/evaluation/evaluator.py`: EvaluationReport and streaming evaluate.
-- `src/hft/configuration.py`: compose_notebook_config and relative path handling.
-- `src/hft/configs/`: installed shared configuration groups.
-- `src/hft/scripts/workflows.py`: application functions called by thin scripts.
-- `src/hft/submission/export.py`: GRU single-step ONNX export and comparison.
-- `src/hft/submission/runtime.py`: independent generated solution runtime.
-- `src/hft/submission/builder.py`: archive construction and isolated verification.
-- `src/hft/submission/check_runtime.py`: stdlib/NumPy callback check harness.
-- `tests/`: contract, data, training, scoring, configuration and deployment tests.
+- `src/hft/models/artifacts.py`: манифесты с версией формата и явная функция load_model.
+- `src/hft/evaluation/evaluator.py`: EvaluationReport и потоковая функция evaluate.
+- `src/hft/configuration.py`: compose_notebook_config и обработка относительных путей.
+- `src/hft/configs/`: общие группы конфигурации, входящие в устанавливаемый пакет.
+- `src/hft/scripts/workflows.py`: функции приложения, вызываемые короткими скриптами.
+- `src/hft/submission/export.py`: экспорт одного шага GRU в ONNX и сравнение результатов.
+- `src/hft/submission/runtime.py`: автономный код исполнения генерируемого решения.
+- `src/hft/submission/builder.py`: сборка архива и проверка в изолированной среде.
+- `src/hft/submission/check_runtime.py`: проверка callback с использованием стандартной библиотеки и NumPy.
+- `tests/`: тесты контрактов, данных, обучения, метрики, конфигурации и развёртывания.
 
-Interface conventions used by every task:
+Соглашения об интерфейсах, используемые во всех задачах:
 
 - `SequenceBatch(seq_ix: int, steps: np.ndarray, features: np.ndarray,
   targets: np.ndarray | None, need_prediction: np.ndarray,
   is_scored: np.ndarray | None)`.
 - `SequenceDataset(path: Path, *, mask_path: Path | None = None,
-  max_sequences: int | None = None)` implements `Iterable[SequenceBatch]`.
-- `PredictionBatch(sequence: SequenceBatch, predictions: np.ndarray)` exposes
-  seq_ix and steps as properties. It carries its source batch so evaluation
-  does not read the dataset twice. Predictors never receive the source targets.
+  max_sequences: int | None = None)` реализует `Iterable[SequenceBatch]`.
+- `PredictionBatch(sequence: SequenceBatch, predictions: np.ndarray)` предоставляет
+  свойства seq_ix и steps. Хранит исходный пакет данных, чтобы оценка не читала
+  датасет дважды. Объекты предсказания не получают исходные таргеты.
 - `BaseModel.predict(data: Iterable[SequenceBatch]) -> Iterator[PredictionBatch]`.
-- `BasePredictor.predict_step(features: np.ndarray) -> np.ndarray` and reset().
+- `BasePredictor.predict_step(features: np.ndarray) -> np.ndarray` и reset().
 - `BaseModel.fit(train_data: Iterable[SequenceBatch], *,
   val_data: Iterable[SequenceBatch] | None = None,
   training: TrainingConfig) -> Self`.
-- `BaseModel.save(path: Path) -> None`, concrete load(path: Path) -> Self,
-  and create_predictor() -> BasePredictor.
-- Training inputs must be re-iterable; one-shot generators are rejected before
-  multi-epoch fitting. Prediction and evaluation may consume one-shot sources.
+- `BaseModel.save(path: Path) -> None`, load(path: Path) -> Self у конкретного класса
+  и create_predictor() -> BasePredictor.
+- Обучающие данные должны поддерживать повторный обход; одноразовые генераторы
+  отклоняются до обучения на нескольких эпохах. Предсказание и оценка могут
+  использовать одноразовые источники.
 
-### Task 1: Streaming sequence data and model contracts
+### Задача 1: Потоковое чтение последовательностей и контракты моделей
 
-**Files:** Create data/__init__.py, data/datasets.py, data/masks.py,
-models/base.py and tests/conftest.py, tests/test_datasets.py,
-tests/test_model_contract.py. Modify models/__init__.py for public exports.
+**Файлы:** Создать data/__init__.py, data/datasets.py, data/masks.py,
+models/base.py, tests/conftest.py, tests/test_datasets.py и
+tests/test_model_contract.py. Обновить models/__init__.py для публичных экспортов.
 
-**Interfaces:** Produce SequenceBatch, SequenceDataset, PredictionBatch,
-BaseModel and BasePredictor with the signatures above. Implement BaseModel's
-common predict loop; reset a fresh predictor before each sequence.
+**Интерфейсы:** Реализовать SequenceBatch, SequenceDataset, PredictionBatch,
+BaseModel и BasePredictor с указанными выше сигнатурами. Реализовать общий
+цикл predict в BaseModel; сбрасывать состояние нового объекта предсказания
+перед каждой последовательностью.
 
-- [ ] Write fixtures that create complete 20,000-row Parquet groups with
-  112 shuffled physical feature columns and deterministic float32 values.
-  No real competition data is required for automated tests.
-- [ ] Write `test_named_feature_order_and_reiteration`: assert two iterations
-  return identical arrays, shape (20_000, 112), official feature order, and
-  max_sequences=1 yields one complete sequence.
-- [ ] Write malformed-input tests for missing columns, duplicate IDs, wrong
-  step order/length, inconsistent need_prediction and nonfinite features.
-  Assert informative ValueError errors, not incomplete evaluation output.
-- [ ] Write external-mask tests: scrambled keys align correctly; duplicate,
-  missing, extra, mismatched embedded and warm-up-selected keys fail.
-- [ ] Write predictor contract tests: different sequence IDs reset state;
-  all 20,000 steps, including warm-up, are passed; input targets are absent;
-  returned arrays have shape (20_000, 2) and dtype float32.
-- [ ] Run `uv run pytest tests/test_datasets.py tests/test_model_contract.py -q`;
-  confirm failure because the new interfaces are absent.
-- [ ] Implement projection and validation using PyArrow row groups. For an
-  external mask use bounded row-group data and keyed matching, checking group
-  IDs and the complete key set; never load all mask rows into a dictionary.
-- [ ] Run the same command; expect all tests pass. Commit only these files.
+- [ ] Написать фикстуры, создающие полные Parquet-группы по 20 000 строк
+  со 112 физически переставленными колонками признаков и детерминированными
+  значениями float32. Реальные данные соревнования для автотестов не нужны.
+- [ ] Написать `test_named_feature_order_and_reiteration`: проверить, что два
+  обхода возвращают одинаковые массивы формы (20_000, 112) с официальным
+  порядком признаков, а max_sequences=1 возвращает одну полную последовательность.
+- [ ] Написать тесты некорректных входов: отсутствующие колонки, дубли ID,
+  неверный порядок или длина шагов, некорректный need_prediction и нечисловые
+  либо бесконечные значения признаков. Ожидать понятную ошибку ValueError,
+  а не частичный результат оценки.
+- [ ] Написать тесты внешней маски: переставленные ключи сопоставляются правильно;
+  дубли, отсутствующие и лишние ключи, несовпадение со встроенной маской и
+  выбор шагов прогрева приводят к ошибке.
+- [ ] Написать тесты контракта предсказания: смена ID последовательности
+  сбрасывает состояние; обрабатываются все 20 000 шагов, включая прогрев;
+  таргеты не передаются на вход; выход имеет форму (20_000, 2) и тип float32.
+- [ ] Запустить `uv run pytest tests/test_datasets.py tests/test_model_contract.py -q`;
+  убедиться, что тесты падают из-за отсутствия новых интерфейсов.
+- [ ] Реализовать выбор колонок и проверки с помощью PyArrow row groups.
+  Внешнюю маску читать ограниченными группами и сопоставлять по ключам,
+  проверяя ID групп и полный набор ключей; не загружать всю маску в словарь.
+- [ ] Повторить команду; все тесты должны пройти. Закоммитить только эти файлы.
 
-### Task 2: Compatible configuration and repeatable invocation
+### Задача 2: Совместимая конфигурация и воспроизводимый запуск
 
-**Files:** Modify pyproject.toml and uv.lock together. Create configuration.py,
+**Файлы:** Вместе обновить pyproject.toml и uv.lock. Создать configuration.py,
 configs/__init__.py, configs/workflow.yaml, configs/data/connectome.yaml,
-configs/training/default.yaml, configs/models/gru/v1.yaml and v2.yaml,
+configs/training/default.yaml, configs/models/gru/v1.yaml и v2.yaml,
 tests/test_configuration.py.
 
-**Interfaces:** Produce `compose_notebook_config(config_dir: Path,
+**Интерфейсы:** Реализовать `compose_notebook_config(config_dir: Path,
 config_name: str, *, project_root: Path, overrides: list[str] | None = None)
--> DictConfig`, `resolve_path(project_root: Path, value: str) -> Path`, and
-`TrainingConfig.from_config(config: Mapping) -> TrainingConfig` in training.py.
-Introduce the dataclass here; Task 4 implements training.
+-> DictConfig`, `resolve_path(project_root: Path, value: str) -> Path` и
+`TrainingConfig.from_config(config: Mapping) -> TrainingConfig` в training.py.
+На этом этапе создать dataclass; само обучение реализуется в задаче 4.
 
-- [ ] Add `hydra-core>=1.3.2,<1.4`, align OmegaConf to `>=2.3,<2.4`, add
-  `pytest>=8,<10` to dev, then resolve and sync with uv. This setup belongs to
-  the configuration deliverable. Preserve unrelated dependency constraints.
-  Hydra 1.3.2 declares OmegaConf >=2.2,<2.4 in its tagged requirements file:
+- [ ] Добавить `hydra-core>=1.3.2,<1.4`, согласовать OmegaConf с `>=2.3,<2.4`,
+  добавить `pytest>=8,<10` в dev, затем разрешить зависимости и синхронизировать
+  окружение через uv. Это часть задачи конфигурации. Посторонние ограничения
+  зависимостей сохранить. Hydra 1.3.2 указывает OmegaConf >=2.2,<2.4 в файле
+  требований соответствующего тега:
   https://github.com/facebookresearch/hydra/blob/v1.3.2/requirements/requirements.txt.
-- [ ] Write failing tests for repeated notebook composition, composition from
-  another cwd, selection `models/gru@model=v2`, interpolation and overrides.
-  Check existing analysis_baseline.yaml still loads with OmegaConf.load.
-- [ ] Write validation tests for epochs<=0, chunk_length<=0, nonpositive or
-  nonfinite learning rate, negative/nonfinite weight decay and invalid gradient
-  clipping. Reject boolean values where integer parameters are expected.
-- [ ] Run `uv run pytest tests/test_configuration.py -q`; confirm red.
-- [ ] Implement config loading without leaked global Hydra state. Explicit
-  project_root overrides the shared invocation-directory default. Disable
-  Hydra chdir. Package YAML files and include an importable configs package.
-- [ ] Shared training defaults: epochs=1, chunk_length=512, learning_rate=0.001,
-  weight_decay=0, gradient_clip=1, device=cpu, seed=42. Model v1 is 128 units,
-  two layers, dropout=0; v2 is 64 units with the same remaining settings.
-  Data configs contain paths, split, optional mask and max_sequences=null.
-  Output artifact/report/ZIP paths are explicit configurable fields.
-- [ ] Run configuration tests and `uv lock --check`. Build a wheel and inspect
-  its members to verify YAML inclusion. Commit configuration and lock together.
+- [ ] Написать падающие тесты повторной композиции конфигов ноутбука, композиции
+  из другого cwd, выбора `models/gru@model=v2`, интерполяции и переопределений.
+  Проверить, что существующий analysis_baseline.yaml загружается через OmegaConf.load.
+- [ ] Написать проверки epochs<=0, chunk_length<=0, неположительного либо
+  неконечного learning rate, отрицательного либо неконечного weight decay
+  и некорректного ограничения градиента. Не принимать bool вместо целых чисел.
+- [ ] Запустить `uv run pytest tests/test_configuration.py -q`; убедиться, что тесты падают.
+- [ ] Реализовать загрузку без сохранения глобального состояния Hydra между
+  вызовами. Явный project_root переопределяет общий корень, полученный из
+  директории запуска. Отключить Hydra chdir. Включить YAML в пакет и сделать
+  configs импортируемым пакетом.
+- [ ] Общие параметры обучения: epochs=1, chunk_length=512, learning_rate=0.001,
+  weight_decay=0, gradient_clip=1, device=cpu, seed=42. Модель v1: 128 скрытых
+  компонент, два слоя, dropout=0; v2: 64 компоненты с остальными теми же параметрами.
+  Конфиги данных содержат пути, split, необязательную маску и max_sequences=null.
+  Пути артефакта, отчёта и ZIP задаются явно в конфигурации.
+- [ ] Запустить тесты конфигурации и `uv lock --check`. Собрать wheel и проверить
+  наличие YAML внутри. Закоммитить конфигурацию и lock-файл вместе.
 
-### Task 3: Global evaluator with bounded memory
+### Задача 3: Глобальная оценка с ограниченным потреблением памяти
 
-**Files:** Create evaluation/__init__.py, evaluation/evaluator.py and
-tests/test_evaluation.py. Preserve hft.utils arithmetic.
+**Файлы:** Создать evaluation/__init__.py, evaluation/evaluator.py и
+tests/test_evaluation.py. Сохранить расчёты из hft.utils.
 
-**Interfaces:** Consume BaseModel.predict and PredictionBatch.
-Produce `evaluate(model: BaseModel, data: Iterable[SequenceBatch], *,
+**Интерфейсы:** Использовать BaseModel.predict и PredictionBatch.
+Реализовать `evaluate(model: BaseModel, data: Iterable[SequenceBatch], *,
 split: str, scoring_policy: str = "official",
 artifact: str | None = None, max_sequences: int | None = None)
--> dict[str, object]`. Report writing is a workflow responsibility.
+-> dict[str, object]`. Сохранение отчёта — ответственность функции запуска.
 
-- [ ] Write `test_global_metric_matches_reference`: two complete sequences
-  with different means/masks; concatenate selected rows only in the test and
-  compare both target scores and their mean to weighted_pearson at atol=1e-12.
-- [ ] Write tests for no selected rows, absent official masks, invalid required
-  predictions on unscored rows, and the explicit train diagnostic policy
-  `need_prediction`. Assert no implicit substitution of that policy.
-- [ ] Write `test_failed_stream_does_not_return_success`: a source yields a
-  valid batch then raises; evaluation propagates the error.
-- [ ] Run `uv run pytest tests/test_evaluation.py -q`; confirm red.
-- [ ] Implement one GlobalAccumulator over batches. Return its original metric
-  fields plus split, limit, artifact and elapsed_seconds. Validate batch/step
-  alignment and output dtype/shape. Do not mutate targets or predictions.
-- [ ] Run the evaluator tests; expect pass. Commit the evaluator task.
+- [ ] Написать `test_global_metric_matches_reference`: две полные последовательности
+  с разными средними и масками; только в тесте объединить выбранные строки
+  и сравнить обе корреляции и их среднее с weighted_pearson при atol=1e-12.
+- [ ] Написать тесты отсутствия выбранных строк, отсутствия официальных масок,
+  некорректных обязательных предсказаний на неоцениваемых строках и явной
+  диагностической политики для train — `need_prediction`. Проверить, что
+  эта политика не подставляется автоматически.
+- [ ] Написать `test_failed_stream_does_not_return_success`: источник выдаёт
+  корректный пакет, затем падает; оценщик передаёт ошибку вызывающему коду.
+- [ ] Запустить `uv run pytest tests/test_evaluation.py -q`; убедиться, что тесты падают.
+- [ ] Реализовать один GlobalAccumulator на все пакеты. Вернуть исходные поля
+  метрики, добавив split, limit, artifact и elapsed_seconds. Проверять совпадение
+  пакетов и шагов, тип и форму выходов. Не изменять таргеты или предсказания.
+- [ ] Запустить тесты оценщика; они должны пройти. Закоммитить эту задачу.
 
-### Task 4: Trainable GRU and complete inference artifacts
+### Задача 4: Обучаемая GRU и полные артефакты для инференса
 
-**Files:** Complete models/gru.py and models/training.py. Create
-models/artifacts.py, tests/test_gru.py, tests/test_training.py and
-tests/test_artifacts.py. Modify models/__init__.py.
+**Файлы:** Реализовать models/gru.py и models/training.py. Создать
+models/artifacts.py, tests/test_gru.py, tests/test_training.py и
+tests/test_artifacts.py. Обновить models/__init__.py.
 
-**Interfaces:** Produce `GRUNetwork(hidden_size=128, num_layers=2, dropout=0.0)`
-with forward(features, hidden)->(predictions, next_hidden),
-`GRUModel(hidden_size=128, num_layers=2, dropout=0.0)` implementing BaseModel,
-GRUPredictor, `load_model(path: Path) -> BaseModel`, and epoch history records
-with epoch, training MSE, optional validation report and selected epoch.
+**Интерфейсы:** Реализовать `GRUNetwork(hidden_size=128, num_layers=2, dropout=0.0)`
+с forward(features, hidden)->(predictions, next_hidden),
+`GRUModel(hidden_size=128, num_layers=2, dropout=0.0)`, реализующий BaseModel,
+GRUPredictor, `load_model(path: Path) -> BaseModel` и записи истории эпох:
+номер эпохи, MSE обучения, необязательный отчёт validation и выбранная эпоха.
 
-- [ ] Write failing step/reset tests, independent predictor-instance tests,
-  and vectorized-network versus repeated-step comparison (rtol=1e-4,
-  atol=1e-5). Parameterize hidden_size and num_layers; reject invalid dimensions
-  and dropout. Prediction rejects use before fit/load.
-- [ ] Write a deterministic easy synthetic task with hidden_size=4 and one
-  layer. Fit several epochs; assert loss decreases and fitted weights change.
-  Perturb only warm-up labels and assert identical training outcomes; perturb
-  warm-up features and assert state-dependent outcomes change.
-- [ ] Instrument chunk forward calls in a test: incoming state equals the
-  preceding output numerically, has no prior autograd history, and resets at
-  the next sequence. Check all-warm-up chunks skip optimizer updates.
-- [ ] Test empty datasets, one-shot multi-epoch iterators, unavailable devices
-  and nonfinite losses fail. Check validation labels never cause gradient
-  updates and the best-scoring epoch's weights are restored.
-- [ ] Write round-trip persistence and incompatible-format tests, including
-  feature/target order, tensor shapes, unknown kind, existing nonempty directory
-  and manifest weight paths escaping the artifact directory.
-- [ ] Run `uv run pytest tests/test_gru.py tests/test_training.py tests/test_artifacts.py -q`;
-  confirm red, then implement the adapter, training loop and artifact handling.
-- [ ] Seed before reconstructing initial weights inside fit; fit starts a new
-  training run rather than resuming an earlier optimizer. Carry hidden state
-  through contiguous chunks and detach after each chunk's update. Accumulate
-  MSE by number of selected target elements, not by mean of chunk means.
-- [ ] Use CPU state_dict persistence, weights_only=True loading, format_version=1,
-  kind=gru and validated manifest filenames. Store resolved model/training
-  config, feature/target order, seed and epoch history. Snapshot predictors
-  independently so fitting cannot change a previously created runtime.
-- [ ] Run Task 4 tests and the Task 1-3 suites; expect pass. Commit the model
-  and persistence implementation without baseline ONNX weight conversion.
+- [ ] Написать падающие тесты одного шага и сброса, независимых объектов
+  предсказания и сравнения векторизованной сети с последовательными шагами
+  (rtol=1e-4, atol=1e-5). Параметризовать hidden_size и num_layers; отклонять
+  неверные размерности и dropout. Запретить предсказание до fit/load.
+- [ ] Создать простую детерминированную синтетическую задачу с hidden_size=4
+  и одним слоем. Обучить несколько эпох; проверить снижение loss и изменение
+  весов. Изменить только таргеты прогрева и проверить совпадение результатов
+  обучения; изменение признаков прогрева должно менять зависящие от состояния результаты.
+- [ ] В тесте наблюдать вызовы forward на фрагментах: входное состояние численно
+  равно предыдущему выходному, не содержит прежней истории autograd и
+  сбрасывается перед новой последовательностью. Фрагменты только из прогрева
+  не должны вызывать обновление оптимизатора.
+- [ ] Проверить ошибки на пустых датасетах, одноразовых итераторах для нескольких
+  эпох, недоступных устройствах и неконечной функции потерь. Таргеты validation
+  не должны вызывать градиентные обновления; восстанавливаются веса лучшей эпохи.
+- [ ] Написать тесты сохранения/загрузки и несовместимых форматов: порядок
+  признаков и таргетов, формы тензоров, неизвестный kind, существующая непустая
+  директория и выход путей весов из манифеста за пределы директории артефакта.
+- [ ] Запустить `uv run pytest tests/test_gru.py tests/test_training.py tests/test_artifacts.py -q`;
+  убедиться, что тесты падают; затем реализовать адаптер, обучение и артефакты.
+- [ ] Задать seed до создания начальных весов внутри fit; fit начинает новое
+  обучение, а не продолжает прежний оптимизатор. Передавать hidden между
+  соседними фрагментами и вызывать detach после обновления каждого фрагмента.
+  Накапливать MSE с учётом числа выбранных элементов таргетов, а не усреднять
+  средние значения отдельных фрагментов.
+- [ ] Сохранять CPU state_dict, загружать с weights_only=True, использовать
+  format_version=1, kind=gru и проверенные имена файлов манифеста. Сохранять
+  разрешённый конфиг модели/обучения, порядок признаков/таргетов, seed и историю
+  эпох. Создавать независимые снимки предикторов, чтобы fit не менял ранее
+  созданный объект исполнения модели.
+- [ ] Запустить тесты задачи 4 и задач 1–3; все должны пройти. Закоммитить
+  модель и сохранение без конвертации весов исходного baseline из ONNX.
 
-### Task 5: Runnable train, validate and evaluate workflows
+### Задача 5: Запускаемые процессы train, validate и evaluate
 
-**Files:** Create scripts/workflows.py, scripts/train/train.py,
-scripts/validate/validate.py and required __init__.py files. Complete
-scripts/evaluate/evaluate.py. Create tests/test_workflows.py.
+**Файлы:** Создать scripts/workflows.py, scripts/train/train.py,
+scripts/validate/validate.py и необходимые __init__.py. Реализовать
+scripts/evaluate/evaluate.py. Создать tests/test_workflows.py.
 
-**Interfaces:** Produce `train_from_config(cfg: DictConfig) -> Path`,
+**Интерфейсы:** Реализовать `train_from_config(cfg: DictConfig) -> Path`,
 `evaluate_from_config(cfg: DictConfig, *, validation_only: bool = False)
--> dict[str, object]`. Thin @hydra.main entry points call these functions.
+-> dict[str, object]`. Короткие точки входа с @hydra.main вызывают эти функции.
 
-- [ ] Write subprocess tests using temporary complete synthetic train/valid
-  Parquet groups, hidden_size=4 and one epoch. Assert train saves a loadable
-  artifact; validate and evaluate write matching global metric JSON reports.
-- [ ] Test external --config-path/--config-name, absolute project_root, paths
-  resolved from another cwd, and max_sequences reported explicitly.
-- [ ] Test pre-existing output files/directories fail without overwriting
-  their contents. A failing data source must leave no success report.
-- [ ] Run `uv run pytest tests/test_workflows.py -q`; confirm red.
-- [ ] Implement the application functions, instantiate(cfg.model), validated
-  TrainingConfig and explicit dataset selection. Training optional validation
-  uses official masks; evaluate on train requires the explicit diagnostic
-  policy. Publish JSON/artifacts only after successful work using temporary
-  staging inside their intended parent directory.
-- [ ] Run the tests and each entry point with `--cfg job`; expect correct
-  composed defaults and all smoke tests pass. Commit workflow files/tests.
+- [ ] Написать тесты в отдельном процессе с временными полными синтетическими
+  Parquet-группами train/valid, hidden_size=4 и одной эпохой. Проверить, что
+  train сохраняет загружаемый артефакт, а validate и evaluate записывают
+  одинаковые JSON-отчёты с глобальной метрикой.
+- [ ] Проверить внешние --config-path/--config-name, абсолютный project_root,
+  разрешение путей из другого cwd и явное указание max_sequences в отчёте.
+- [ ] Проверить, что существующие выходные файлы/директории приводят к ошибке
+  без перезаписи содержимого. Падение источника данных не оставляет успешного отчёта.
+- [ ] Запустить `uv run pytest tests/test_workflows.py -q`; убедиться, что тесты падают.
+- [ ] Реализовать функции приложения, instantiate(cfg.model), проверенный
+  TrainingConfig и явный выбор датасета. Необязательная валидация при обучении
+  использует официальные маски; evaluate по train требует явной диагностической
+  политики. Публиковать JSON/артефакты только после успешного завершения,
+  используя временную подготовку в предназначенной родительской директории.
+- [ ] Запустить тесты и каждую точку входа с `--cfg job`; проверить корректные
+  объединённые настройки и прохождение всех проверок запуска. Закоммитить файлы и тесты.
 
-### Task 6: ONNX export and isolated submission verification
+### Задача 6: Экспорт ONNX и независимая проверка submission
 
-**Files:** Create submission/__init__.py, submission/export.py,
+**Файлы:** Создать submission/__init__.py, submission/export.py,
 submission/runtime.py, submission/check_runtime.py, submission/builder.py.
-Complete scripts/build_submission/build_submission.py. Create
-tests/test_export.py and tests/test_submission.py.
+Реализовать scripts/build_submission/build_submission.py. Создать
+tests/test_export.py и tests/test_submission.py.
 
-**Interfaces:** Produce `export_gru(model: GRUModel, output: Path) -> Path`,
+**Интерфейсы:** Реализовать `export_gru(model: GRUModel, output: Path) -> Path`,
 `build_submission(artifact: Path, output: Path, *, project_root: Path)
--> dict[str, object]`, and `build_submission_from_config(cfg) -> dict`.
-Generated runtime exposes no-argument PredictionModel.predict(data_point).
+-> dict[str, object]` и `build_submission_from_config(cfg) -> dict`.
+Генерируемый код предоставляет PredictionModel без аргументов конструктора
+с методом predict(data_point).
 
-- [ ] Write exported-network tests for hidden_size=4/128, num_layers=1/2,
-  one step and multiple sequential steps. Assert ONNX names/shapes match spec
-  and predictions/state match PyTorch at rtol=1e-4, atol=1e-5.
-- [ ] Write isolated archive callback tests: None on 0-98 after state updates,
-  finite (2,) float32 on 99+, determinism, new-sequence reset, and rejection of
-  out-of-order steps/nonfinite features. A rejected call must not advance state.
-- [ ] Write tests with directories containing spaces, pre-existing ZIPs,
-  injected invalid exports, forbidden archive members and archive size rejection.
-  Assert temporary extraction is contained and failed builds publish no ZIP.
-- [ ] Run `uv run pytest tests/test_export.py tests/test_submission.py -q`;
-  confirm red, then implement export and the minimal independent runtime.
-- [ ] Use the supported torch.onnx.export GRU path; explicitly select the
-  exporter and opset after a narrow export probe on the locked PyTorch version.
-  Do not change the model contract to match an exporter limitation.
-- [ ] Write model deployment dimensions to metadata. Set ONNX Runtime threads
-  to one; validate event order/features before calling inference and commit
-  runtime state only on success. No training or Hydra imports in solution.py.
-- [ ] Build in a TemporaryDirectory, validate ONNX, create exact ZIP members,
-  extract and check through `sys.executable -I` in the temporary cwd. The
-  copied check harness must not import hft; communicate inputs/results through
-  files. Compare against the saved model on a causal probe and two resets.
-- [ ] Record measured step throughput and numeric error; reject ZIP size
-  greater than 20,000,000 bytes. Publish with exclusive output creation only
-  after all checks pass. Do not claim full-test latency or Linux certification.
-- [ ] Run deployment tests and prior suites; expect pass. Commit the builder.
+- [ ] Написать тесты экспорта для hidden_size=4/128, num_layers=1/2, одного
+  шага и нескольких последовательных шагов. Имена/формы ONNX должны совпадать
+  со спецификацией, а выходы/состояния — с PyTorch при rtol=1e-4, atol=1e-5.
+- [ ] Написать независимые тесты callback архива: None на шагах 0–98 после
+  обновления памяти; конечный float32 формы (2,) на шагах 99+; детерминизм;
+  сброс на новой последовательности; ошибка на неверном порядке или неконечных
+  признаках. Отклонённый вызов не должен менять состояние.
+- [ ] Написать тесты директорий с пробелами, существующих ZIP, специально
+  некорректного экспорта, запрещённых файлов архива и превышения размера.
+  Распаковка должна оставаться во временной директории; неудачная сборка
+  не публикует ZIP.
+- [ ] Запустить `uv run pytest tests/test_export.py tests/test_submission.py -q`;
+  убедиться, что тесты падают; затем реализовать экспорт и минимальный автономный код.
+- [ ] Использовать поддерживаемый путь экспорта GRU через torch.onnx.export;
+  явно выбрать экспортёр и opset после небольшой проверки на закреплённой
+  версии PyTorch. Не менять контракт модели из-за ограничения экспортёра.
+- [ ] Записать размерности модели в метаданные развёртывания. Ограничить
+  ONNX Runtime одним потоком; проверять порядок и признаки до инференса,
+  сохранять новое состояние только после успешного вызова. В solution.py
+  не должно быть импортов средств обучения или Hydra.
+- [ ] Собирать в TemporaryDirectory, проверить ONNX, создать точный набор
+  файлов ZIP, распаковать и проверить через `sys.executable -I` с временным cwd.
+  Скопированный проверочный скрипт не импортирует hft; входы и результаты
+  передаются через файлы. Сравнить с сохранённой моделью на причинно корректной
+  последовательности и при двух сбросах.
+- [ ] Записать измеренную скорость шагов и численную погрешность; отклонять ZIP
+  размером более 20 000 000 байт. Создавать итоговый файл без перезаписи только
+  после всех проверок. Не заявлять проверку времени полного теста или Linux-совместимости.
+- [ ] Запустить тесты развёртывания и предыдущие наборы; все должны пройти.
+  Закоммитить сборщик.
 
-### Task 7: Participant examples, documentation and end-to-end checks
+### Задача 7: Примеры участника, документация и сквозные проверки
 
-**Files:** Create participants/nikita/notebooks/configs/model.yaml,
-models/gru/v1.yaml, v2.yaml there; create tests/test_end_to_end.py. Update
-README.md and participants/nikita/README.md. Create or update the participant's
-correctly named CHANGELOG.md; preserve existing CHANGELONG.md. Add a concise
-usage notebook example to the README instead of modifying analysis_baseline.
+**Файлы:** Создать participants/nikita/notebooks/configs/model.yaml и
+models/gru/v1.yaml, v2.yaml внутри этой директории; создать tests/test_end_to_end.py.
+Обновить README.md и participants/nikita/README.md. Создать или обновить
+правильно названный CHANGELOG.md участника; сохранить существующий CHANGELONG.md.
+Добавить короткий пример использования из ноутбука в README, не изменяя analysis_baseline.
 
-**Interfaces:** Consume public model/configuration/workflow APIs. The notebook
-example shows compose, fit, save/load, iterate predictions and evaluate; it
-collects NumPy predictions only for an explicitly selected small sequence.
+**Интерфейсы:** Использовать публичные API модели, конфигурации и процессов.
+Пример ноутбука показывает compose, fit, save/load, обход предсказаний и evaluate;
+собирать NumPy-предсказания только для явно выбранной небольшой последовательности.
 
-- [ ] Write participant/shared composition tests: local presets override
-  packaged groups, existing baseline config is unchanged, and Python imports
-  work from the installed wheel with its YAML resources included.
-- [ ] Write `test_train_validate_build_submission_roundtrip` using complete
-  synthetic groups and a tiny GRU. Assert final extracted callback agrees
-  with the loaded artifact and report includes the correct scoring row count.
-- [ ] Run `uv run pytest tests/test_end_to_end.py -q`; confirm red until the
-  examples are implemented, then run the complete test suite.
-- [ ] Document root-relative paths, repeatable commands, parameter overrides,
-  artifact/report formats, future adapter scope and the lack of a demonstrated
-  improvement over the supplied baseline. Add date-stamped participant notes.
-- [ ] If real data is available, run only a configured one-sequence training
-  smoke test and one-sequence masked validation in ignored output directories.
-  Report limits and runtime; never label this the full validation score.
-- [ ] Run `uv sync --locked`, `uv run pytest -q`, `uv run ruff check .`,
-  `uv run ruff format --check .`, and `git diff --check`. Record pre-existing
-  failures separately; fix only failures introduced by this work.
-- [ ] Review the branch against the approved spec and interfaces. Confirm
-  unrelated AGENTS.md, Termins.md and participant changes were not staged.
-  Commit the final documentation and tests, and report commands, evidence,
-  limitations and remaining future adapters.
+- [ ] Написать тесты композиции конфигов участника и общих конфигов: локальные
+  настройки переопределяют пакетные группы, существующий конфиг baseline
+  сохранён, импорт Python работает из установленного wheel вместе с YAML.
+- [ ] Написать `test_train_validate_build_submission_roundtrip` на полных
+  синтетических группах и маленькой GRU. Итоговый распакованный callback
+  должен совпадать с загруженным артефактом; отчёт содержит верное число
+  выбранных для оценки строк.
+- [ ] Запустить `uv run pytest tests/test_end_to_end.py -q`; убедиться, что тесты
+  падают до реализации примеров, затем запустить полный набор тестов.
+- [ ] Описать пути относительно корня, воспроизводимые команды, переопределения
+  параметров, форматы артефактов/отчётов, будущие адаптеры и отсутствие
+  подтверждённого улучшения относительно исходного baseline. Добавить
+  датированные записи участника.
+- [ ] Если реальные данные доступны, выполнить только ограниченную конфигом
+  проверку обучения на одной последовательности и masked validation на одной
+  последовательности в игнорируемых выходных директориях. Указать ограничения
+  и время; не называть этот результат оценкой полного validation.
+- [ ] Запустить `uv sync --locked`, `uv run pytest -q`, `uv run ruff check .`,
+  `uv run ruff format --check .` и `git diff --check`. Существующие до изменений
+  ошибки отметить отдельно; исправлять только ошибки, внесённые этой работой.
+- [ ] Проверить ветку по согласованной спецификации и интерфейсам. Убедиться,
+  что посторонние изменения AGENTS.md, Termins.md и участника не добавлены
+  в коммит. Закоммитить итоговые документацию и тесты; сообщить команды,
+  результаты проверок, ограничения и оставшиеся будущие адаптеры.
 
-## Self-review and execution handoff
+## Самопроверка и передача к реализации
 
-All approved first-stage requirements map to Tasks 1-7. Future adapters and
-ensembles are explicitly deferred. The same type names/signatures are used
-throughout; the five Review Focus cases each have an owning test task.
+Все согласованные требования первого этапа покрыты задачами 1–7. Будущие
+адаптеры и ансамбли явно отложены. Во всём плане используются одинаковые
+имена типов и сигнатуры; у каждого из пяти рисков проверки есть своя задача с тестом.
 
-Recommended execution method: native, in this session, task-by-task. The tasks
-depend heavily on each other's interfaces. Use executing-plans after the user
-reviews this document and selects an execution method. Do not start product
-implementation or dependency installation before that review.
+Рекомендуемый способ выполнения: самостоятельно в этой сессии, задача за задачей.
+Задачи тесно зависят от интерфейсов друг друга. Использовать executing-plans
+после проверки этого документа пользователем и выбора способа исполнения.
+До этой проверки не начинать реализацию продукта и установку зависимостей.
