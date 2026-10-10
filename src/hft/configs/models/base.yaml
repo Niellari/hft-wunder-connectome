@@ -1,0 +1,3 @@
+# Dimensions of the competition contract, not a neural architecture.
+input_size: 112
+output_size: 2
