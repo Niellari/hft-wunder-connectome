@@ -3,6 +3,20 @@
 Задача — исследование baseline и эксперименты с обучаемыми моделями Connectome.
 `notebooks/analysis_baseline.ipynb` анализирует исходную ONNX-модель;
 `notebooks/configs/model.yaml` задаёт новый процесс обучения и оценки GRU.
+`notebooks/model_gru.ipynb` выполняет обучение GRU, сохраняет и загружает веса,
+рассчитывает официальную метрику и строит графики таргетов и предсказаний.
+
+Конфиг этого ноутбука — `notebooks/configs/model_gru.yaml`: GRU v2, две эпохи
+на CPU, по одной последовательности train/validation для первого запуска.
+Для полного эксперимента задайте `data.max_sequences: null`. Новое имя запуска
+создаётся в ячейке конфигурации; существующие артефакты не перезаписываются.
+После изменения YAML выполните ячейки сверху вниз в Python из `.venv`.
+
+Открыть ноутбук из корня репозитория:
+
+```sh
+uv run jupyter lab participants/nikita/notebooks/model_gru.ipynb
+```
 
 Версии находятся в `notebooks/configs/models/gru/`: v1 использует 128 скрытых
 компонент, v2 — 64. Общая база и база семейства подключаются через Hydra defaults.
@@ -20,7 +34,8 @@ uv run python -m hft.scripts.build_submission.build_submission --config-path=../
 
 Относительный `--config-path` Hydra отсчитывает от модуля точки входа;
 показанные команды ведут к конфигам участника. Можно передать абсолютный путь.
-Артефакты записываются в `artifacts/nikita/`, отчёты — в `outputs/nikita/`,
+Артефакты записываются в `participants/nikita/data/artifacts/`, отчёты и логи
+Hydra — в `participants/nikita/data/outputs/`,
 ZIP — в `participants/nikita/submissions/`. Крупные файлы не добавляются в Git.
 Исходные данные общие: `data/train.parquet`, `data/valid.parquet`.
 Исходные ONNX-веса для анализа находятся в `participants/nikita/data/baseline.onnx`.

@@ -1,0 +1,29 @@
+defaults:
+  - /workflow
+  - override /models/gru@model: v2
+  - _self_
+
+# Hydra reads searchpath only from the primary config.
+hydra:
+  searchpath:
+    - pkg://hft.configs
+  run:
+    dir: ${project_root}/participants/nikita/data/outputs/hydra/${experiment.name}
+
+experiment:
+  name: gru-notebook
+
+data:
+  max_sequences: 1
+
+training:
+  epochs: 2
+  device: cpu
+
+runtime:
+  cpu_threads: 1
+
+outputs:
+  artifact: participants/nikita/data/artifacts/${experiment.name}
+  report: participants/nikita/data/outputs/${experiment.name}-validation.json
+  submission: participants/nikita/submissions/${experiment.name}.zip

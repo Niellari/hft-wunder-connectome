@@ -5,8 +5,10 @@ defaults:
 hydra:
   searchpath:
     - pkg://hft.configs
+  run:
+    dir: ${project_root}/participants/nikita/data/outputs/hydra/${now:%Y-%m-%d}/${now:%H-%M-%S}
 
 outputs:
-  artifact: artifacts/nikita/gru-v1
-  report: outputs/nikita/gru-v1-validation.json
+  artifact: participants/nikita/data/artifacts/gru-v1
+  report: participants/nikita/data/outputs/gru-v1-validation.json
   submission: participants/nikita/submissions/gru-v1.zip
