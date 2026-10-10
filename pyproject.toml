@@ -1,0 +1,36 @@
+[project]
+name = "hft"
+version = "0.1.0"
+description = "Experiments and solutions for the Alfa Connectome ML competition"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "onnxruntime>=1.20",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "torch>=2.5",
+    "tqdm>=4.66",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9",
+]
+notebooks = [
+    "ipykernel>=6.29",
+    "jupyterlab>=4.3",
+    "matplotlib>=3.9",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev", "notebooks"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
