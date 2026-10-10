@@ -1,7 +1,7 @@
 # Model training, evaluation and submission workflows
 
 Date: 2026-10-10
-Status: proposed written specification; awaiting user review.
+Status: approved by the user on 2026-10-10; implementation plan pending review.
 
 ## Purpose and first delivery
 
