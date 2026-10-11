@@ -13,6 +13,7 @@ from torch import nn
 from hft.data.datasets import SequenceBatch
 
 from .base import BaseModel, BasePredictor, PredictionBatch
+from .progress import _TrainingProgress
 from .training import EpochRecord, TrainingConfig
 
 _logger = logging.getLogger(__name__)
@@ -132,6 +133,7 @@ class GRUModel(BaseModel):
         from hft.evaluation import evaluate
 
         self.fitted = False
+        progress = _TrainingProgress(training) if training.log_every_sequences else None
         if iter(train_data) is train_data or (val_data is not None and iter(val_data) is val_data):
             raise ValueError("training and validation sources must be re-iterable")
         try:
@@ -153,6 +155,8 @@ class GRUModel(BaseModel):
         try:
             for epoch in range(1, training.epochs + 1):
                 self.network.train()
+                if progress is not None:
+                    progress.start_epoch(epoch)
                 total, elements = 0.0, 0
                 seen = set()
                 for batch in train_data:
@@ -162,6 +166,9 @@ class GRUModel(BaseModel):
                     seen.add(batch.seq_ix)
                     if batch.targets is None:
                         raise ValueError("training requires targets")
+                    predictions = (
+                        np.empty(batch.targets.shape, np.float32) if progress is not None else None
+                    )
                     hidden = torch.zeros(
                         self.network.num_layers, 1, self.network.hidden_size, device=device
                     )
@@ -169,6 +176,8 @@ class GRUModel(BaseModel):
                         stop = min(start + training.chunk_length, len(batch.steps))
                         x = torch.from_numpy(batch.features[start:stop].copy())[None].to(device)
                         output, hidden = self.network(x, hidden)
+                        if progress is not None:
+                            predictions[start:stop] = output[0].detach().cpu().numpy()
                         selected = torch.from_numpy(batch.need_prediction[start:stop].copy()).to(
                             device
                         )
@@ -195,11 +204,18 @@ class GRUModel(BaseModel):
                                 )
                             optimizer.step()
                             count = int(selected.sum()) * 2
-                            total += float(loss.detach()) * count
+                            loss_value = float(loss.detach())
+                            total += loss_value * count
                             elements += count
+                            if progress is not None:
+                                progress.add_step(loss_value, count, float(gradient_norm))
                         hidden = hidden.detach()
+                    if progress is not None:
+                        progress.add_sequence(batch, predictions)
                 if not elements:
                     raise ValueError("empty training dataset or no training targets")
+                if progress is not None:
+                    progress.finish_interval()
                 self.fitted = True
                 report = evaluate(self, val_data, split="valid") if val_data is not None else None
                 self.history.append(EpochRecord(epoch, total / elements, report))
@@ -209,6 +225,8 @@ class GRUModel(BaseModel):
                         k: v.detach().cpu().clone() for k, v in self.network.state_dict().items()
                     }
                     self.selected_epoch = epoch
+                if progress is not None:
+                    progress.finish_epoch(report, self.selected_epoch)
             self.network.cpu().load_state_dict(best_weights)
             self.network.eval()
         except Exception:
