@@ -1,14 +1,26 @@
 defaults:
-  - /workflow
+  - data: connectome
+  - training: default
+  - models/gru@model: v1
   - _self_
+
+project_root: .
+
+experiment:
+  name: gru-v1
+
+runtime:
+  cpu_threads: 1
 
 hydra:
   searchpath:
     - pkg://hft.configs
+  job:
+    chdir: false
   run:
     dir: ${project_root}/participants/nikita/data/outputs/hydra/${now:%Y-%m-%d}/${now:%H-%M-%S}
 
 outputs:
-  artifact: participants/nikita/data/artifacts/gru-v1
-  report: participants/nikita/data/outputs/gru-v1-validation.json
-  submission: participants/nikita/submissions/gru-v1.zip
+  artifact: participants/nikita/data/artifacts/${experiment.name}
+  report: participants/nikita/data/outputs/${experiment.name}-validation.json
+  submission: participants/nikita/submissions/${experiment.name}.zip

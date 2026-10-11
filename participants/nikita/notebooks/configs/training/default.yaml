@@ -1,0 +1,8 @@
+# Participant training defaults; gru_cpu.yaml overrides only its differences.
+epochs: 5
+chunk_length: 512
+learning_rate: 0.001
+weight_decay: 0.0
+gradient_clip: 1.0
+device: cpu
+seed: 42

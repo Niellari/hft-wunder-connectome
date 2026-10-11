@@ -6,9 +6,11 @@
 `notebooks/model_gru.ipynb` выполняет обучение GRU, сохраняет и загружает веса,
 рассчитывает официальную метрику и строит графики таргетов и предсказаний.
 
-Конфиг этого ноутбука — `notebooks/configs/model_gru.yaml`: GRU v2, две эпохи
-на CPU, по одной последовательности train/validation для первого запуска.
-Для полного эксперимента задайте `data.max_sequences: null`. Новое имя запуска
+Ноутбук загружает `notebooks/configs/model.yaml` и выбирает группы через overrides:
+`models/gru@model=v2`, `data=debug`, `training=gru_cpu`. Настройки данных находятся
+в `configs/data/debug.yaml`, настройки обучения — в `configs/training/gru_cpu.yaml`.
+Первый запуск: две эпохи на CPU, по одной последовательности train/validation.
+Для полного эксперимента выберите `data=connectome` вместо `data=debug`. Новое имя запуска
 создаётся в ячейке конфигурации; существующие артефакты не перезаписываются.
 После изменения YAML выполните ячейки сверху вниз в Python из `.venv`.
 
@@ -20,15 +22,21 @@ uv run jupyter lab participants/nikita/notebooks/model_gru.ipynb
 
 Версии находятся в `notebooks/configs/models/gru/`: v1 использует 128 скрытых
 компонент, v2 — 64. Общая база и база семейства подключаются через Hydra defaults.
-Группы данных и обучения берутся из установленного `hft` через searchpath.
+Пути и настройки данных находятся локально в `notebooks/configs/data/connectome.yaml`;
+`data/debug.yaml` наследует этот конфиг и ограничивает выборку одной последовательностью.
+Исходные Parquet-файлы остаются общими в корневой `data/`. Настройки обучения
+находятся локально в `notebooks/configs/training/default.yaml`: эпохи, длина
+фрагмента, learning rate, weight decay, gradient clip, устройство и seed.
+`training/gru_cpu.yaml` наследует локальный default и задаёт две эпохи на CPU;
+число эпох для ноутбука меняйте именно в `gru_cpu.yaml`.
 Все относительные пути отсчитываются от корня репозитория.
 
 Установка и запуск из корня репозитория:
 
 ```sh
 uv sync --locked
-uv run python -m hft.scripts.train.train --config-path=../../../../participants/nikita/notebooks/configs --config-name=model data.max_sequences=1
-uv run python -m hft.scripts.validate.validate --config-path=../../../../participants/nikita/notebooks/configs --config-name=model data.max_sequences=1
+uv run python -m hft.scripts.train.train --config-path=../../../../participants/nikita/notebooks/configs --config-name=model data=debug
+uv run python -m hft.scripts.validate.validate --config-path=../../../../participants/nikita/notebooks/configs --config-name=model data=debug
 uv run python -m hft.scripts.build_submission.build_submission --config-path=../../../../participants/nikita/notebooks/configs --config-name=model
 ```
 
