@@ -12,11 +12,14 @@ class TrainingConfig:
     gradient_clip: float = 1.0
     device: str = "cpu"
     seed: int = 42
+    log_every_sequences: int = 5
 
     def __post_init__(self):
-        for name in ("epochs", "chunk_length", "seed"):
+        for name in ("epochs", "chunk_length", "seed", "log_every_sequences"):
             value = getattr(self, name)
-            if type(value) is not int or value < (0 if name == "seed" else 1):
+            if type(value) is not int or value < (
+                0 if name in {"seed", "log_every_sequences"} else 1
+            ):
                 raise ValueError(f"{name} must be an integer in the allowed range")
         for name in ("learning_rate", "weight_decay", "gradient_clip"):
             value = getattr(self, name)

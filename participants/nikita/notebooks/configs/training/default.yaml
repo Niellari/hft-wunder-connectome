@@ -6,3 +6,4 @@ weight_decay: 0.0
 gradient_clip: 1.0
 device: cpu
 seed: 42
+log_every_sequences: 5
