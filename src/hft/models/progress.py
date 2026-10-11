@@ -9,7 +9,9 @@ from .training import TrainingConfig
 
 
 @dataclass
-class _TrainingStatistics:
+class TrainingStatistics:
+    """Accumulate loss, gradient diagnostics and Weighted Pearson during training."""
+
     metric: GlobalAccumulator = field(default_factory=GlobalAccumulator)
     loss_total: float = 0.0
     elements: int = 0
@@ -45,8 +47,8 @@ class _TrainingProgress:
     def start_epoch(self, epoch: int):
         self.epoch = epoch
         self.sequences = 0
-        self.window = _TrainingStatistics()
-        self.total = _TrainingStatistics()
+        self.window = TrainingStatistics()
+        self.total = TrainingStatistics()
 
     def add_step(self, loss: float, elements: int, gradient_norm: float):
         for statistics in (self.window, self.total):
@@ -72,7 +74,7 @@ class _TrainingProgress:
     def finish_interval(self):
         if self.window.elements:
             self._write(self.window.format())
-            self.window = _TrainingStatistics()
+            self.window = TrainingStatistics()
 
     def finish_epoch(self, validation: dict | None, selected_epoch: int):
         message = f"epoch_end | {self.total.format(prefix='train_')}"
