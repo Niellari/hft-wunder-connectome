@@ -1,5 +1,6 @@
 """Trainable causal GRU; unrelated to the undisclosed baseline training recipe."""
 
+import logging
 from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import asdict
@@ -13,6 +14,31 @@ from hft.data.datasets import SequenceBatch
 
 from .base import BaseModel, BasePredictor, PredictionBatch
 from .training import EpochRecord, TrainingConfig
+
+_logger = logging.getLogger(__name__)
+
+
+@torch.no_grad()
+def _clip_grad_norm_float64_(parameters: Iterable[nn.Parameter], max_norm: float) -> torch.Tensor:
+    """Clip dense GRU gradients without overflowing a float32 L2 norm."""
+    gradients = [parameter.grad for parameter in parameters if parameter.grad is not None]
+    if not gradients:
+        return torch.tensor(0.0, dtype=torch.float64)
+    first_device = gradients[0].device
+    norms = [
+        torch.linalg.vector_norm(gradient.to(dtype=torch.float64)).to(first_device)
+        for gradient in gradients
+    ]
+    total_norm = torch.linalg.vector_norm(torch.stack(norms))
+    if not torch.isfinite(total_norm):
+        raise RuntimeError("The total gradient norm is non-finite, so it cannot be clipped")
+    coefficient = (max_norm / (total_norm + 1e-6)).clamp(max=1.0)
+    if coefficient < 1:
+        for gradient in gradients:
+            # Keep the coefficient in float64 as well, including for very small scales.
+            scaled = gradient.to(dtype=torch.float64) * coefficient.to(gradient.device)
+            gradient.copy_(scaled)
+    return total_norm
 
 
 class GRUNetwork(nn.Module):
@@ -153,11 +179,20 @@ class GRUModel(BaseModel):
                                 raise ValueError("nonfinite training loss")
                             optimizer.zero_grad(set_to_none=True)
                             loss.backward()
-                            nn.utils.clip_grad_norm_(
-                                self.network.parameters(),
-                                training.gradient_clip,
-                                error_if_nonfinite=True,
+                            gradient_norm = _clip_grad_norm_float64_(
+                                self.network.parameters(), training.gradient_clip
                             )
+                            if _logger.isEnabledFor(logging.DEBUG):
+                                _logger.debug(
+                                    "GRU chunk: epoch=%d seq_ix=%d start=%d stop=%d "
+                                    "loss=%.6g grad_norm=%.6g",
+                                    epoch,
+                                    batch.seq_ix,
+                                    start,
+                                    stop,
+                                    float(loss.detach()),
+                                    float(gradient_norm),
+                                )
                             optimizer.step()
                             count = int(selected.sum()) * 2
                             total += float(loss.detach()) * count
