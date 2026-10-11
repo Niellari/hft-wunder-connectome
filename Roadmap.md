@@ -10,10 +10,16 @@
 - Classic ML
     - Попробовать Бегинги, Бустинги, Стекинги?
 - DL
-    - RNN, LSTM, PatchTST - попробовать модели из сайтов:
-        - https://github.com/timeseriesAI/tsai
-        - https://github.com/Nixtla/neuralforecast
-        - https://github.com/LeonardoBerti00/TLOB
+    - RNN, LSTM, PatchTST - попробовать модели из библиотек:
+        - [tsai](https://github.com/timeseriesAI/tsai)
+        - [NeuralForecast](https://github.com/Nixtla/neuralforecast)
+    - SOTA-решения и базовые модели для стаканов:
+        - LiT: [статья](https://www.frontiersin.org/journals/artificial-intelligence/articles/10.3389/frai.2025.1616485/full).
+        - DeepLOB: [статья](https://arxiv.org/html/1808.03668v5).
+        - BiN-TABL: [статья](https://arxiv.org/html/2003.00598v1).
+        - MLPLOB: [статья](https://arxiv.org/html/2502.15757v3).
+        - TLOB: [статья](https://arxiv.org/html/2502.15757v3), [код](https://github.com/LeonardoBerti00/TLOB).
+        - HLOB: [статья](https://arxiv.org/html/2405.18938v2).
     - Варианты архитектуры GRU — исследовать после базовой поддержки GRU/LSTM/RNN.
         - Сравнить глубину и ширину стека GRU-слоёв. Число слоёв уже задаётся
           параметром `num_layers`; в baseline два GRU-блока соединены последовательно.
