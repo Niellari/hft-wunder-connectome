@@ -10,10 +10,9 @@
 - Classic ML
     - Попробовать Бегинги, Бустинги, Стекинги?
 - DL
-    - RNN, LSTM, PatchTST - попробовать модели из библиотек:
-        - [tsai](https://github.com/timeseriesAI/tsai)
-        - [NeuralForecast](https://github.com/Nixtla/neuralforecast)
-    - SOTA-решения и базовые модели для стаканов:
+    - RNN и LSTM — собственные реализации на PyTorch.
+    - SOTA-решения и базовые модели для сравнения на стаканах:
+        - PatchTST: [статья](https://arxiv.org/abs/2211.14730), [код](https://github.com/yuqinie98/PatchTST).
         - LiT: [статья](https://www.frontiersin.org/journals/artificial-intelligence/articles/10.3389/frai.2025.1616485/full).
         - DeepLOB: [статья](https://arxiv.org/html/1808.03668v5).
         - BiN-TABL: [статья](https://arxiv.org/html/2003.00598v1).
