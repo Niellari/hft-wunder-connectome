@@ -68,7 +68,7 @@ class SequenceDataset:
         seen = set()
         count = min(parquet.num_row_groups, self.max_sequences or parquet.num_row_groups)
         for group in range(count):
-            table = parquet.read_row_group(group, columns=columns, use_threads=False)
+            table = parquet.read_row_group(group, columns=columns, use_threads=True)
             ids = table["seq_ix"].to_numpy()
             if len(ids) != SEQUENCE_LENGTH or not np.all(ids == ids[0]):
                 raise ValueError("each row group must contain one complete 20000-step sequence")
