@@ -44,13 +44,21 @@ class SequenceBatch:
 
 class SequenceDataset:
     def __init__(
-        self, path: Path, *, mask_path: Path | None = None, max_sequences: int | None = None
+        self,
+        path: Path,
+        *,
+        mask_path: Path | None = None,
+        max_sequences: int | None = None,
+        sequence_ids: frozenset[int] | None = None,
     ):
         if max_sequences is not None and (type(max_sequences) is not int or max_sequences <= 0):
             raise ValueError("max_sequences must be a positive integer or None")
         self.path = Path(path)
         self.mask_path = Path(mask_path) if mask_path is not None else None
         self.max_sequences = max_sequences
+        if sequence_ids is not None and not sequence_ids:
+            raise ValueError("sequence_ids must be nonempty or None")
+        self.sequence_ids = frozenset(sequence_ids) if sequence_ids is not None else None
 
     def __iter__(self) -> Iterator[SequenceBatch]:
         parquet = pq.ParquetFile(self.path)
@@ -64,18 +72,38 @@ class SequenceDataset:
         columns = required + ([*TARGET_COLUMNS] if present_targets else [])
         if "is_scored" in names:
             columns.append("is_scored")
+        seq_column = names.index("seq_ix")
         masks = MaskSource(self.mask_path) if self.mask_path is not None else None
         seen = set()
-        count = min(parquet.num_row_groups, self.max_sequences or parquet.num_row_groups)
-        for group in range(count):
+        selected = 0
+        for group in range(parquet.num_row_groups):
+            sequence_hint = None
+            if self.sequence_ids is not None:
+                statistics = parquet.metadata.row_group(group).column(seq_column).statistics
+                if statistics is not None and statistics.has_min_max:
+                    sequence_hint = int(statistics.min)
+                    if sequence_hint != int(statistics.max):
+                        raise ValueError("each row group must contain one sequence ID")
+                    if sequence_hint in seen:
+                        raise ValueError("duplicate sequence ID")
+                    seen.add(sequence_hint)
+                    if sequence_hint not in self.sequence_ids:
+                        continue
             table = parquet.read_row_group(group, columns=columns, use_threads=False)
             ids = table["seq_ix"].to_numpy()
             if len(ids) != SEQUENCE_LENGTH or not np.all(ids == ids[0]):
                 raise ValueError("each row group must contain one complete 20000-step sequence")
             seq = int(ids[0])
-            if seq in seen:
+            if sequence_hint is not None and seq != sequence_hint:
+                raise ValueError("row-group sequence statistics disagree with data")
+            if sequence_hint is None and seq in seen:
                 raise ValueError("duplicate sequence ID")
-            seen.add(seq)
+            if sequence_hint is None:
+                seen.add(seq)
+            if self.sequence_ids is not None and seq not in self.sequence_ids:
+                continue
+            if self.max_sequences is not None and selected >= self.max_sequences:
+                break
             features = np.column_stack([table[c].to_numpy() for c in FEATURE_COLUMNS])
             targets = (
                 np.column_stack([table[c].to_numpy() for c in TARGET_COLUMNS])
@@ -97,6 +125,12 @@ class SequenceDataset:
                 scored,
             )
             batch.validate()
+            selected += 1
             yield batch
-        if masks is not None and self.max_sequences is None and set(masks.groups) != seen:
+        if (
+            masks is not None
+            and self.max_sequences is None
+            and self.sequence_ids is None
+            and set(masks.groups) != seen
+        ):
             raise ValueError("external mask sequence keys do not match dataset")

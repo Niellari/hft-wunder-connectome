@@ -79,7 +79,10 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
             full_test_runtime_verified=False,
             target_linux_verified=False,
         )
-        os.link(candidate, output)
+        if os.name == "nt":
+            os.rename(candidate, output)
+        else:
+            os.link(candidate, output)
     return report
 
 

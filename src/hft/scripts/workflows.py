@@ -20,7 +20,12 @@ def write_report(path: Path, report: dict):
         temporary = Path(file.name)
     try:
         temporary.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
-        os.link(temporary, path)  # Publish complete contents without replacing an existing file.
+        if os.name == "nt":
+            os.rename(temporary, path)
+        else:
+            os.link(
+                temporary, path
+            )  # Publish complete contents without replacing an existing file.
     finally:
         temporary.unlink(missing_ok=True)
 

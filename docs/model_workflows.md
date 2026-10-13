@@ -196,6 +196,11 @@ PyTorch; его предупреждение об устаревании изв�
 
 ## Следующие адаптеры
 
+Локальный reproducible split и формат результатов для исследовательских веток
+описаны в [локальной оценке](local_evaluation.md). Он не заменяет official
+validation и использует все required rows train как явно маркированную локальную
+маску.
+
 LSTM, tsai, CatBoost, XGBoost, LightGBM и ансамбли ещё не реализованы.
 Они будут соблюдать тот же контракт модели. Stacking располагается в
 `ensembles/`, но реализует BaseModel и выбирается через группу models/stacking.
