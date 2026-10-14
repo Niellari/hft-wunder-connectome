@@ -21,3 +21,13 @@ structure only. They must not become causal model features.
 Outputs are ignored local artifacts: `summary.json`, `top_feature_target.json`,
 and four PNG figures. The report in `EDA_REPORT.md` describes one measured
 256-batch sample, not an official validation result.
+
+## Preliminary causal baselines
+
+`run_baselines.py` compares regularized linear baselines and a compact MLP on
+a deterministic 256-sequence train prefix and the same fixed 64-sequence
+selection subset. It reads complete row groups only, saves a compact ID
+manifest and prediction files, and uses HFT CORE's `GlobalAccumulator` for
+the exact local global weighted Pearson calculation. The time features at
+lags 1, 4, 16 and 64 use values strictly earlier than the row being predicted.
+The protected holdout is not evaluated.
