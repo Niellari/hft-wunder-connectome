@@ -1,0 +1,30 @@
+{"id":"data.provenance","category":"data_reproducibility","rule":"For every experiment, record fixed seed, data version, train/dev/selection/holdout membership, feature schema, and transformation parameters."}
+{"id":"data.train_only_transforms","category":"data_reproducibility","rule":"Fit normalization statistics and learned transformations only on the train data permitted for that experiment."}
+{"id":"data.causality_and_isolation","category":"data_reproducibility","rule":"Use causal time-series processing; forbid future information and leakage across independent sequences."}
+{"id":"data.comparable_protocol","category":"data_reproducibility","rule":"Experiments intended for comparison must use the same split definitions and evaluation procedure."}
+{"id":"data.protected_holdout","category":"data_reproducibility","rule":"Do not use protected holdout data for development decisions or hyperparameter selection."}
+{"id":"resources.preflight_inventory","category":"efficient_hardware","rule":"Before an expensive run, inspect available CPU, RAM, GPU, VRAM, and competing processes."}
+{"id":"resources.preflight_budget","category":"efficient_hardware","rule":"Run a representative preflight of at most three configurations and five total minutes unless the task sets another budget."}
+{"id":"resources.measure_throughput","category":"efficient_hardware","rule":"Choose batch size, workers, and related settings from measured end-to-end throughput, not assumptions."}
+{"id":"resources.utilization","category":"efficient_hardware","rule":"Seek effective use of available CPU and GPU; investigate a low GPU utilization before accepting it as normal."}
+{"id":"resources.vram_headroom","category":"efficient_hardware","rule":"For sustained GPU work, target approximately 20 percent free physical VRAM as a safety margin; this is not a requirement to fill the remaining memory."}
+{"id":"resources.optimizations_are_measured","category":"efficient_hardware","rule":"Use threading, multiprocessing, prefetching, and caching only when they provide a measured speedup."}
+{"id":"resources.keep_math_fixed","category":"efficient_hardware","rule":"Do not change the experiment's mathematical formulation solely to optimize runtime without explicit authorization."}
+{"id":"training.early_stopping","category":"training","rule":"For iterative models with a suitable dev metric, use early stopping and persist the best checkpoint."}
+{"id":"training.declared_controls","category":"training","rule":"Declare maximum epochs or iterations, evaluation frequency, patience, and improvement criterion for each experiment."}
+{"id":"training.ab_controls","category":"training","rule":"For A/B comparisons, keep the training procedure, effective batch size, sampling, and other controlled conditions fixed."}
+{"id":"training.separate_signals","category":"training","rule":"Record training error, dev quality, and final target metric as distinct signals."}
+{"id":"training.safe_resume","category":"training","rule":"Resume an interrupted run only after verifying restoration of model, optimizer, scheduler, and progress state."}
+{"id":"evaluation.official_metric","category":"evaluation","rule":"Use the existing exact accumulator for official Global Weighted Pearson as the primary metric."}
+{"id":"evaluation.per_target","category":"evaluation","rule":"Persist Global WP and the separate Weighted Pearson values for t0 and t1."}
+{"id":"evaluation.global_aggregation","category":"evaluation","rule":"Do not average sequence-level correlations in place of the global metric calculation."}
+{"id":"evaluation.prediction_recheck","category":"evaluation","rule":"Independently recompute metrics from saved predictions before treating an evaluation as verified."}
+{"id":"evaluation.comparable_samples","category":"evaluation","rule":"Do not use results from different sample selections as a direct A/B comparison."}
+{"id":"tracking.identity","category":"experiment_accounting","rule":"Give every run a unique experiment_id, fixed configuration, and feature schema_id."}
+{"id":"tracking.machine_readable_record","category":"experiment_accounting","rule":"Persist machine-readable metrics, train/dev sequence counts, best checkpoint or iteration, seed, status, actual backend, elapsed time, and artifact paths."}
+{"id":"tracking.append_only","category":"experiment_accounting","rule":"Append results to experiments.jsonl within the experiment directory; each rerun receives a new experiment_id and never overwrites an earlier record."}
+{"id":"tracking.reproducible_comparison","category":"experiment_accounting","rule":"Keep enough provenance and artifacts for independent reproduction and comparison."}
+{"id":"scope.assigned_only","category":"autonomy","rule":"Implement only the assigned experiment; do not add architectures, hypotheses, or extra experiment series."}
+{"id":"scope.bounded_repair","category":"autonomy","rule":"Do not make endless optimization or repair attempts; make at most two justified fixes for one blocking error unless the task specifies another limit."}
+{"id":"scope.follow_up_lifecycle","category":"autonomy","rule":"A follow-up monitors only the current task, stops after verified completion, and does not expand into later research."}
+{"id":"scope.closeout","category":"autonomy","rule":"At experiment completion, preserve results, disable its follow-up, and report the verified outcome."}
