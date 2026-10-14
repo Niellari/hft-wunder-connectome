@@ -9,10 +9,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import random
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -44,35 +43,31 @@ def group_indices(include_i1: bool) -> np.ndarray:
     return np.asarray([i for i, name in enumerate(FEATURE_COLUMNS) if include_i1 or not name.startswith("i1_")], dtype=np.int64)
 
 
-def prior_stats(x: np.ndarray, lag: int) -> tuple[np.ndarray, np.ndarray]:
-    """Mean/std of x[max(0, t-lag):t], excluding current and future rows."""
+def temporal_features(x: np.ndarray, include_levels: bool) -> np.ndarray:
+    """Causal deltas and prior-window statistics, with one cumulative scan."""
     n, width = x.shape
     sums = np.vstack((np.zeros((1, width), dtype=np.float64), np.cumsum(x, axis=0, dtype=np.float64)))
     squares = np.vstack((np.zeros((1, width), dtype=np.float64), np.cumsum(np.square(x, dtype=np.float64), axis=0)))
     right = np.arange(n)
-    left = np.maximum(0, right - lag)
-    count = (right - left).astype(np.float64)
-    safe = np.maximum(count, 1.0)[:, None]
-    mean = (sums[right] - sums[left]) / safe
-    variance = np.maximum((squares[right] - squares[left]) / safe - np.square(mean), 0.0)
-    # A row with no earlier observation must not obtain a statistic from itself.
-    mean[count == 0] = 0.0
-    return mean.astype(np.float32), np.sqrt(variance, dtype=np.float64).astype(np.float32)
+    pieces: list[np.ndarray] = [x] if include_levels else []
+    for lag in LAGS:
+        left = np.maximum(0, right - lag)
+        count = (right - left).astype(np.float64)
+        safe = np.maximum(count, 1.0)[:, None]
+        mean = (sums[right] - sums[left]) / safe
+        variance = np.maximum((squares[right] - squares[left]) / safe - np.square(mean), 0.0)
+        mean[count == 0] = 0.0  # no row can obtain a statistic from itself
+        delta = np.zeros_like(x)
+        delta[lag:] = x[lag:] - x[:-lag]
+        pieces.extend((delta, mean.astype(np.float32), np.sqrt(variance).astype(np.float32)))
+    return np.concatenate(pieces, axis=1)
 
 
 def make_features(raw: np.ndarray, representation: str, indices: np.ndarray) -> np.ndarray:
     x = raw[:, indices].astype(np.float32, copy=False)
     if representation == "current":
         return x
-    pieces: list[np.ndarray] = []
-    if representation == "temporal_full":
-        pieces.append(x)
-    for lag in LAGS:
-        delta = np.zeros_like(x)
-        delta[lag:] = x[lag:] - x[:-lag]
-        mean, std = prior_stats(x, lag)
-        pieces.extend((delta, mean, std))
-    return np.concatenate(pieces, axis=1)
+    return temporal_features(x, include_levels=representation == "temporal_full")
 
 
 def read_index(parquet: pq.ParquetFile, cache: Path) -> dict[int, int]:
