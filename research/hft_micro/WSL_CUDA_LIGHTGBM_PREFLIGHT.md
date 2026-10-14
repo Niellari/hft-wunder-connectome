@@ -85,6 +85,36 @@ or run.  This also avoids any risk of accidentally selecting a driver component.
 - The prior Windows OpenCL preflight remains separate; this report does not
   reinterpret it as CUDA evidence.
 
+## 2026-10-14 continuation: system Toolkit build
+
+After CUDA Toolkit 12.6, CMake and GCC/G++ 13 were installed in WSL, a second
+bounded preflight attempted the official LightGBM 4.7.0 source build.  The
+runtime inventory was healthy: `nvidia-smi` exposed an idle GTX 1650 (0 MiB
+compute use), `/usr/local/cuda-12.6/bin/nvcc --version` reported 12.6.85, and
+GCC/G++ 13.4.0 were selected explicitly.  Source checkout was pinned by commit
+comparison to `v4.7.0`; the Python build used the official
+`build-python.sh install --cuda --no-isolation` route, with
+`CUDAARCHS=75`, `CC=/usr/bin/gcc-13`, `CXX=/usr/bin/g++-13`, and
+`CUDACXX=/usr/local/cuda-12.6/bin/nvcc`.
+
+The build did not reach LightGBM compilation.  CMake's initial CUDA compiler
+identification failed while compiling `CMakeCUDACompilerId.cu`: CUDA 12.6's
+`crt/math_functions.h` declarations for `cospi`, `sinpi` and `rsqrt` conflict
+with Ubuntu 26.04's `/usr/include/x86_64-linux-gnu/bits/mathcalls.h` exception
+specifications.  This is a Toolkit/libc compatibility failure before a Python
+extension or model exists, not a CPU fallback.  `lightgbm` is consequently not
+importable in the isolated venv, and no CUDA smoke test, F0 sample, benchmark,
+CPU control or series-time forecast can be measured truthfully.
+
+Two bounded repairs were used: continue from the already-complete v4.7.0 source
+tree after an unrelated nested benchmark-submodule network failure, then switch
+from an incorrect repository-root pip target to LightGBM's official Python
+build script and add its required Ninja package.  No further workaround was
+started: changing the CUDA Toolkit or Ubuntu libc would exceed the requested
+scope and could affect the WSL environment.  The exact terminal diagnostic and
+machine-readable status are recorded in
+`outputs/hft_micro/lightgbm_wsl_cuda_v2/preflight.json`.
+
 ## Reproduction after the blocker is removed
 
 After an administrator installs a CUDA Toolkit containing `nvcc` in WSL (or a
