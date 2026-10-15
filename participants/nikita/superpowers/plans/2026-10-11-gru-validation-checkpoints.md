@@ -317,7 +317,7 @@ PR: https://github.com/NIKITA420240/wunder-connectome/pull/8. Ветка опу�
 **Spec:** последний раздел согласованной спецификации
 2026-10-11-gru-validation-checkpoints-design.md; выбран PyTorchModel + fit_batch.
 **Execution:** Native, как в исходной задаче; новый способ исполнения не выбираем.
-**Status:** план подготовлен для ревью; архитектурная переделка ещё не начата.
+**Status:** план одобрен; Review Tasks 1–3 реализованы; итоговая верификация и независимый обзор выполняются.
 
 ### Ограничения пересмотра
 
@@ -357,7 +357,7 @@ test_training_progress.py, test_gru.py, test_gradient_clipping.py.
 - PyTorchModel хранит model_kind и registry: dict[str, type] подклассов для общего save/load;
   GRU задаёт kind=gru. Второй тип проверяется только synthetic тестовым классом.
 
-- [ ] **RED:** тесты test_shared_fit_reuses_non_gru_model,
+- [x] **RED:** тесты test_shared_fit_reuses_non_gru_model,
   test_recurrent_batch_accepts_lstm_state,
   test_fresh_fit_keeps_network_identity_and_seed, test_validation_snapshot_is_independent.
   Проверить общий fit, tensor/tuple state, те же числа шагов, сеть не заменяется,
@@ -365,14 +365,14 @@ test_training_progress.py, test_gru.py, test_gradient_clipping.py.
   Для одного fixture-батча и chunk_length=10000 ожидаются:
   `result.statistics.updates == 2`, `result.statistics.elements == 39802`,
   `trained is model`, `id(model.network) == original_network_id`.
-- [ ] **Run RED:** pytest затронутых tests/test_training_* и GRU/clipping;
+- [x] **Run RED:** pytest затронутых tests/test_training_* и GRU/clipping;
   ожидается отсутствие нового PyTorchModel/общих функций.
-- [ ] **Code:** перенести orchestration и общий recurrent шаг в training.py;
+- [x] **Code:** перенести orchestration и общий recurrent шаг в training.py;
   GRUModel.fit_batch задаёт GRU state и делегирует recurrent helper. Перенести
   безопасный float64 clipping в общий training (совместимый alias старого
   импорта допустим), validation — в evaluator.py. Атомарная запись остаётся
   в artifacts.py; orchestration только собирает данные и вызывает save.
-- [ ] **GREEN/commit:** новые тесты и прежние monitoring/resume/progress/GRU/clipping
+- [x] **GREEN/commit:** новые тесты и прежние monitoring/resume/progress/GRU/clipping
   проходят; commit refactor: share PyTorch training and validation.
 
 ### Review Task 2: Два файла и общее сохранение
@@ -390,7 +390,7 @@ test_training_resume.py, test_training_monitoring.py, test_end_to_end.py.
 - load_model(path) выбирает v2 по metadata.yaml, иначе читает legacy v1.
   Тип v2 берётся из registry, имя GRU не зашито в новый writer/loader.
 
-- [ ] **RED:** test_checkpoint_has_two_files,
+- [x] **RED:** test_checkpoint_has_two_files,
   test_non_gru_artifact_roundtrip, test_legacy_v1_checkpoint_can_resume,
   test_two_file_checkpoint_keeps_current_and_best, test_publish_failure_is_atomic.
   Типизированный GRUModel.load отклоняет artifact другого зарегистрированного типа.
@@ -398,13 +398,13 @@ test_training_resume.py, test_training_monitoring.py, test_end_to_end.py.
   предсказания второго типа после load совпадают, saved current/best различаются,
   а после сбоя публикации новая директория отсутствует и старый artifact цел.
   Старый v1 fixture создавать явно, а не сохранять новым writer под видом legacy.
-- [ ] **Run RED:** pytest tests/test_checkpoints.py -q; ожидается отсутствие
+- [x] **Run RED:** pytest tests/test_checkpoints.py -q; ожидается отсутствие
   двухфайлового writer и общего dispatch.
-- [ ] **Code:** единая staging/rename публикация пары; объединить JSON/YAML
+- [x] **Code:** единая staging/rename публикация пары; объединить JSON/YAML
   метаданные и отчёты. Legacy reader сохраняет старый contract. Старый save_gru
   при необходимости оставить alias без отдельной реализации. Проверки state,
   best, версии, архитектуры и несовместимых данных не ослаблять.
-- [ ] **GREEN/commit:** checkpoints + monitoring/resume + end-to-end проходят;
+- [x] **GREEN/commit:** checkpoints + monitoring/resume + end-to-end проходят;
   commit refactor: consolidate generic model artifacts.
 
 ### Review Task 3: Интеграция, правила и завершение комментариев
@@ -413,11 +413,11 @@ test_training_resume.py, test_training_monitoring.py, test_end_to_end.py.
 AGENTS.md, docs/model_workflows.md, participant README/CHANGELOG,
 существующие tests/test_workflows.py, test_configuration.py, test_training_progress.py.
 
-- [ ] **RED:** общий workflow загружает зарегистрированный не-GRU подкласс;
+- [x] **RED:** общий workflow загружает зарегистрированный не-GRU подкласс;
   Loguru выводит train/validation один раз, log_every_sequences=0 подавляет
   только train, validation остаётся. Проверять наблюдаемый текст через capture,
   не внутренние вызовы logger. Сохранить 1000/50/42 participant default.
-- [ ] **Code:** разрешение относительного path загрузки не перечисляет GRU
+- [x] **Code:** разрешение относительного path загрузки не перечисляет GRU
   строкой; поддерживает общий loader и model.load. Loguru подключается через uv,
   borrowed main .venv не синхронизировать; проверки при необходимости запускать
   с отдельным overlay для Loguru. В AGENTS закрепить CRITICAL контракт:
@@ -442,3 +442,15 @@ Ruff check/format восьми затронутых Python-файлов прош
 3. Чтение старых v1 checkpoints, включая best и partial statistics — Task 2.
 4. В одном weights.pt разные current/best после ухудшения validation — Task 2.
 5. Generic model.load в CLI, однократные логи и отключённый train вывод — Task 3.
+
+### Проверки реализации пересмотра
+
+Review Task 1: 14bc115, четыре новых RED→GREEN сценария и 79 связанных тестов.
+Review Task 2: aa513f4, двухфайловый формат, общий dispatch, 48 интеграционных
+тестов и отдельное продолжение старого v1 checkpoint посреди эпохи.
+Review Task 3: 27 тестов progress/workflow/configuration; дополнительная
+регрессия тихой validation без checkpoint RED→GREEN, семь связанных тестов прошли.
+Полный предварительный прогон: 164 passed, 25 ONNX warnings, 427.76s.
+Ruff check/format всех 23 изменённых Python-файлов и четырёх документов прошли;
+uv lock --check --offline прошёл. Loguru отсутствует в borrowed main .venv;
+проверки используют временный uv overlay, пользовательские изменения сохранены.

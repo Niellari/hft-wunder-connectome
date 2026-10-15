@@ -1,9 +1,24 @@
+from io import StringIO
+
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
 from hft.utils import FEATURE_COLUMNS
+
+
+@pytest.fixture
+def log_output():
+    """Captures actual Loguru output without replacing application handlers."""
+    from loguru import logger
+
+    output = StringIO()
+    handler = logger.add(output, format="{message}", level="INFO")
+    try:
+        yield output
+    finally:
+        logger.remove(handler)
 
 
 @pytest.fixture

@@ -409,7 +409,7 @@ def fit(
         ValueError: Sources or continuation settings violate the batch contract.
         FileExistsError: The checkpoint directory already contains a run.
     """
-    from hft.evaluation.evaluator import evaluate, evaluate_validation
+    from hft.evaluation.evaluator import evaluate_validation
 
     from .progress import TrainingProgress
 
@@ -596,19 +596,18 @@ def fit(
             model.fitted = True
             report = None
             if val_data is not None:
-                if checkpointing:
-                    limited = getattr(val_data, "max_sequences", None) is not None
-                    report = evaluate_validation(
-                        model,
-                        val_data,
-                        epoch=epoch,
-                        train_batches_seen=train_batches_seen,
-                        artifact=root / f"batch-{train_batches_seen:010d}",
-                        scope="limited" if limited else "full",
-                    )
-                    progress.validation(report)
-                else:
-                    report = evaluate(model, val_data, split="valid")
+                limited = getattr(val_data, "max_sequences", None) is not None
+                report = evaluate_validation(
+                    model,
+                    val_data,
+                    epoch=epoch,
+                    train_batches_seen=train_batches_seen,
+                    artifact=root / f"batch-{train_batches_seen:010d}" if checkpointing else None,
+                    scope="limited" if limited else "full",
+                )
+                # Otherwise the enabled epoch summary already includes validation.
+                if checkpointing or progress is None:
+                    TrainingProgress.validation(report)
             model.history.append(EpochRecord(epoch, total / elements, report))
             if report is None or report["weighted_pearson"] > best_score:
                 best_score = report["weighted_pearson"] if report else best_score

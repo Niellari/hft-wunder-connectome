@@ -95,3 +95,37 @@ def test_workflow_checkpoint_has_full_config_before_fit_finishes(
     assert saved.data.train == "train.parquet"
     assert saved.data.valid == "valid.parquet"
     assert saved.outputs.checkpoints == "monitoring"
+
+
+@pytest.mark.parametrize("target", ["hft.models.TestLSTMModel.load", "hft.models.load_model"])
+def test_workflow_loads_registered_non_gru_model(write_sequences, tmp_path, monkeypatch, target):
+    # Arrange
+    from test_checkpoints import read_metadata
+    from test_training_monitoring import lstm_model_type
+
+    import hft.models
+    from hft.configuration import compose_notebook_config
+    from hft.scripts.workflows import train_from_config
+
+    model_type = lstm_model_type()
+    monkeypatch.setattr(hft.models, "TestLSTMModel", model_type, raising=False)
+    model = model_type()
+    model.fitted = True
+    model.save(tmp_path / "source")
+    train = write_sequences(ids=(11,))
+    root = Path(__file__).resolve().parents[1]
+    cfg = compose_notebook_config(root / "src/hft/configs", "workflow", project_root=tmp_path)
+    cfg.model = dict(_target_=target, path="source")
+    cfg.data.train, cfg.data.valid = train.name, None
+    cfg.training.chunk_length = 10000
+    cfg.outputs.artifact = "final"
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+
+    # Act
+    artifact = train_from_config(cfg)
+
+    # Assert
+    assert artifact == tmp_path / "final"
+    assert read_metadata(artifact)["kind"] == "test_lstm"

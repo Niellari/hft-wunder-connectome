@@ -84,7 +84,7 @@ def monitoring_config(**changes):
     return training.TrainingConfig(**values)
 
 
-def test_zero_validation_before_first_update(write_sequences, tmp_path, monkeypatch, capsys):
+def test_zero_validation_before_first_update(write_sequences, tmp_path, monkeypatch, log_output):
     # Arrange
     train = datasets.SequenceDataset(write_sequences("train.parquet", ids=(11,)))
     valid = datasets.SequenceDataset(write_sequences("valid.parquet", ids=(22,)))
@@ -116,7 +116,7 @@ def test_zero_validation_before_first_update(write_sequences, tmp_path, monkeypa
     assert events[0] == ("save", 0)
     assert [r["train_batches_seen"] for r in model.validation_history] == [0, 1]
     assert initial._resume_state.optimizer_steps == 0
-    assert "validation" in capsys.readouterr().out
+    assert "validation" in log_output.getvalue()
     assert initial.selected_epoch is None
 
 
@@ -243,7 +243,7 @@ def test_mini_validation_ignores_epoch_debug_limit(write_sequences, tmp_path):
 
 @pytest.mark.parametrize("interval", [1, 2])
 def test_epoch_validation_prints_with_train_logging_disabled(
-    write_sequences, tmp_path, capsys, interval
+    write_sequences, tmp_path, log_output, interval
 ):
     # Arrange
     data = datasets.SequenceDataset(write_sequences(ids=(11,)))
@@ -255,12 +255,30 @@ def test_epoch_validation_prints_with_train_logging_disabled(
         training=monitoring_config(validation_every_batches=interval),
         checkpoint_dir=tmp_path / "run",
     )
-    output = capsys.readouterr().out
+    output = log_output.getvalue()
 
     # Assert
     assert "validation scope=full epoch=1 train_batches=1" in output
     assert "weighted_pearson=" in output
     assert "duration=" in output
+
+
+def test_validation_logs_without_checkpoint_or_train_output(write_sequences, log_output):
+    # Arrange
+    data = datasets.SequenceDataset(write_sequences(ids=(11,)))
+
+    # Act
+    model = gru.GRUModel(hidden_size=2, num_layers=1).fit(
+        data, val_data=data, training=monitoring_config(validation_every_batches=0)
+    )
+    lines = log_output.getvalue().splitlines()
+
+    # Assert
+    assert len(lines) == 1
+    assert lines[0].startswith("validation scope=full epoch=1 train_batches=1")
+    assert "duration=" in lines[0]
+    assert "loss=" not in lines[0]
+    assert model.history[0].validation["weighted_pearson"] is not None
 
 
 def test_shared_fit_reuses_non_gru_model(write_sequences):

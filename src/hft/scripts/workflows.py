@@ -10,13 +10,13 @@ import os
 import tempfile
 from pathlib import Path
 
-from hydra.utils import instantiate
+from hydra.utils import get_object, instantiate
 from omegaconf import DictConfig, OmegaConf
 
 from hft.configuration import resolve_path
 from hft.data import SequenceDataset
 from hft.evaluation import evaluate
-from hft.models import TrainingConfig, load_model
+from hft.models import BaseModel, TrainingConfig, load_model
 
 
 def write_report(path: Path, report: dict):
@@ -48,7 +48,14 @@ def train_from_config(cfg: DictConfig) -> Path:
     if artifact.exists() and (not artifact.is_dir() or any(artifact.iterdir())):
         raise FileExistsError(f"artifact already exists: {artifact}")
     model_config = OmegaConf.create(OmegaConf.to_container(cfg.model, resolve=True))
-    if model_config.get("_target_") in {"hft.models.gru.GRUModel.load", "hft.models.load_model"}:
+    target = get_object(model_config["_target_"])
+    owner = getattr(target, "__self__", None)
+    is_model_loader = (
+        getattr(target, "__name__", None) == "load"
+        and isinstance(owner, type)
+        and issubclass(owner, BaseModel)
+    )
+    if target is load_model or is_model_loader:
         if not model_config.get("path"):
             raise ValueError("model.path is required for artifact loading")
         model_config.path = str(resolve_path(root, model_config.path))

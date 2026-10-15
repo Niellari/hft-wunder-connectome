@@ -65,7 +65,7 @@ def evaluate_validation(
     *,
     epoch: int,
     train_batches_seen: int,
-    artifact: Path,
+    artifact: Path | None,
     scope: Literal["mini", "full", "limited"],
 ) -> dict:
     """Evaluates a PyTorch snapshot and records its completed-batch position."""
@@ -73,7 +73,13 @@ def evaluate_validation(
     snapshot.fitted = True
     snapshot.network.eval()
     limit = data.max_sequences if isinstance(data, SequenceDataset) else None
-    report = evaluate(snapshot, data, split="valid", artifact=str(artifact), max_sequences=limit)
+    report = evaluate(
+        snapshot,
+        data,
+        split="valid",
+        artifact=str(artifact) if artifact is not None else None,
+        max_sequences=limit,
+    )
     ids = (
         list(data.sequence_ids)
         if isinstance(data, SequenceDataset)

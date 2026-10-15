@@ -15,6 +15,7 @@ dependencies = [
     "pyarrow>=17",
     "torch>=2.5",
     "tqdm>=4.66",
+    "loguru>=0.7.3,<0.8",
 ]
 
 [dependency-groups]

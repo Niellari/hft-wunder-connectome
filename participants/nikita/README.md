@@ -75,6 +75,11 @@ epochs означает общее число эпох. Старые checkpoints
 для нового запуска. В новых конфигах validation определяется data.valid,
 а флаг validation_during_fit больше не нужен.
 
+Обучение, validation и сохранения общие для подклассов `PyTorchModel`;
+в GRU остаются сеть и обработка батча. Статистика выводится через Loguru.
+Каждый новый checkpoint содержит `weights.pt` и `metadata.yaml`: текущие
+и лучшие веса, конфигурацию, позицию и отчёты. Старые GRU-сохранения читаются.
+
 `experiment.name` — имя запуска для путей результатов. Например,
 `experiment.name=gru-v2-seed42-run2` записывает checkpoints в
 `data/checkpoints/gru-v2-seed42-run2/`. При новом запуске задайте новое имя.

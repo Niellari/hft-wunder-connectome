@@ -6,6 +6,7 @@ from math import isfinite
 from time import perf_counter
 
 import numpy as np
+from loguru import logger
 
 from hft.utils import GlobalAccumulator
 
@@ -191,10 +192,9 @@ class TrainingProgress:
         seconds = int(perf_counter() - self.started)
         hours, remainder = divmod(seconds, 3600)
         minutes, seconds = divmod(remainder, 60)
-        print(
+        logger.opt(raw=True).info(
             f"epoch={self.epoch}/{self.training.epochs} seq={self.sequences} | "
-            f"{message} | elapsed={hours:02d}:{minutes:02d}:{seconds:02d}",
-            flush=True,
+            f"{message} | elapsed={hours:02d}:{minutes:02d}:{seconds:02d}\n"
         )
 
     def finish_interval(self):
@@ -215,13 +215,13 @@ class TrainingProgress:
             )
         self._write(f"{message} | best_epoch={selected_epoch}")
 
-    def validation(self, report: Mapping) -> None:
-        """Prints validation even when ordinary train logging is disabled."""
-        print(
+    @staticmethod
+    def validation(report: Mapping) -> None:
+        """Logs validation even when ordinary train logging is disabled."""
+        logger.opt(raw=True).info(
             f"validation scope={report['scope']} epoch={report['epoch']} "
             f"train_batches={report['train_batches_seen']} "
             f"wp_t0={report['t0']:.6f} wp_t1={report['t1']:.6f} "
             f"weighted_pearson={report['weighted_pearson']:.6f} "
-            f"duration={report['duration_seconds']:.2f}s",
-            flush=True,
+            f"duration={report['duration_seconds']:.2f}s\n"
         )
