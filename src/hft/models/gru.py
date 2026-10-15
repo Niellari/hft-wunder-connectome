@@ -460,6 +460,7 @@ class GRUModel(BaseModel):
                             artifact=root / f"batch-{train_batches_seen:010d}",
                             scope="limited" if limited else "full",
                         )
+                        progress.validation(report)
                     else:
                         report = evaluate(self, val_data, split="valid")
                 self.history.append(EpochRecord(epoch, total / elements, report))

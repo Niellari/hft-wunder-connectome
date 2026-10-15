@@ -205,7 +205,7 @@ class _TrainingProgress:
         self._write(f"{message} | best_epoch={selected_epoch}")
 
     def validation(self, report: Mapping) -> None:
-        """Prints mini-validation even when ordinary train logging is disabled."""
+        """Prints validation even when ordinary train logging is disabled."""
         print(
             f"validation scope={report['scope']} epoch={report['epoch']} "
             f"train_batches={report['train_batches_seen']} "

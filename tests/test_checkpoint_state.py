@@ -1,5 +1,5 @@
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import pytest
 
@@ -71,13 +71,24 @@ def test_progress_restores_partial_log_interval(write_sequences, capsys):
     assert capsys.readouterr().out == ""
 
 
-def test_state_roundtrip_and_resume_compatibility(write_sequences):
+def test_state_roundtrip(write_sequences):
     # Arrange
     data = SequenceDataset(write_sequences())
     state = make_state(data)
 
     # Act
     restored = training_module.TrainingState.from_dict(state.to_dict())
+
+    # Assert
+    assert restored == state
+
+
+def test_resume_allows_increased_epochs_and_device_change(write_sequences):
+    # Arrange
+    data = SequenceDataset(write_sequences())
+    state = make_state(data)
+
+    # Act
     training_module.check_resume_compatibility(
         state,
         training=TrainingConfig(epochs=2, chunk_length=10000, device="cuda"),
@@ -86,23 +97,43 @@ def test_state_roundtrip_and_resume_compatibility(write_sequences):
     )
 
     # Assert
-    assert restored == state
-    for config in (
+    assert state.next_epoch == 1
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
         TrainingConfig(chunk_length=512),
         TrainingConfig(chunk_length=10000, learning_rate=0.02),
-    ):
-        with pytest.raises(ValueError):
-            training_module.check_resume_compatibility(
-                state,
-                training=config,
-                train_source=data.describe(),
-                validation_source=None,
-            )
+    ],
+)
+def test_resume_rejects_changed_training_config(write_sequences, config):
+    # Arrange
+    data = SequenceDataset(write_sequences())
+    state = make_state(data)
+
+    # Act / Assert
+    with pytest.raises(ValueError):
+        training_module.check_resume_compatibility(
+            state,
+            training=config,
+            train_source=data.describe(),
+            validation_source=None,
+        )
+
+
+def test_resume_rejects_changed_source_limit(write_sequences):
+    # Arrange
+    data = SequenceDataset(write_sequences())
+    state = make_state(data)
+    changed_source = SequenceDataset(data.path, max_sequences=1).describe()
+
+    # Act / Assert
     with pytest.raises(ValueError):
         training_module.check_resume_compatibility(
             state,
             training=TrainingConfig(chunk_length=10000),
-            train_source=SequenceDataset(data.path, max_sequences=1).describe(),
+            train_source=changed_source,
             validation_source=None,
         )
 
@@ -159,3 +190,81 @@ def test_monitoring_config_rejects_invalid_values(changes):
     # Act / Assert
     with pytest.raises(ValueError):
         TrainingConfig(**changes)
+
+
+@pytest.mark.parametrize("field", ["features", "targets"])
+def test_resume_rejects_changed_in_memory_validation(write_sequences, field):
+    # Arrange
+    data = SequenceDataset(write_sequences())
+    original = [next(iter(data))]
+    state = make_state(data, validation_source=training_module.describe_source(original))
+    changed = [replace(original[0], **{field: getattr(original[0], field) + 100})]
+    changed_source = training_module.describe_source(changed)
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="source"):
+        training_module.check_resume_compatibility(
+            state,
+            training=TrainingConfig(chunk_length=10000),
+            train_source=data.describe(),
+            validation_source=changed_source,
+        )
+
+
+@pytest.mark.parametrize("scope", ["total", "window"])
+@pytest.mark.parametrize("counter", ["elements", "updates", "selected_rows", "nonempty_blocks"])
+def test_state_rejects_impossible_partial_counters(write_sequences, scope, counter):
+    # Arrange
+    data = SequenceDataset(write_sequences())
+    config = TrainingConfig(chunk_length=10000)
+    tracker = _TrainingProgress(config, emit=False)
+    tracker.start_epoch(1)
+    batch = next(iter(data))
+    tracker.add_step(0.5, 19802, 0.5)
+    tracker.add_step(0.5, 20000, 0.5)
+    tracker.add_sequence(batch, batch.targets)
+    state = make_state(
+        data,
+        next_batch_index=1,
+        next_seq_ix=data.sequence_ids[1],
+        train_batches_seen=1,
+        optimizer_steps=2,
+        progress_state=tracker.to_state(),
+    )
+    payload = state.to_dict()
+    statistics = payload["progress_state"][scope]
+    if counter in {"selected_rows", "nonempty_blocks"}:
+        statistics["metric"][counter] = 0
+    else:
+        statistics[counter] = 1
+    if scope == "total" and counter == "elements":
+        payload["progress_state"]["window"]["elements"] = 1
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="statistics"):
+        training_module.TrainingState.from_dict(payload)
+
+
+def test_state_rejects_window_inconsistent_with_logging_position(write_sequences):
+    # Arrange
+    data = SequenceDataset(write_sequences())
+    tracker = _TrainingProgress(TrainingConfig(chunk_length=10000), emit=False)
+    tracker.start_epoch(1)
+    batch = next(iter(data))
+    tracker.add_step(0.5, 19802, 0.5)
+    tracker.add_step(0.5, 20000, 0.5)
+    tracker.add_sequence(batch, batch.targets)
+    state = make_state(
+        data,
+        next_batch_index=1,
+        next_seq_ix=data.sequence_ids[1],
+        train_batches_seen=1,
+        optimizer_steps=2,
+        progress_state=tracker.to_state(),
+    )
+    payload = state.to_dict()
+    payload["training_config"]["log_every_sequences"] = 1
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="window"):
+        training_module.TrainingState.from_dict(payload)

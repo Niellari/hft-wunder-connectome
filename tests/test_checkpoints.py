@@ -28,6 +28,7 @@ def completed_state(data, state):
     tracker.add_step(0.1, 19802, 0.5)
     tracker.add_step(0.1, 20000, 0.5)
     tracker.add_sequence(batch, batch.targets)
+    tracker.finish_interval()
     return dataclasses.replace(
         state,
         next_epoch=2,
@@ -150,3 +151,28 @@ def test_legacy_artifact_has_no_resume_position(write_sequences, tmp_path):
     # Assert
     assert getattr(loaded, "_resume_state", None) is None
     assert not (path / "training_state.json").exists()
+
+
+@pytest.mark.parametrize("fault", ["score", "missing", "epoch"])
+def test_state_rejects_best_state_inconsistent_with_history(write_sequences, fault):
+    # Arrange
+    data, _, state = checkpoint_parts(write_sequences)
+    payload = completed_state(data, state).to_dict()
+    if fault == "score":
+        payload["best_score"] = 0.9
+    elif fault == "missing":
+        payload["best_epoch"] = payload["best_score"] = None
+    else:
+        payload["training_config"]["epochs"] = 2
+        payload["next_epoch"] = 3
+        payload["train_batches_seen"] = 2
+        payload["optimizer_steps"] = 4
+        payload["progress_state"]["epoch"] = 2
+        payload["history"].append(
+            dict(epoch=2, training_mse=0.1, validation={"weighted_pearson": 0.2})
+        )
+        payload["best_epoch"], payload["best_score"] = 2, 0.2
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="best"):
+        training.TrainingState.from_dict(payload)

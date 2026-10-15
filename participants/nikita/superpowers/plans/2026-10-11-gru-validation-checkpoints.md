@@ -1,6 +1,6 @@
 # GRU Validation and Checkpoints Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Проверять GRU до обучения и каждые 1000 батчей на одних 50 validation-батчах, сохранять после проверки и продолжать через load(path) с новым AdamW.
 
@@ -10,7 +10,7 @@
 
 **Spec:** [Пересмотренная спецификация](../specs/2026-10-11-gru-validation-checkpoints-design.md), редакция 2026-10-14 по замечаниям пользователя.
 
-Статус: план переработан для ревью; исполнение всей функциональности не начато.
+Статус: задачи 1–6 реализованы и проверены после независимого ревью; следующий этап — публикация PR.
 Ветка: `feat/gru-validation-checkpoints`, worktree `wunder-connectome-gru-validation`.
 Точечное `use_threads=True` уже применено по отдельному запросу: 13 dataset tests прошли.
 
@@ -81,7 +81,7 @@ uv run --no-sync python -c "import hft; print(hft.__file__)"
 - `iter_from(start_batch: int) -> Iterator[SequenceBatch]`, `describe() -> dict`.
 - Приватный индекс остаётся в datasets.py. Позиция относится к effective selection после max_sequences; iter_from не меняет selection.
 
-- [ ] **Step 1: Failing tests** `test_sample_50_is_fixed`, `test_selection_reads_only_selected_features`, `test_iter_from_skips_feature_reads`, `test_index_without_statistics`, `test_selection_with_external_mask`. ID-only fixture: 60 row groups по 20 000 ID без признаков; полноценный fixture: три обычных батча.
+- [x] **Step 1: Failing tests** `test_sample_50_is_fixed`, `test_selection_reads_only_selected_features`, `test_iter_from_skips_feature_reads`, `test_index_without_statistics`, `test_selection_with_external_mask`. ID-only fixture: 60 row groups по 20 000 ID без признаков; полноценный fixture: три обычных батча.
 
 ```python
 sample = SequenceDataset(index_path).sample(50, 42)
@@ -94,10 +94,10 @@ assert [b.seq_ix for b in data.iter_from(2)] == [33]
   Spy отличает чтение seq_ix от признаков. Проверить duplicate/unknown ID,
   null/statistics fallback, count>available, bool/отрицательный seed/start/count,
   malformed groups и missing external mask keys.
-- [ ] **Step 2: RED:** `uv run --no-sync pytest tests/test_sequence_selection.py -q`; отсутствие нового API, не ошибка fixture/import.
-- [ ] **Step 3: Реализовать интерфейсы.** Индекс кэшируется; statistics достаточны только при постоянном ID, отсутствии null и группе 20 000. Иначе читать seq_ix. Sampling отдельным default_rng; признаки читать с use_threads=True только для нужных групп. Describe: size, mtime_ns, schema, ordered ID/group digest, selection/limit и описание маски. Не вводить цикл импортов datasets <-> masks.
-- [ ] **Step 4: GREEN:** `uv run --no-sync pytest tests/test_sequence_selection.py tests/test_datasets.py -q`; exit 0.
-- [ ] **Step 5: Commit** только Task 1: `git commit -m "feat: select and seek complete sequence batches"`.
+- [x] **Step 2: RED:** `uv run --no-sync pytest tests/test_sequence_selection.py -q`; отсутствие нового API, не ошибка fixture/import.
+- [x] **Step 3: Реализовать интерфейсы.** Индекс кэшируется; statistics достаточны только при постоянном ID, отсутствии null и группе 20 000. Иначе читать seq_ix. Sampling отдельным default_rng; признаки читать с use_threads=True только для нужных групп. Describe: size, mtime_ns, schema, ordered ID/group digest, selection/limit и описание маски. Не вводить цикл импортов datasets <-> masks.
+- [x] **Step 4: GREEN:** `uv run --no-sync pytest tests/test_sequence_selection.py tests/test_datasets.py -q`; exit 0.
+- [x] **Step 5: Commit** только Task 1: `git commit -m "feat: select and seek complete sequence batches"`.
 
 ### Task 2: Config и TrainingState в training.py
 
@@ -111,7 +111,7 @@ assert [b.seq_ix for b in data.iter_from(2)] == [33]
 - `TrainingStatistics.to_state() -> dict`, `TrainingStatistics.from_state(payload: Mapping) -> TrainingStatistics` в progress.py.
 - `_TrainingProgress(training, *, emit: bool = True)`, `to_state() -> dict`, `restore_state(payload: Mapping) -> None` в progress.py.
 
-- [ ] **Step 1: Failing tests** statistics roundtrip, partial log window при 7 батчах/log_every=5, emit=False, invalid state/config и resume compatibility.
+- [x] **Step 1: Failing tests** statistics roundtrip, partial log window при 7 батчах/log_every=5, emit=False, invalid state/config и resume compatibility.
 
 ```python
 cfg = TrainingConfig(validation_every_batches=1000)
@@ -125,10 +125,10 @@ assert restored.metric.result() == reference.metric.result()
 
   Проверить конечность, формы (2,), пустые statistics, версии, дубли ID,
   курсор за источником, отсутствие оставшихся epochs и несогласованные counters.
-- [ ] **Step 2: RED:** `uv run --no-sync pytest tests/test_checkpoint_state.py -q`.
-- [ ] **Step 3: Реализовать состояние.** Сохранять counters и шесть массивов GlobalAccumulator weight/mean_y/mean_p/m2_y/m2_p/cross, плюс blocks_seen/selected_rows/nonempty_blocks. Progress хранит epoch, число батчей, total/window и elapsed active fit. EpochRecord и арифметику метрики не менять. Для файлов использовать describe; другие re-iterable источники обычного fit не требуют resume metadata. Продолжение допускает только device и увеличение epochs; seed/count/interval/source/limit неизменны.
-- [ ] **Step 4: GREEN:** `uv run --no-sync pytest tests/test_checkpoint_state.py tests/test_training.py tests/test_training_progress.py -q`.
-- [ ] **Step 5: Commit** Task 2: `git commit -m "feat: persist training position alongside configuration"`.
+- [x] **Step 2: RED:** `uv run --no-sync pytest tests/test_checkpoint_state.py -q`.
+- [x] **Step 3: Реализовать состояние.** Сохранять counters и шесть массивов GlobalAccumulator weight/mean_y/mean_p/m2_y/m2_p/cross, плюс blocks_seen/selected_rows/nonempty_blocks. Progress хранит epoch, число батчей, total/window и elapsed active fit. EpochRecord и арифметику метрики не менять. Для файлов использовать describe; другие re-iterable источники обычного fit не требуют resume metadata. Продолжение допускает только device и увеличение epochs; seed/count/interval/source/limit неизменны.
+- [x] **Step 4: GREEN:** `uv run --no-sync pytest tests/test_checkpoint_state.py tests/test_training.py tests/test_training_progress.py -q`.
+- [x] **Step 5: Commit** Task 2: `git commit -m "feat: persist training position alongside configuration"`.
 
 ### Task 3: Расширить artifacts.py
 
@@ -139,7 +139,7 @@ assert restored.metric.result() == reference.metric.result()
 - Прежний `load_model(path: Path)` возвращает GRU; при наличии training_state.json прикрепляет валидированное состояние, best weights и исходный checkpoint path к приватным полям модели для следующего fit.
 - Прежний `model.save(path)` остаётся inference save; внутренний fit вызывает расширенный save_gru для checkpoint. Отдельного load_checkpoint API нет.
 
-- [ ] **Step 1: Failing tests** checkpoint inference parity, state/best roundtrip, legacy artifact, malformed state и atomic publication. На небольшой модели и согласованном state:
+- [x] **Step 1: Failing tests** checkpoint inference parity, state/best roundtrip, legacy artifact, malformed state и atomic publication. На небольшой модели и согласованном state:
 
 ```python
 loaded = GRUModel.load(checkpoint_path)
@@ -152,10 +152,10 @@ assert (checkpoint_path / "validation.json").exists()
 ```
 
   Проверить selected_epoch=None, CPU tensors, оба reports и отсутствие optimizer/RNG/gradients. Fault injection оставляет старую папку целой и не публикует частичный target. Отсутствующий/несовместимый best при best_epoch — ошибка.
-- [ ] **Step 2: RED:** `uv run --no-sync pytest tests/test_checkpoints.py -q`.
-- [ ] **Step 3: Реализовать в artifacts.py.** Все файлы писать в соседний staging, JSON allow_nan=False, затем rename без замены непустого target. Snapshot manifest format_version=1/selected_epoch=None без изменения исходной модели; state version=1. Только фиксированные model.pt/best_model.pt, torch.load(weights_only=True), проверка architecture. Старый artifact без training_state загружается как прежде, без выдуманной позиции.
-- [ ] **Step 4: GREEN:** `uv run --no-sync pytest tests/test_checkpoints.py tests/test_artifacts.py -q`.
-- [ ] **Step 5: Commit** Task 3: `git commit -m "feat: save GRU validation checkpoints in existing artifacts"`.
+- [x] **Step 2: RED:** `uv run --no-sync pytest tests/test_checkpoints.py -q`.
+- [x] **Step 3: Реализовать в artifacts.py.** Все файлы писать в соседний staging, JSON allow_nan=False, затем rename без замены непустого target. Snapshot manifest format_version=1/selected_epoch=None без изменения исходной модели; state version=1. Только фиксированные model.pt/best_model.pt, torch.load(weights_only=True), проверка architecture. Старый artifact без training_state загружается как прежде, без выдуманной позиции.
+- [x] **Step 4: GREEN:** `uv run --no-sync pytest tests/test_checkpoints.py tests/test_artifacts.py -q`.
+- [x] **Step 5: Commit** Task 3: `git commit -m "feat: save GRU validation checkpoints in existing artifacts"`.
 
 ### Task 4: Mini-validation и save в существующем fit
 
@@ -167,7 +167,7 @@ assert (checkpoint_path / "validation.json").exists()
 - `model.validation_history: list[dict]`; EpochRecord/history сохраняют прежний API.
 - Mini-источник GRU создаёт из val_data.path/mask_path без max_sequences, fresh sample через TrainingConfig; monitor_data аргумент не вводить.
 
-- [ ] **Step 1: Failing tests** нулевая проверка, точное расписание 1000 и отсутствие save на 100/200, global counter через эпохи, epoch boundary one-save, evaluation isolation. Проверить расписание lightweight predicate/spy без тысячи обучаемых батчей.
+- [x] **Step 1: Failing tests** нулевая проверка, точное расписание 1000 и отсутствие save на 100/200, global counter через эпохи, epoch boundary one-save, evaluation isolation. Проверить расписание lightweight predicate/spy без тысячи обучаемых батчей.
 
 ```python
 assert observed_mini_positions == [0, 1000, 2000]
@@ -180,10 +180,10 @@ assert 200 not in saved_positions
   12 optimizer steps. На 6 одна папка с двумя reports, next_epoch=3/index=0.
   Logging=0 не скрывает validation. Невалидная маска на baseline не допускает
   первого train update. Ограниченный val_data даёт scope=limited.
-- [ ] **Step 2: RED:** `uv run --no-sync pytest tests/test_training_monitoring.py -q`.
-- [ ] **Step 3: Реализовать в gru.py.** Preflight до обновлений, независимый deepcopy snapshot с доступными исходными весами, существующий evaluate/GlobalAccumulator. Прогрев и mask сохраняются; weights/mode/RNG/hidden train не меняются. После mini-validation сразу _save_checkpoint; на конце эпохи обе проверки/best/history/next cursor предшествуют единому save. Без validation save не выполнять; checkpoint_dir=None сохраняет legacy режим. Собирать epoch statistics при checkpoints даже при logging=0. В конце fit восстановить best epoch-end weights после сохранения текущих.
-- [ ] **Step 4: GREEN:** `uv run --no-sync pytest tests/test_training_monitoring.py tests/test_training.py tests/test_gru.py tests/test_gradient_clipping.py tests/test_training_progress.py -q`.
-- [ ] **Step 5: Commit** Task 4: `git commit -m "feat: validate and save GRU during fit"`.
+- [x] **Step 2: RED:** `uv run --no-sync pytest tests/test_training_monitoring.py -q`.
+- [x] **Step 3: Реализовать в gru.py.** Preflight до обновлений, независимый deepcopy snapshot с доступными исходными весами, существующий evaluate/GlobalAccumulator. Прогрев и mask сохраняются; weights/mode/RNG/hidden train не меняются. После mini-validation сразу _save_checkpoint; на конце эпохи обе проверки/best/history/next cursor предшествуют единому save. Без validation save не выполнять; checkpoint_dir=None сохраняет legacy режим. Собирать epoch statistics при checkpoints даже при logging=0. В конце fit восстановить best epoch-end weights после сохранения текущих.
+- [x] **Step 4: GREEN:** `uv run --no-sync pytest tests/test_training_monitoring.py tests/test_training.py tests/test_gru.py tests/test_gradient_clipping.py tests/test_training_progress.py -q`.
+- [x] **Step 5: Commit** Task 4: `git commit -m "feat: validate and save GRU during fit"`.
 
 ### Task 5: Load -> fit, конфиги и минимальное подключение workflow
 
@@ -191,7 +191,7 @@ assert 200 not in saved_positions
 
 **Interfaces:** Consumes SequenceDataset seek, TrainingState и load_model из Tasks 1–3. Load устанавливает приватный resume state; fit его использует, свежие экземпляры/старые artifacts остаются fresh. Новых функций подготовки входов и аргумента resume_from нет.
 
-- [ ] **Step 1: Failing tests** load_keeps_weights, fresh AdamW, saved next ID, fixed validation IDs/no resampling, no repeat baseline, changed source/config, previous best, partial progress и new config/workflow.
+- [x] **Step 1: Failing tests** load_keeps_weights, fresh AdamW, saved next ID, fixed validation IDs/no resampling, no repeat baseline, changed source/config, previous best, partial progress и new config/workflow.
 
 ```python
 model = GRUModel.load(checkpoint_path)
@@ -209,12 +209,12 @@ assert monitored_cfg.training.validation_sample_seed == 42
   limit/source/architecture, epochs без работы и непустой прежний run-каталог.
   Full score 0.5 до сбоя, затем 0.1 при mini 0.9: итог best прежний, checkpoint
   текущий. Численного совпадения с непрерывным AdamW не требовать.
-- [ ] **Step 2: RED:** `uv run --no-sync pytest tests/test_training_resume.py tests/test_configuration.py -q`.
-- [ ] **Step 3: Реализовать продолжение.** Проверять источник/cursor/config/best до изменения сети; не reinitialize loaded checkpoint weights. Создать новый AdamW, восстановить progress/history/best, первый epoch читать iter_from, следующие с начала; hidden=0 на новом батче. Не повторять baseline. Новый каталог не совпадает с прежним, имена batch-{count:010d}; внутренний resume state относится к load и не включает fresh fit автоматически после каждого save.
-- [ ] **Step 4: Подключить конфиги и существующий workflow.** TrainingConfig получает три monitoring fields; все новые поля sampling в training, не в data. Shared interval=0/checkpoints=null, participant gru_monitored наследует gru_cpu и включает 1000. Новый data.valid=null отключает validation; старый явно переданный validation_during_fit=false принимается workflow как legacy. Удалить этот флаг из новых YAML, обновить tests и docs миграции notebook ячейки для следующего запуска. Передать checkpoint_dir, поставить полный resolved_config до fit и сохранить его data/outputs при дополнении. Для Hydra вызова существующего GRUModel.load пользователь может задать model._target_/model.path; path разрешать относительно project_root в workflow. Нового публичного helper нет.
-- [ ] **Step 5: Документировать** fresh fit и GRUModel.load(path) -> fit в новый output-каталог, total epochs, фиксированные ID, маску, сброс AdamW и потерю изменений после последнего save. Старый notebook не редактировать. CHANGELOG отражает только фактически выполненные проверки.
-- [ ] **Step 6: GREEN:** `uv run --no-sync pytest tests/test_training_resume.py tests/test_training_monitoring.py tests/test_configuration.py tests/test_workflows.py tests/test_checkpoints.py -q`.
-- [ ] **Step 7: Commit** только Task 5: `git commit -m "feat: continue loaded GRU checkpoints with minimal configuration"`.
+- [x] **Step 2: RED:** `uv run --no-sync pytest tests/test_training_resume.py tests/test_configuration.py -q`.
+- [x] **Step 3: Реализовать продолжение.** Проверять источник/cursor/config/best до изменения сети; не reinitialize loaded checkpoint weights. Создать новый AdamW, восстановить progress/history/best, первый epoch читать iter_from, следующие с начала; hidden=0 на новом батче. Не повторять baseline. Новый каталог не совпадает с прежним, имена batch-{count:010d}; внутренний resume state относится к load и не включает fresh fit автоматически после каждого save.
+- [x] **Step 4: Подключить конфиги и существующий workflow.** TrainingConfig получает три monitoring fields; все новые поля sampling в training, не в data. Shared interval=0/checkpoints=null, participant gru_monitored наследует gru_cpu и включает 1000. Новый data.valid=null отключает validation; старый явно переданный validation_during_fit=false принимается workflow как legacy. Удалить этот флаг из новых YAML, обновить tests и docs миграции notebook ячейки для следующего запуска. Передать checkpoint_dir, поставить полный resolved_config до fit и сохранить его data/outputs при дополнении. Для Hydra вызова существующего GRUModel.load пользователь может задать model._target_/model.path; path разрешать относительно project_root в workflow. Нового публичного helper нет.
+- [x] **Step 5: Документировать** fresh fit и GRUModel.load(path) -> fit в новый output-каталог, total epochs, фиксированные ID, маску, сброс AdamW и потерю изменений после последнего save. Старый notebook не редактировать. CHANGELOG отражает только фактически выполненные проверки.
+- [x] **Step 6: GREEN:** `uv run --no-sync pytest tests/test_training_resume.py tests/test_training_monitoring.py tests/test_configuration.py tests/test_workflows.py tests/test_checkpoints.py -q`.
+- [x] **Step 7: Commit** только Task 5: `git commit -m "feat: continue loaded GRU checkpoints with minimal configuration"`.
 
 ### Task 6: Малый сквозной тест и PR
 
@@ -222,7 +222,7 @@ assert monitored_cfg.training.validation_sample_seed == 42
 
 **Interfaces:** Существующие fit/save/load, evaluate и submission builder.
 
-- [ ] **Step 1: Написать интеграционный тест** `test_checkpoint_resume_validate_and_submission`: три synthetic train-батча, sample=1, interval=1, hidden_size=2, одна целевая эпоха. Fresh -> сохранить после первого батча -> остановка -> GRUModel.load -> fit в новый каталог -> final save/load -> validation/submission. Проверить cursor/ID/reports/prediction parity. Существующие end-to-end тесты без monitoring сохранить.
+- [x] **Step 1: Написать интеграционный тест** `test_checkpoint_resume_validate_and_submission`: три synthetic train-батча, sample=1, interval=1, hidden_size=2, одна целевая эпоха. Fresh -> сохранить после первого батча -> остановка -> GRUModel.load -> fit в новый каталог -> final save/load -> validation/submission. Проверить cursor/ID/reports/prediction parity. Существующие end-to-end тесты без monitoring сохранить.
 
 ```python
 assert observed_first_resumed_train_id == second_batch_id
@@ -233,8 +233,8 @@ np.testing.assert_allclose(
 )
 assert deployment["isolated_check"] is True
 ```
-- [ ] **Step 2: Узкая проверка:** `uv run --no-sync pytest tests/test_end_to_end.py -q`; exit 0. Компоненты уже проверены: RED здесь ожидается только при обнаруженном интеграционном дефекте.
-- [ ] **Step 3: Финальные проверки** после последнего изменения:
+- [x] **Step 2: Узкая проверка:** `uv run --no-sync pytest tests/test_end_to_end.py -q`; exit 0. Компоненты уже проверены: RED здесь ожидается только при обнаруженном интеграционном дефекте.
+- [x] **Step 3: Финальные проверки** после последнего изменения:
 
 ```powershell
 uv run --no-sync pytest -q
@@ -245,8 +245,8 @@ git diff --check
 
   Сопоставить с baseline; исправить дефекты задачи и повторить затронутые
   проверки. Не запускать реальный большой train/validation.
-- [ ] **Step 4: Coverage/review:** проверить девять acceptance-пунктов spec, отсутствие новых core modules/лишних config fields, сохранность notebook и посторонних изменений. Независимое review всей ветки по выбранному способу исполнения; исправить actionable findings.
-- [ ] **Step 5: Commit** только Task 6: `git commit -m "test: verify loaded checkpoint training compatibility"`.
+- [x] **Step 4: Coverage/review:** проверить девять acceptance-пунктов spec, отсутствие новых core modules/лишних config fields, сохранность notebook и посторонних изменений. Независимое review всей ветки по выбранному способу исполнения; исправить actionable findings.
+- [x] **Step 5: Commit** только Task 6: `git commit -m "test: verify loaded checkpoint training compatibility"`.
 - [ ] **Step 6: Push/PR** без force, описать validation-only checkpoints и load -> fit с новым AdamW, указать фактические проверки; прикрепить PR к чату, не сливать.
 
 ## Self-Review Coverage
@@ -264,3 +264,48 @@ git diff --check
 Пользователь проверяет пересмотренный API и план, затем выбирает Native
 (executing-plans) или Subagent-driven. Рекомендация Native: задачи используют
 одни и те же existing modules и состояние; независимый review всей ветки в конце.
+
+## Выполнение 2026-10-15
+
+Реализация размещена в существующих модулях; новых Python-файлов src/hft
+и зависимостей нет. Google Python Style Guide и AAA добавлены в AGENTS.md.
+Активный notebook и пользовательские настройки основного checkout сохранены.
+
+Базовая проверка: 64 теста прошли. Перед ревью: 129 тестов прошли,
+включая load → fit → validation → изолированную сборку submission.
+Независимый reviewer gpt-6-astra/xhigh проверил диапазон 04c9b85..b390d25.
+
+После ревью добавлены регрессии на изменённые in-memory validation значения,
+несогласованные счётчики total/window, неправильный best относительно истории
+и вывод epoch-end validation при отключённых train-логах. Ошибки воспроизведены
+до исправлений. Сценарии совместимости разделены по AAA по прямому запросу
+пользователя. Второе ревью не запускается; исправления проверяются тестами.
+
+Исходные глобальные проверки ruff остаются с 10 ошибками и 6 файлами,
+требующими форматирования. Эти файлы не входят в изменения задачи.
+Финальные результаты после исправлений и решения ревью приведены ниже.
+Ruling: skill bash workspace helpers fail on Windows drive paths; use native PowerShell equivalents for workspace, brief extraction, ledger and test recording — same contracts, no product changes — cost if wrong: missing execution bookkeeping.
+Ruling: run independent read-only review in parallel with the final suite on fixed code commit — reduce idle time; readiness requires both results — cost if wrong: rerun checks if code changes.
+Final: Ruling: AAA review suggestion is Minor, but directly covered by the user's latest explicit instruction — split the mixed test now despite the skill's usual minor-deferral rule — cost if wrong: extra test organization only.
+Final: Ruling: exact resumed numerical parity — intentionally unavailable with fresh AdamW and no RNG restore — cost: repeated run diverges from uninterrupted training.
+Final: Ruling: real-data runtime, memory and mini-validation cost — leave unmeasured without launching the active large experiment — cost: production overhead still requires measurement.
+Final: Ruling: CUDA migration — CPU-only validation, no GPU available — cost: actual GPU execution remains unverified.
+Final: Ruling: file changes preserving size/time/schema/index — metadata identity is the approved file contract, no full content hash — cost: such changes cannot be detected.
+Final: Ruling: concurrent source mutation — retain immutable-source precondition — cost: live edits invalidate the run contract.
+Final: Ruling: power loss/concurrent publishers — staging/rename checked, no OS fault campaign — cost: durability/races beyond tested interrupted writes remain unverified.
+Final: Ruling: NaN current weights and malformed external-mask ID types — unchanged pre-feature behavior, outside this change — cost: existing malformed-input limitations remain.
+Final: Ruling: mutation of network/private resume fields/state dictionaries — outside documented load-to-fit usage — cost: direct mutation can bypass assumptions.
+Final: Ruling: retrying a failed resumed model instance — reload the checkpoint as documented — cost: an extra load is required after failure.
+Final: Ruling: model.save omits continuation metadata — remains the inference-save API — cost: continue only from validation checkpoints.
+Final: Ruling: whole-file index validates unselected groups — retain the agreed source validation — cost: malformed unused groups can reject a selection.
+Final: Ruling: selection samples underlying source and ignores debug caps for mini-validation — approved fixed-sample behavior — cost: mini-validation may cover more batches than the epoch debug cap.
+Final: Ruling: limited epoch-end validation may choose best weights — supported debug behavior — cost: that best is not selected on the full validation file.
+Final: Ruling: active notebook migration — document migration, preserve the running user notebook — cost: user must update old flag references before restarting with new defaults.
+Final: Ruling: baseline global lint/format failures — leave unrelated files unchanged — cost: whole-repository lint remains red until separate cleanup.
+Final: Ruling: large existing modules — follow PROCESS-03, add no new core modules — cost: modules grow while responsibilities remain cohesive.
+Final: fixed changed in-memory validation identity — test_resume_rejects_changed_in_memory_validation RED→GREEN; suite 149/149.
+Final: fixed inconsistent partial statistics/window position — test_state_rejects_impossible_partial_counters and test_state_rejects_window_inconsistent_with_logging_position RED→GREEN; suite 149/149.
+Final: fixed missing/contradictory best state — test_state_rejects_best_state_inconsistent_with_history RED→GREEN; suite 149/149.
+Final: fixed hidden epoch-end validation — test_epoch_validation_prints_with_train_logging_disabled RED→GREEN; suite 149/149.
+Final: AAA scenarios split under explicit user requirement; no deferred minors.
+Final verification: uv run --no-sync pytest -q → 149 passed, 25 ONNX export warnings, 372.16s. Regression subset 16 passed. Changed Python Ruff check/format: 17/17 clean. Global Ruff retains 10 baseline errors, format retains 6 baseline files outside diff; git diff --check clean. No new core Python modules/dependencies, active notebook unchanged.

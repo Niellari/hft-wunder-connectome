@@ -4,8 +4,10 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, fields
 from math import isfinite
 
+import numpy as np
+
 from hft.data.datasets import SequenceBatch, SequenceDataset
-from hft.utils import SEQUENCE_LENGTH, WARMUP
+from hft.utils import SEQUENCE_LENGTH, TARGET_COLUMNS, WARMUP
 
 
 @dataclass(frozen=True)
@@ -69,7 +71,7 @@ def _integer(value, name: str, minimum: int = 0):
 
 
 def describe_source(data: Iterable[SequenceBatch] | None) -> dict | None:
-    """Describes stable batch order and file/mask metadata without loading features."""
+    """Describes file metadata or fingerprints values already held in memory."""
     if data is None:
         return None
     if isinstance(data, SequenceDataset):
@@ -81,13 +83,16 @@ def describe_source(data: Iterable[SequenceBatch] | None) -> dict | None:
     for batch in data:
         batch.validate()
         ids.append(int(batch.seq_ix))
-        digest.update(batch.need_prediction.tobytes())
-        if batch.is_scored is not None:
-            digest.update(batch.is_scored.tobytes())
-        digest.update(str((batch.features.shape, batch.targets is not None)).encode())
+        for value in (batch.features, batch.targets, batch.need_prediction, batch.is_scored):
+            if value is None:
+                digest.update(b"none\0")
+                continue
+            array = np.ascontiguousarray(value)
+            digest.update(json.dumps([array.dtype.str, array.shape]).encode() + b"\0")
+            digest.update(memoryview(array).cast("B"))
     if len(set(ids)) != len(ids):
         raise ValueError("duplicate source sequence ID")
-    return dict(sequence_ids=ids, mask_digest=digest.hexdigest())
+    return dict(sequence_ids=ids, content_digest=digest.hexdigest())
 
 
 @dataclass(frozen=True)
@@ -168,19 +173,38 @@ class TrainingState:
                 raise ValueError("missing validation source")
             if len(self.history) != self.next_epoch - 1:
                 raise ValueError("epoch history does not match cursor")
+            expected_best_epoch = expected_best_score = None
             for epoch, record in enumerate(self.history, 1):
                 if (
-                    record["epoch"] != epoch
+                    type(record["epoch"]) is not int
+                    or record["epoch"] != epoch
+                    or type(record["training_mse"]) not in (int, float)
                     or not isfinite(record["training_mse"])
                     or record["training_mse"] < 0
                 ):
                     raise ValueError("invalid epoch history")
+                if record["validation"] is not None:
+                    score = record["validation"]["weighted_pearson"]
+                    if (
+                        type(score) not in (int, float)
+                        or not isfinite(score)
+                        or not -1 <= score <= 1
+                    ):
+                        raise ValueError("invalid validation score in epoch history")
+                    if expected_best_score is None or score > expected_best_score:
+                        expected_best_epoch, expected_best_score = epoch, score
             if (self.best_epoch is None) != (self.best_score is None):
                 raise ValueError("incomplete best validation state")
             if self.best_epoch is not None:
                 _integer(self.best_epoch, "best_epoch", 1)
-                if self.best_epoch > len(self.history) or not -1 <= self.best_score <= 1:
+                if (
+                    self.best_epoch > len(self.history)
+                    or type(self.best_score) not in (int, float)
+                    or not -1 <= self.best_score <= 1
+                ):
                     raise ValueError("invalid best validation state")
+            if (self.best_epoch, self.best_score) != (expected_best_epoch, expected_best_score):
+                raise ValueError("best validation state does not match epoch history")
             expected_checks = (
                 count // config.validation_every_batches + 1 if expected_samples else 0
             )
@@ -202,6 +226,29 @@ class TrainingState:
                 or progress.total.metric.blocks_seen != expected_batches
             ):
                 raise ValueError("progress statistics do not match cursor")
+            expected_window = (
+                0
+                if previous_epoch
+                else (
+                    expected_batches % config.log_every_sequences
+                    if config.log_every_sequences
+                    else expected_batches
+                )
+            )
+            if progress.window.metric.blocks_seen != expected_window:
+                raise ValueError("progress window does not match logging position")
+            rows_per_batch = SEQUENCE_LENGTH - WARMUP
+            for statistics in (progress.total, progress.window):
+                batches = statistics.metric.blocks_seen
+                if (
+                    statistics.elements != batches * rows_per_batch * len(TARGET_COLUMNS)
+                    or statistics.updates != batches * steps_per_batch
+                    or statistics.metric.selected_rows != batches * rows_per_batch
+                    or statistics.metric.nonempty_blocks != batches
+                ):
+                    raise ValueError("progress statistics do not match completed batches")
+            if progress.window.clipped_updates > progress.total.clipped_updates:
+                raise ValueError("window clipping statistics exceed epoch totals")
         except (KeyError, TypeError, AttributeError, OverflowError) as error:
             raise ValueError("invalid training state") from error
 

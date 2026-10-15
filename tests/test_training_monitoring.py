@@ -191,3 +191,25 @@ def test_mini_validation_ignores_epoch_debug_limit(write_sequences, tmp_path):
     assert model.validation_history[0]["selected_rows"] == 2 * 6634
     assert valid.sequence_ids == (22,)
     assert model.history[-1].validation["scope"] == "limited"
+
+
+@pytest.mark.parametrize("interval", [1, 2])
+def test_epoch_validation_prints_with_train_logging_disabled(
+    write_sequences, tmp_path, capsys, interval
+):
+    # Arrange
+    data = datasets.SequenceDataset(write_sequences(ids=(11,)))
+
+    # Act
+    gru.GRUModel(hidden_size=2, num_layers=1).fit(
+        data,
+        val_data=data,
+        training=monitoring_config(validation_every_batches=interval),
+        checkpoint_dir=tmp_path / "run",
+    )
+    output = capsys.readouterr().out
+
+    # Assert
+    assert "validation scope=full epoch=1 train_batches=1" in output
+    assert "weighted_pearson=" in output
+    assert "duration=" in output
