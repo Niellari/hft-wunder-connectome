@@ -1,0 +1,10 @@
+experiment:
+  id: H0
+  status: approved
+  stability_replicates: 100
+  stability_seed: 1730
+data:
+  train_path: data/train.parquet
+  train_path_environment_override: data/train.parquet
+output:
+  directory: participants/anabol/data/outputs
