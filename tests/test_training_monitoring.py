@@ -1,4 +1,6 @@
 import json
+from copy import deepcopy
+from functools import cache
 
 import numpy as np
 import pytest
@@ -7,6 +9,67 @@ import torch
 from hft.data import datasets
 from hft.evaluation import evaluator
 from hft.models import gru, training
+
+
+@cache
+def lstm_model_type():
+    """Provides a second model type without adding a product LSTM module."""
+    from hft.models.base import BasePredictor, PyTorchModel
+
+    class Network(torch.nn.Module):
+        def __init__(self, hidden_size):
+            super().__init__()
+            self.lstm = torch.nn.LSTM(112, hidden_size, batch_first=True)
+            self.head = torch.nn.Linear(hidden_size, 2)
+
+        def forward(self, features, state):
+            output, state = self.lstm(features, state)
+            return self.head(output), state
+
+    class Predictor(BasePredictor):
+        def __init__(self, network):
+            self.network = deepcopy(network).cpu().eval()
+            self.reset()
+
+        def reset(self):
+            zeros = torch.zeros(1, 1, self.network.lstm.hidden_size)
+            self.state = (zeros, zeros.clone())
+
+        def predict_step(self, features):
+            with torch.inference_mode():
+                output, self.state = self.network(
+                    torch.from_numpy(features.copy()).reshape(1, 1, 112), self.state
+                )
+            return output[0, 0].numpy().copy()
+
+    class TestLSTMModel(PyTorchModel):
+        model_kind = "test_lstm"
+
+        def __init__(self, hidden_size=2):
+            super().__init__(Network(hidden_size), dict(hidden_size=hidden_size))
+
+        def create_predictor(self):
+            if not self.fitted:
+                raise ValueError("fit or load first")
+            return Predictor(self.network)
+
+        def fit_batch(self, batch, *, optimizer, training, collect_predictions=True, epoch=0):
+            zeros = next(self.network.parameters()).new_zeros(
+                1, 1, self.architecture["hidden_size"]
+            )
+            return training_module.fit_recurrent_batch(
+                self.network,
+                batch,
+                optimizer=optimizer,
+                training=training,
+                initial_state=(zeros, zeros.clone()),
+                collect_predictions=collect_predictions,
+                epoch=epoch,
+            )
+
+    from hft.models import training as training_module
+
+    return TestLSTMModel
 
 
 def monitoring_config(**changes):
@@ -118,8 +181,8 @@ def test_monitoring_preserves_training_state(write_sequences, tmp_path):
     numpy_state = np.random.get_state()
 
     # Act
-    report = model._evaluate_validation(
-        data, epoch=1, train_batches_seen=0, artifact=tmp_path / "snapshot", scope="mini"
+    report = evaluator.evaluate_validation(
+        model, data, epoch=1, train_batches_seen=0, artifact=tmp_path / "snapshot", scope="mini"
     )
     rng_after_evaluation = torch.random.get_rng_state().clone()
     numpy_after_evaluation = np.random.get_state()
@@ -198,3 +261,77 @@ def test_epoch_validation_prints_with_train_logging_disabled(
     assert "validation scope=full epoch=1 train_batches=1" in output
     assert "weighted_pearson=" in output
     assert "duration=" in output
+
+
+def test_shared_fit_reuses_non_gru_model(write_sequences):
+    # Arrange
+    data = datasets.SequenceDataset(write_sequences(ids=(11,)))
+    model = lstm_model_type()()
+    network = model.network
+    config = monitoring_config(validation_every_batches=0)
+
+    # Act
+    trained = training.fit(model, data, training=config)
+
+    # Assert
+    assert trained is model
+    assert model.network is network
+    assert model.fitted
+    assert len(model.history) == 1
+    assert np.isfinite(model.history[0].training_mse)
+
+
+def test_recurrent_batch_accepts_lstm_state(write_sequences):
+    # Arrange
+    batch = next(iter(datasets.SequenceDataset(write_sequences(ids=(11,)))))
+    model = lstm_model_type()()
+    config = monitoring_config(validation_every_batches=0)
+    optimizer = torch.optim.AdamW(model.network.parameters())
+
+    # Act
+    result = model.fit_batch(batch, optimizer=optimizer, training=config)
+
+    # Assert
+    assert result.statistics.updates == 2
+    assert result.statistics.elements == 39802
+    assert result.predictions.shape == (20000, 2)
+    assert np.isfinite(result.predictions).all()
+
+
+def test_fresh_fit_keeps_network_identity_and_seed(write_sequences):
+    # Arrange
+    data = datasets.SequenceDataset(write_sequences(ids=(11,)))
+    model = gru.GRUModel(hidden_size=2, num_layers=1)
+    network = model.network
+    config = monitoring_config(validation_every_batches=0)
+    model.fit(data, training=config)
+    first_weights = {k: v.clone() for k, v in model.network.state_dict().items()}
+
+    # Act
+    model.fit(data, training=config)
+
+    # Assert
+    assert model.network is network
+    for name, value in first_weights.items():
+        torch.testing.assert_close(model.network.state_dict()[name], value, rtol=0, atol=0)
+
+
+def test_validation_snapshot_is_independent(write_sequences, tmp_path):
+    # Arrange
+    data = datasets.SequenceDataset(write_sequences(ids=(11,)))
+    model = gru.GRUModel(hidden_size=2, num_layers=1)
+    before = {k: v.clone() for k, v in model.network.state_dict().items()}
+    rng = torch.random.get_rng_state().clone()
+
+    # Act
+    report = evaluator.evaluate_validation(
+        model, data, epoch=1, train_batches_seen=0, artifact=tmp_path / "snapshot", scope="mini"
+    )
+
+    # Assert
+    assert not model.fitted
+    assert model.network.training
+    assert report["scope"] == "mini"
+    torch.testing.assert_close(torch.random.get_rng_state(), rng, rtol=0, atol=0)
+    for name, value in before.items():
+        torch.testing.assert_close(model.network.state_dict()[name], value, rtol=0, atol=0)

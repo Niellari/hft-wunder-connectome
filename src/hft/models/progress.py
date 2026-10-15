@@ -164,6 +164,17 @@ class TrainingProgress:
         for statistics in (self.window, self.total):
             statistics.add_step(loss, elements, gradient_norm, self.training.gradient_clip)
 
+    def add_batch(self, batch, result) -> None:
+        """Adds one model-provided batch result to epoch and logging totals."""
+        source = result.statistics
+        for statistics in (self.window, self.total):
+            statistics.loss_total += source.loss_total
+            statistics.elements += source.elements
+            statistics.updates += source.updates
+            statistics.clipped_updates += source.clipped_updates
+            statistics.grad_norm_max = max(statistics.grad_norm_max, source.grad_norm_max)
+        self.add_sequence(batch, result.predictions)
+
     def add_sequence(self, batch, predictions):
         for statistics in (self.window, self.total):
             statistics.metric.add(batch.targets, predictions, batch.need_prediction)

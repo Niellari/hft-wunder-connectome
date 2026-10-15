@@ -7,6 +7,7 @@ import test_training_monitoring as monitoring_tests
 import torch
 
 from hft.data import datasets
+from hft.evaluation import evaluator
 from hft.models import gru
 
 
@@ -155,7 +156,7 @@ def test_resume_restores_partial_epoch_statistics(write_sequences, tmp_path, mon
 
 def test_resume_preserves_prior_best_epoch(write_sequences, tmp_path, monkeypatch):
     # Arrange
-    evaluate = gru.GRUModel._evaluate_validation
+    evaluate = evaluator.evaluate_validation
 
     def controlled_scores(self, data, **kwargs):
         report = evaluate(self, data, **kwargs)
@@ -163,7 +164,7 @@ def test_resume_preserves_prior_best_epoch(write_sequences, tmp_path, monkeypatc
         report.update(t0=score, t1=score, weighted_pearson=score)
         return report
 
-    monkeypatch.setattr(gru.GRUModel, "_evaluate_validation", controlled_scores)
+    monkeypatch.setattr(evaluator, "evaluate_validation", controlled_scores)
     train, valid, config, path = interrupted_run(
         write_sequences, tmp_path, monkeypatch, stop=3, epochs=2
     )

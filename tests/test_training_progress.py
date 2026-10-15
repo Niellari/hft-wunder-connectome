@@ -5,6 +5,7 @@ import pytest
 import torch
 
 import hft.models.gru as gru_module
+import hft.models.training as training_module
 from hft.data.datasets import SequenceBatch
 from hft.models.training import TrainingConfig
 from hft.utils import weighted_pearson
@@ -39,7 +40,7 @@ def fields(line):
 def observe_training(monkeypatch):
     outputs, norms, clipped = [], [], []
     original_forward = gru_module.GRUNetwork.forward
-    original_clip = gru_module._clip_grad_norm_float64_
+    original_clip = training_module._clip_grad_norm_float64_
 
     def forward(network, features, hidden):
         result = original_forward(network, features, hidden)
@@ -57,7 +58,7 @@ def observe_training(monkeypatch):
         return norm
 
     monkeypatch.setattr(gru_module.GRUNetwork, "forward", forward)
-    monkeypatch.setattr(gru_module, "_clip_grad_norm_float64_", clip)
+    monkeypatch.setattr(training_module, "_clip_grad_norm_float64_", clip)
     return outputs, norms, clipped
 
 

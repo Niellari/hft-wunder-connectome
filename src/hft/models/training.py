@@ -1,13 +1,25 @@
 import hashlib
 import json
+import logging
 from collections.abc import Iterable, Mapping
+from copy import deepcopy
 from dataclasses import asdict, dataclass, field, fields
 from math import isfinite
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+import torch
+from torch import nn
 
 from hft.data.datasets import SequenceBatch, SequenceDataset
 from hft.utils import SEQUENCE_LENGTH, TARGET_COLUMNS, WARMUP
+
+if TYPE_CHECKING:
+    from .base import PyTorchModel
+    from .progress import TrainingStatistics
+
+_logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -280,3 +292,337 @@ def check_resume_compatibility(
         raise ValueError("no remaining epochs; increase total training.epochs")
     if train_source != state.train_source or validation_source != state.validation_source:
         raise ValueError("training/validation source, mask, order or limit changed")
+
+
+@torch.no_grad()
+def _clip_grad_norm_float64_(parameters: Iterable[nn.Parameter], max_norm: float) -> torch.Tensor:
+    """Clip dense gradients without overflowing a float32 L2 norm."""
+    gradients = [parameter.grad for parameter in parameters if parameter.grad is not None]
+    if not gradients:
+        return torch.tensor(0.0, dtype=torch.float64)
+    first_device = gradients[0].device
+    norms = [
+        torch.linalg.vector_norm(gradient.to(dtype=torch.float64)).to(first_device)
+        for gradient in gradients
+    ]
+    total_norm = torch.linalg.vector_norm(torch.stack(norms))
+    if not torch.isfinite(total_norm):
+        raise RuntimeError("The total gradient norm is non-finite, so it cannot be clipped")
+    coefficient = (max_norm / (total_norm + 1e-6)).clamp(max=1.0)
+    if coefficient < 1:
+        for gradient in gradients:
+            # Keep the coefficient in float64 as well, including for very small scales.
+            scaled = gradient.to(dtype=torch.float64) * coefficient.to(gradient.device)
+            gradient.copy_(scaled)
+    return total_norm
+
+
+@dataclass(frozen=True)
+class BatchTrainingResult:
+    """Contains observations from one model-defined complete-batch update."""
+
+    predictions: np.ndarray | None
+    statistics: "TrainingStatistics"
+
+
+def fit_recurrent_batch(
+    network: nn.Module,
+    batch: SequenceBatch,
+    *,
+    optimizer: torch.optim.Optimizer,
+    training: TrainingConfig,
+    initial_state: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+    collect_predictions: bool = True,
+    epoch: int = 0,
+) -> BatchTrainingResult:
+    """Trains causal nonoverlapping chunks, detaching tensor or LSTM-pair state."""
+    from .progress import TrainingStatistics
+
+    batch.validate()
+    if batch.targets is None:
+        raise ValueError("training requires targets")
+    device = next(network.parameters()).device
+    predictions = np.empty(batch.targets.shape, np.float32) if collect_predictions else None
+    statistics = TrainingStatistics()
+    hidden = initial_state
+    for start in range(0, len(batch.steps), training.chunk_length):
+        stop = min(start + training.chunk_length, len(batch.steps))
+        x = torch.from_numpy(batch.features[start:stop].copy())[None].to(device)
+        output, hidden = network(x, hidden)
+        if predictions is not None:
+            predictions[start:stop] = output[0].detach().cpu().numpy()
+        selected = torch.from_numpy(batch.need_prediction[start:stop].copy()).to(device)
+        if selected.any():
+            target = torch.from_numpy(batch.targets[start:stop].copy()).to(device)
+            loss = (output[0, selected] - target[selected]).square().mean()
+            if not torch.isfinite(loss):
+                raise ValueError("nonfinite training loss")
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            gradient_norm = _clip_grad_norm_float64_(network.parameters(), training.gradient_clip)
+            if _logger.isEnabledFor(logging.DEBUG):
+                _logger.debug(
+                    "Recurrent chunk: epoch=%d seq_ix=%d start=%d stop=%d loss=%.6g grad_norm=%.6g",
+                    epoch,
+                    batch.seq_ix,
+                    start,
+                    stop,
+                    float(loss.detach()),
+                    float(gradient_norm),
+                )
+            optimizer.step()
+            statistics.add_step(
+                float(loss.detach()),
+                int(selected.sum()) * 2,
+                float(gradient_norm),
+                training.gradient_clip,
+            )
+        hidden = (
+            tuple(value.detach() for value in hidden)
+            if isinstance(hidden, tuple)
+            else hidden.detach()
+        )
+    return BatchTrainingResult(predictions, statistics)
+
+
+def fit(
+    model: "PyTorchModel",
+    train_data: Iterable[SequenceBatch],
+    *,
+    val_data: Iterable[SequenceBatch] | None = None,
+    training: TrainingConfig,
+    checkpoint_dir: Path | None = None,
+) -> "PyTorchModel":
+    """Fits causal batches and saves completed-batch checkpoints after validation.
+
+    Args:
+        model: PyTorch model providing the batch-specific training recipe.
+        train_data: Re-iterable training batches; SequenceDataset for checkpoints.
+        val_data: Epoch-end validation, also the source of the fixed mini sample.
+        training: Training and monitoring parameters.
+        checkpoint_dir: New run directory for validation checkpoints.
+
+    Returns:
+        This model with the best epoch-end validation weights.
+
+    Raises:
+        ValueError: Sources or continuation settings violate the batch contract.
+        FileExistsError: The checkpoint directory already contains a run.
+    """
+    from hft.evaluation.evaluator import evaluate, evaluate_validation
+
+    from .progress import TrainingProgress
+
+    if iter(train_data) is train_data or (val_data is not None and iter(val_data) is val_data):
+        raise ValueError("training and validation sources must be re-iterable")
+    resume = model._resume_state
+    monitoring = training.validation_every_batches > 0
+    if monitoring and (not isinstance(val_data, SequenceDataset) or checkpoint_dir is None):
+        raise ValueError("mini-validation requires val_data SequenceDataset and checkpoint_dir")
+    checkpointing = checkpoint_dir is not None and val_data is not None
+    if resume is not None and not checkpointing:
+        raise ValueError("loaded checkpoint requires validation and a new checkpoint_dir")
+    root = Path(checkpoint_dir).resolve() if checkpoint_dir is not None else None
+    if resume is not None and model._checkpoint_origin is not None:
+        origin = model._checkpoint_origin
+        if root == origin.parent or root == origin or origin in root.parents:
+            raise ValueError("continuation must use a new checkpoint directory")
+    if root is not None and root.exists() and (not root.is_dir() or any(root.iterdir())):
+        raise FileExistsError(f"checkpoint directory already contains a run: {root}")
+    train_source = validation_source = None
+    if checkpointing:
+        if not isinstance(train_data, SequenceDataset):
+            raise ValueError("checkpoint training requires SequenceDataset")
+        train_source = describe_source(train_data)
+        validation_source = describe_source(val_data)
+        if not train_source["sequence_ids"]:
+            raise ValueError("empty training dataset")
+    if resume is not None:
+        if model.architecture != model._resume_architecture:
+            raise ValueError("checkpoint model architecture changed")
+        check_resume_compatibility(
+            resume,
+            training=training,
+            train_source=train_source,
+            validation_source=validation_source,
+        )
+    monitor = None
+    if monitoring:
+        source = SequenceDataset(val_data.path, mask_path=val_data.mask_path)
+        monitor = (
+            source.select(resume.validation_seq_ids)
+            if resume is not None
+            else source.sample(training.validation_sample_batches, training.validation_sample_seed)
+        )
+    model.fitted = False
+    progress = (
+        TrainingProgress(training, emit=bool(training.log_every_sequences))
+        if training.log_every_sequences or checkpointing
+        else None
+    )
+    try:
+        device = torch.device(training.device)
+        if device.type == "cuda" and not torch.cuda.is_available():
+            raise ValueError("requested CUDA device is unavailable")
+        model.network.to(device)
+        if resume is None:
+            model.reset_parameters(training.seed)
+    except (RuntimeError, AssertionError) as error:
+        raise ValueError(f"unavailable training device: {training.device}") from error
+    optimizer = torch.optim.AdamW(
+        model.network.parameters(), lr=training.learning_rate, weight_decay=training.weight_decay
+    )
+    if resume is None:
+        model.history, model.selected_epoch, model.validation_history = [], None, []
+    else:
+        model.history = [EpochRecord(**record) for record in deepcopy(resume.history)]
+        model.selected_epoch = resume.best_epoch
+        model.validation_history = deepcopy(resume.validation_history)
+        progress.restore_state(resume.progress_state)
+    model.resolved_config = {
+        **model.resolved_config,
+        "model": {
+            "_target_": f"{type(model).__module__}.{type(model).__qualname__}",
+            **model.architecture,
+        },
+        "training": asdict(training),
+    }
+    best_score = (
+        resume.best_score if resume is not None and resume.best_score is not None else -float("inf")
+    )
+    best_weights = model._resume_best_weights if resume is not None else None
+    train_batches_seen = resume.train_batches_seen if resume is not None else 0
+    optimizer_steps = resume.optimizer_steps if resume is not None else 0
+    first_epoch = resume.next_epoch if resume is not None else 1
+    first_batch = resume.next_batch_index if resume is not None else 0
+    model._resume_state = model._resume_best_weights = None
+
+    def checkpoint(epoch, batch_index, *, mini_report=None, full_report=None):
+        state = TrainingState(
+            next_epoch=epoch,
+            next_batch_index=batch_index,
+            next_seq_ix=(
+                train_source["sequence_ids"][batch_index] if epoch <= training.epochs else None
+            ),
+            train_batches_seen=train_batches_seen,
+            optimizer_steps=optimizer_steps,
+            training_config=asdict(training),
+            train_source=train_source,
+            validation_source=validation_source,
+            validation_seq_ids=list(monitor.sequence_ids) if monitor is not None else [],
+            validation_sample_seed=training.validation_sample_seed,
+            progress_state=progress.to_state(),
+            history=[asdict(v) for v in model.history],
+            validation_history=deepcopy(model.validation_history),
+            best_score=best_score if model.selected_epoch is not None else None,
+            best_epoch=model.selected_epoch,
+        )
+        model._save_checkpoint(
+            root / f"batch-{train_batches_seen:010d}",
+            state,
+            validation_report=mini_report,
+            full_validation_report=full_report,
+            best_weights=best_weights if model.selected_epoch is not None else None,
+        )
+
+    try:
+        for epoch in range(first_epoch, training.epochs + 1):
+            model.network.train()
+            start_batch = first_batch if epoch == first_epoch else 0
+            if progress is not None and not (
+                resume is not None and epoch == first_epoch and start_batch > 0
+            ):
+                progress.start_epoch(epoch)
+            if resume is None and epoch == 1 and monitor is not None:
+                report = evaluate_validation(
+                    model,
+                    monitor,
+                    epoch=epoch,
+                    train_batches_seen=0,
+                    artifact=root / "batch-0000000000",
+                    scope="mini",
+                )
+                model.validation_history.append(report)
+                progress.validation(report)
+                checkpoint(epoch, 0, mini_report=report)
+            total, elements = (
+                (progress.total.loss_total, progress.total.elements) if start_batch else (0.0, 0)
+            )
+            seen = set()
+            pending_mini = None
+            epoch_data = train_data.iter_from(start_batch) if start_batch else train_data
+            for batch_index, batch in enumerate(epoch_data, start=start_batch):
+                batch.validate()
+                if batch.seq_ix in seen:
+                    raise ValueError("duplicate training sequence ID")
+                seen.add(batch.seq_ix)
+                if batch.targets is None:
+                    raise ValueError("training requires targets")
+                result = model.fit_batch(
+                    batch,
+                    optimizer=optimizer,
+                    training=training,
+                    collect_predictions=progress is not None,
+                    epoch=epoch,
+                )
+                total += result.statistics.loss_total
+                elements += result.statistics.elements
+                optimizer_steps += result.statistics.updates
+                if progress is not None:
+                    progress.add_batch(batch, result)
+                train_batches_seen += 1
+                pending_mini = None
+                if (
+                    monitor is not None
+                    and train_batches_seen % training.validation_every_batches == 0
+                ):
+                    pending_mini = evaluate_validation(
+                        model,
+                        monitor,
+                        epoch=epoch,
+                        train_batches_seen=train_batches_seen,
+                        artifact=root / f"batch-{train_batches_seen:010d}",
+                        scope="mini",
+                    )
+                    model.validation_history.append(pending_mini)
+                    progress.validation(pending_mini)
+                last_batch = checkpointing and batch_index + 1 == len(train_source["sequence_ids"])
+                if pending_mini is not None and not last_batch:
+                    checkpoint(epoch, batch_index + 1, mini_report=pending_mini)
+            if not elements:
+                raise ValueError("empty training dataset or no training targets")
+            if progress is not None:
+                progress.finish_interval()
+            model.fitted = True
+            report = None
+            if val_data is not None:
+                if checkpointing:
+                    limited = getattr(val_data, "max_sequences", None) is not None
+                    report = evaluate_validation(
+                        model,
+                        val_data,
+                        epoch=epoch,
+                        train_batches_seen=train_batches_seen,
+                        artifact=root / f"batch-{train_batches_seen:010d}",
+                        scope="limited" if limited else "full",
+                    )
+                    progress.validation(report)
+                else:
+                    report = evaluate(model, val_data, split="valid")
+            model.history.append(EpochRecord(epoch, total / elements, report))
+            if report is None or report["weighted_pearson"] > best_score:
+                best_score = report["weighted_pearson"] if report else best_score
+                best_weights = {
+                    k: v.detach().cpu().clone() for k, v in model.network.state_dict().items()
+                }
+                model.selected_epoch = epoch
+            if progress is not None:
+                progress.finish_epoch(report, model.selected_epoch)
+            if checkpointing:
+                checkpoint(epoch + 1, 0, mini_report=pending_mini, full_report=report)
+        model.network.cpu().load_state_dict(best_weights)
+        model.network.eval()
+    except Exception:
+        model.fitted = False
+        raise
+    return model

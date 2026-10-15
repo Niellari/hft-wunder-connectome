@@ -1,10 +1,13 @@
 from collections.abc import Iterable
+from copy import deepcopy
+from pathlib import Path
 from time import perf_counter
+from typing import Literal
 
 import numpy as np
 
-from hft.data.datasets import SequenceBatch
-from hft.models.base import BaseModel
+from hft.data.datasets import SequenceBatch, SequenceDataset
+from hft.models.base import BaseModel, PyTorchModel
 from hft.utils import GlobalAccumulator
 
 
@@ -52,5 +55,36 @@ def evaluate(
         artifact=artifact,
         elapsed_seconds=perf_counter() - start,
         rows_seen=accumulator.blocks_seen * 20_000,
+    )
+    return report
+
+
+def evaluate_validation(
+    model: PyTorchModel,
+    data,
+    *,
+    epoch: int,
+    train_batches_seen: int,
+    artifact: Path,
+    scope: Literal["mini", "full", "limited"],
+) -> dict:
+    """Evaluates a PyTorch snapshot and records its completed-batch position."""
+    snapshot = deepcopy(model)
+    snapshot.fitted = True
+    snapshot.network.eval()
+    limit = data.max_sequences if isinstance(data, SequenceDataset) else None
+    report = evaluate(snapshot, data, split="valid", artifact=str(artifact), max_sequences=limit)
+    ids = (
+        list(data.sequence_ids)
+        if isinstance(data, SequenceDataset)
+        else [int(batch.seq_ix) for batch in data]
+    )
+    report.update(
+        scope=scope,
+        epoch=epoch,
+        train_batches_seen=train_batches_seen,
+        validation_seq_ids=ids,
+        validation_sample_batches=len(ids),
+        duration_seconds=report["elapsed_seconds"],
     )
     return report

@@ -2,14 +2,15 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 import numpy as np
+import torch
 
 from hft.data.datasets import SequenceBatch
 
 if TYPE_CHECKING:
-    from .training import TrainingConfig
+    from .training import BatchTrainingResult, TrainingConfig
 
 
 class BasePredictor(ABC):
@@ -71,3 +72,95 @@ class BaseModel(ABC):
     @classmethod
     @abstractmethod
     def load(cls, path: Path) -> Self: ...
+
+
+class PyTorchModel(BaseModel):
+    """Shares training and persistence while subclasses define their batch recipe."""
+
+    registry: ClassVar[dict[str, type["PyTorchModel"]]] = {}
+    model_kind: ClassVar[str]
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        kind = cls.__dict__.get("model_kind")
+        if kind is not None:
+            if not isinstance(kind, str) or not kind or kind in cls.registry:
+                raise ValueError(f"invalid or duplicate model kind: {kind}")
+            cls.registry[kind] = cls
+
+    def __init__(self, network: torch.nn.Module, architecture: dict):
+        self.network = network
+        self.architecture = dict(architecture)
+        self.fitted = False
+        self.history = []
+        self.selected_epoch = None
+        self.resolved_config = {"model": self.architecture}
+        self.validation_history = []
+        self._resume_state = None
+        self._resume_best_weights = None
+        self._checkpoint_origin = None
+        self._resume_architecture = None
+
+    def reset_parameters(self, seed: int) -> None:
+        """Resets standard layers without replacing the network or parameter objects.
+
+        Subclasses with custom standalone parameters can override this initializer.
+        Continuation never calls it.
+        """
+        torch.manual_seed(seed)
+        for module in self.network.modules():
+            reset = getattr(module, "reset_parameters", None)
+            if callable(reset):
+                reset()
+
+    def fit(
+        self,
+        train_data: Iterable[SequenceBatch],
+        *,
+        val_data: Iterable[SequenceBatch] | None = None,
+        training: "TrainingConfig",
+        checkpoint_dir: Path | None = None,
+    ) -> Self:
+        from .training import fit
+
+        return fit(
+            self, train_data, val_data=val_data, training=training, checkpoint_dir=checkpoint_dir
+        )
+
+    @abstractmethod
+    def fit_batch(
+        self,
+        batch: SequenceBatch,
+        *,
+        optimizer: torch.optim.Optimizer,
+        training: "TrainingConfig",
+        collect_predictions: bool = True,
+        epoch: int = 0,
+    ) -> "BatchTrainingResult":
+        """Trains one complete sequence and returns its dense two-target observations.
+
+        Checkpoint continuation follows the configured chunk update contract:
+        one optimizer step per chunk containing need_prediction rows.
+        """
+        ...
+
+    def _save_checkpoint(self, path, state, **reports) -> None:
+        from .artifacts import save_gru
+
+        save_gru(self, Path(path), training_state=state, **reports)
+
+    def save(self, path: Path) -> None:
+        from .artifacts import save_gru
+
+        if not self.fitted:
+            raise ValueError("fit or load the model before saving")
+        save_gru(self, Path(path))
+
+    @classmethod
+    def load(cls, path: Path) -> Self:
+        from .artifacts import load_model
+
+        model = load_model(Path(path))
+        if not isinstance(model, cls):
+            raise ValueError("artifact model kind does not match requested class")
+        return model
