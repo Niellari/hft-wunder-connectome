@@ -37,3 +37,20 @@ def write_sequences(tmp_path):
         return path
 
     return write
+
+
+@pytest.fixture
+def write_sequence_index(tmp_path):
+    def write(name="index.parquet", *, ids=range(60), statistics=True):
+        path = tmp_path / name
+        with pq.ParquetWriter(
+            path, pa.schema([("seq_ix", pa.int32())]), write_statistics=statistics
+        ) as writer:
+            for seq in ids:
+                writer.write_table(
+                    pa.table({"seq_ix": np.full(20_000, seq, np.int32)}),
+                    row_group_size=20_000,
+                )
+        return path
+
+    return write

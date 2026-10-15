@@ -1,5 +1,7 @@
 """Bounded-memory mask lookup, aligned by sequence and step keys."""
 
+import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +12,8 @@ from hft.utils import SEQUENCE_LENGTH, WARMUP
 
 class MaskSource:
     def __init__(self, path: Path):
-        self.parquet = pq.ParquetFile(path)
+        self.path = Path(path)
+        self.parquet = pq.ParquetFile(self.path)
         if set(self.parquet.schema_arrow.names) != {"seq_ix", "step_in_seq", "is_scored"}:
             raise ValueError("external mask must contain seq_ix, step_in_seq, is_scored")
         self.groups = {}
@@ -22,6 +25,16 @@ class MaskSource:
             if seq in self.groups:
                 raise ValueError("duplicate sequence in external mask")
             self.groups[seq] = group
+
+    def describe(self) -> dict:
+        stat = self.path.stat()
+        return dict(
+            path=str(self.path.resolve()),
+            size=stat.st_size,
+            mtime_ns=stat.st_mtime_ns,
+            schema=str(self.parquet.schema_arrow),
+            index_digest=hashlib.sha256(json.dumps(list(self.groups.items())).encode()).hexdigest(),
+        )
 
     def get(self, seq_ix: int) -> np.ndarray:
         if seq_ix not in self.groups:
