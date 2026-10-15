@@ -20,7 +20,7 @@ def checkpoint_parts(write_sequences):
 
 
 def completed_state(data, state):
-    tracker = progress._TrainingProgress(
+    tracker = progress.TrainingProgress(
         training.TrainingConfig.from_config(state.training_config), emit=False
     )
     tracker.start_epoch(1)

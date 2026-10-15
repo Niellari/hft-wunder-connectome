@@ -2,9 +2,13 @@
 
 ## 2026-10-15
 
+- По ревью PR #8 мониторинг включён в participant training/default.yaml;
+  отдельный gru_monitored.yaml удалён. TrainingProgress переименован,
+  маленький helper расписания удалён. Добавлены примеры настроек и правило
+  минимальных артефактов; 74 затронутых теста прошли.
 - В AGENTS.md закреплены Google Python Style Guide и структура тестов
   Arrange, Act, Assert; сохранены действующие инструменты форматирования.
-- Добавлен пресет gru_monitored для mini-validation на фиксированных 50 батчах
+- В training/default.yaml включена mini-validation на фиксированных 50 батчах
   до обучения и каждые 1000 train-батчей. Сохранение выполняется после validation.
 - Добавлено продолжение через GRUModel.load(path) → fit с записанной позиции,
   новым AdamW, прежними validation ID, статистикой и лучшими epoch-end весами.

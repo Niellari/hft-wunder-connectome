@@ -16,7 +16,7 @@ from hft.data.datasets import SequenceBatch
 from hft.models import training as training_module
 
 from .base import BaseModel, BasePredictor, PredictionBatch
-from .progress import _TrainingProgress
+from .progress import TrainingProgress
 from .training import EpochRecord, TrainingConfig
 
 _logger = logging.getLogger(__name__)
@@ -136,16 +136,6 @@ class GRUModel(BaseModel):
             if not np.isfinite(predictions).all():
                 raise ValueError("model produced nonfinite predictions")
             yield PredictionBatch(batch, predictions)
-
-    @staticmethod
-    def _mini_validation_due(
-        training: TrainingConfig, train_batches_seen: int, *, initial: bool = False
-    ) -> bool:
-        interval = training.validation_every_batches
-        return bool(
-            interval
-            and (initial or (train_batches_seen > 0 and train_batches_seen % interval == 0))
-        )
 
     def _evaluate_validation(
         self,
@@ -272,7 +262,7 @@ class GRUModel(BaseModel):
             )
         self.fitted = False
         progress = (
-            _TrainingProgress(training, emit=bool(training.log_every_sequences))
+            TrainingProgress(training, emit=bool(training.log_every_sequences))
             if training.log_every_sequences or checkpointing
             else None
         )
@@ -427,8 +417,9 @@ class GRUModel(BaseModel):
                         progress.add_sequence(batch, predictions)
                     train_batches_seen += 1
                     pending_mini = None
-                    if monitor is not None and self._mini_validation_due(
-                        training, train_batches_seen
+                    if (
+                        monitor is not None
+                        and train_batches_seen % training.validation_every_batches == 0
                     ):
                         pending_mini = self._evaluate_validation(
                             monitor,

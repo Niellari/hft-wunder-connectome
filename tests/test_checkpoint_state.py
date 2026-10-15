@@ -5,13 +5,13 @@ import pytest
 
 import hft.models.training as training_module
 from hft.data.datasets import SequenceDataset
-from hft.models.progress import TrainingStatistics, _TrainingProgress
+from hft.models.progress import TrainingProgress, TrainingStatistics
 from hft.models.training import TrainingConfig
 
 
 def make_state(data, **changes):
     config = TrainingConfig(chunk_length=10000)
-    progress = _TrainingProgress(config, emit=False)
+    progress = TrainingProgress(config, emit=False)
     progress.start_epoch(1)
     values = dict(
         next_epoch=1,
@@ -52,7 +52,7 @@ def test_progress_restores_partial_log_interval(write_sequences, capsys):
     # Arrange
     batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
     config = TrainingConfig(log_every_sequences=5)
-    progress = _TrainingProgress(config, emit=False)
+    progress = TrainingProgress(config, emit=False)
     progress.start_epoch(1)
     for _ in range(7):
         progress.add_step(0.5, 39802, 2.0)
@@ -60,7 +60,7 @@ def test_progress_restores_partial_log_interval(write_sequences, capsys):
 
     # Act
     payload = progress.to_state()
-    restored = _TrainingProgress(config, emit=False)
+    restored = TrainingProgress(config, emit=False)
     restored.restore_state(payload)
 
     # Assert
@@ -217,7 +217,7 @@ def test_state_rejects_impossible_partial_counters(write_sequences, scope, count
     # Arrange
     data = SequenceDataset(write_sequences())
     config = TrainingConfig(chunk_length=10000)
-    tracker = _TrainingProgress(config, emit=False)
+    tracker = TrainingProgress(config, emit=False)
     tracker.start_epoch(1)
     batch = next(iter(data))
     tracker.add_step(0.5, 19802, 0.5)
@@ -248,7 +248,7 @@ def test_state_rejects_impossible_partial_counters(write_sequences, scope, count
 def test_state_rejects_window_inconsistent_with_logging_position(write_sequences):
     # Arrange
     data = SequenceDataset(write_sequences())
-    tracker = _TrainingProgress(TrainingConfig(chunk_length=10000), emit=False)
+    tracker = TrainingProgress(TrainingConfig(chunk_length=10000), emit=False)
     tracker.start_epoch(1)
     batch = next(iter(data))
     tracker.add_step(0.5, 19802, 0.5)

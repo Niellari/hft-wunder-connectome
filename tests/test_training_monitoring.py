@@ -21,21 +21,6 @@ def monitoring_config(**changes):
     return training.TrainingConfig(**values)
 
 
-def test_exact_default_schedule():
-    # Arrange
-    config = monitoring_config(validation_every_batches=1000)
-
-    # Act
-    positions = [
-        n for n in range(2001) if gru.GRUModel._mini_validation_due(config, n, initial=(n == 0))
-    ]
-
-    # Assert
-    assert positions == [0, 1000, 2000]
-    assert 100 not in positions
-    assert 200 not in positions
-
-
 def test_zero_validation_before_first_update(write_sequences, tmp_path, monkeypatch, capsys):
     # Arrange
     train = datasets.SequenceDataset(write_sequences("train.parquet", ids=(11,)))

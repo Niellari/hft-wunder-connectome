@@ -44,7 +44,8 @@ def test_training_config_invalid_values(key, value):
         TrainingConfig.from_config({key: value})
 
 
-def test_monitored_preset_composes_without_extra_flags():
+@pytest.mark.parametrize("preset", ["default", "gru_cpu"])
+def test_participant_training_defaults_enable_monitoring(preset):
     # Arrange
     from hft.configuration import compose_notebook_config
 
@@ -55,7 +56,7 @@ def test_monitored_preset_composes_without_extra_flags():
         root / "participants/nikita/notebooks/configs",
         "model",
         project_root=root,
-        overrides=["training=gru_monitored"],
+        overrides=[f"training={preset}"],
     )
 
     # Assert

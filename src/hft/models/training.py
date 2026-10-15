@@ -118,7 +118,7 @@ class TrainingState:
     continuation_mode: str = "fresh_optimizer"
 
     def __post_init__(self):
-        from .progress import _TrainingProgress
+        from .progress import TrainingProgress
 
         try:
             json.dumps(asdict(self), allow_nan=False)
@@ -215,7 +215,7 @@ class TrainingState:
                     raise ValueError("invalid validation history position")
                 if report["validation_seq_ids"] != self.validation_seq_ids:
                     raise ValueError("validation history IDs changed")
-            progress = _TrainingProgress(config, emit=False)
+            progress = TrainingProgress(config, emit=False)
             progress.restore_state(self.progress_state)
             previous_epoch = self.next_batch_index == 0 and progress.epoch == self.next_epoch - 1
             expected_batches = len(ids) if previous_epoch else self.next_batch_index

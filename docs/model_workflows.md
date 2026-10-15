@@ -38,9 +38,27 @@ outputs:
   checkpoints: checkpoints/gru-run-1
 ```
 
-В общих defaults интервал равен 0 и checkpoints=null. Пресет участника
-`training=gru_monitored` включает интервал 1000; `experiment.name` должен
-быть новым для каждого запуска.
+`training.validation_every_batches` задаёт частоту **проверки качества**, а не
+обновления весов. Значение `0` отключает mini-validation, включая проверку
+перед обучением. Обычная validation в конце эпохи остаётся при переданном
+val_data. Например, при 2500 train-батчах и интервале 1000 mini-validation
+выполняется на счётчиках 0, 1000, 2000, а в конце эпохи — обычная validation.
+
+Веса обновляются после каждого чанка с целевыми строками независимо от этого
+интервала. Например, для батча из 20 000 строк и chunk_length=512 получается
+40 шагов AdamW; при интервале 0 эти шаги не откладываются до конца эпохи.
+
+В общем `hft/configs/training/default.yaml` mini-validation выключена (`0`),
+а `outputs.checkpoints=null`. В конфиге участника
+`participants/nikita/notebooks/configs/training/default.yaml` включён интервал
+1000; `gru_cpu.yaml` наследует его. Отдельного `gru_monitored.yaml` нет.
+Для короткой проверки можно переопределить `training.validation_every_batches=0`.
+
+`experiment.name` — имя запуска, которое подставляется в пути результатов,
+а не параметр сети. Например, `experiment.name=gru-v2-seed42-run2` создаёт
+каталог `participants/nikita/data/checkpoints/gru-v2-seed42-run2/` и одноимённый
+конечный артефакт. Для нового запуска используйте новое имя: существующие
+результаты не перезаписываются.
 
 До первого обновления и каждые 1000 завершённых train-батчей GRU проверяет
 одни и те же 50 случайно выбранных validation ID. Счётчик продолжается
@@ -120,6 +138,14 @@ model:
   path: checkpoints/gru-run-1/batch-0000001000
 ```
 
+`_target_` — стандартный служебный ключ Hydra: он указывает Python-класс
+или функцию, которую вызывает instantiate. Это не придуманное в проекте имя.
+Например, `hft.models.gru.GRUModel` создаёт новую модель, а
+`hft.models.gru.GRUModel.load` вызывает её загрузку. Самостоятельное переименование
+ключа в `target` потребовало бы собственного загрузчика. В notebook можно
+использовать показанный выше `GRUModel.load(checkpoint_path)` без этого ключа.
+Описание ключа: [Hydra instantiate](https://hydra.cc/docs/advanced/instantiate_objects/overview/).
+
 Workflow разрешает path относительно project_root. Архитектура берётся
 из manifest; поля прежнего конструктора hidden_size/num_layers здесь не нужны.
 Отдельного resume_from и подготовительного helper нет.
@@ -130,9 +156,22 @@ validation, null выключает её. Положительный mini-инт
 Старый явно переданный конфиг с validation_during_fit=false workflow понимает,
 но для новых запусков используйте data.valid=null.
 
+Прежний `data.validation_during_fit` был переключателем: передавать ли
+validation в fit при сохранённом пути data.valid. Он позволял временно
+обучать без validation и затем отдельно оценить модель на этом же файле.
+Он удалён из новых YAML по согласованному упрощению: теперь
+`data.valid: data/valid.parquet` включает validation, `data.valid: null`
+выключает. Для отдельной оценки после этого нужно снова задать путь valid.
+
 Если старая notebook-ячейка обращается к cfg.data.validation_during_fit,
 при следующем запуске замените условие на проверку cfg.data.valid или передайте
 val_data явно. Действующий notebook эта задача не меняет и не перезапускает.
+
+`hft.scripts.workflows` соединяет эти операции с CLI и конфигом: разрешает
+пути относительно project_root, создаёт SequenceDataset, вызывает
+instantiate(cfg.model), fit и save. Например, train_from_config(cfg)
+выполняет эти шаги, чтобы команды train/validate не дублировали подготовку.
+В notebook можно напрямую вызвать model.fit(...) и evaluate(...).
 
 ## Конфигурация Hydra
 

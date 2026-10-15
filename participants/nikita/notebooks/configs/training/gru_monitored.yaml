@@ -1,5 +1,0 @@
-defaults:
-  - /training/gru_cpu@_here_
-  - _self_
-
-validation_every_batches: 1000

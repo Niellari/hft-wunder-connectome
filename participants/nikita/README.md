@@ -62,8 +62,7 @@ ZIP — в `participants/nikita/submissions/`. Крупные файлы не д
 
 ## Мониторинг и продолжение GRU
 
-Для следующего запуска выберите `training=gru_monitored` и новое
-`experiment.name`. Пресет задаёт проверки до обучения и каждые 1000 батчей
+В `training/default.yaml` включены проверки до обучения и каждые 1000 батчей
 на фиксированных 50 validation ID с seed 42. После validation сохраняются
 веса и позиция в `data/checkpoints/<experiment.name>/batch-.../`; в конце
 эпохи выполняется обычная validation. Отдельного интервала сохранения нет.
@@ -75,3 +74,9 @@ epochs означает общее число эпох. Старые checkpoints
 Текущий notebook и его результаты не изменяются; пример предназначен
 для нового запуска. В новых конфигах validation определяется data.valid,
 а флаг validation_during_fit больше не нужен.
+
+`experiment.name` — имя запуска для путей результатов. Например,
+`experiment.name=gru-v2-seed42-run2` записывает checkpoints в
+`data/checkpoints/gru-v2-seed42-run2/`. При новом запуске задайте новое имя.
+Для короткой проверки без mini-validation используйте
+`training.validation_every_batches=0`; обновления весов по чанкам продолжаются.

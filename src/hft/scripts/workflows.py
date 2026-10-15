@@ -1,3 +1,10 @@
+"""Connects Hydra configurations to train/evaluate commands.
+
+These adapters resolve paths, build datasets and models, and publish outputs.
+Training mathematics and validation metrics live in their respective modules;
+notebooks can call model.fit and evaluate directly without these CLI adapters.
+"""
+
 import json
 import os
 import tempfile

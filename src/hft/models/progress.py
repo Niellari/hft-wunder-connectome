@@ -111,7 +111,7 @@ class TrainingStatistics:
         )
 
 
-class _TrainingProgress:
+class TrainingProgress:
     def __init__(self, training: TrainingConfig, *, emit: bool = True):
         self.training = training
         self.emit = emit

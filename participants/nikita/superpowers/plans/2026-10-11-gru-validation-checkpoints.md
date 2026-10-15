@@ -311,3 +311,127 @@ Final: AAA scenarios split under explicit user requirement; no deferred minors.
 Final verification: uv run --no-sync pytest -q → 149 passed, 25 ONNX export warnings, 372.16s. Regression subset 16 passed. Changed Python Ruff check/format: 17/17 clean. Global Ruff retains 10 baseline errors, format retains 6 baseline files outside diff; git diff --check clean. No new core Python modules/dependencies, active notebook unchanged.
 
 PR: https://github.com/NIKITA420240/wunder-connectome/pull/8. Ветка опубликована без force; scratch только этого плана удалён после переноса решений и результатов в Git.
+
+## План пересмотра PR #8 — 2026-10-15
+
+**Spec:** последний раздел согласованной спецификации
+2026-10-11-gru-validation-checkpoints-design.md; выбран PyTorchModel + fit_batch.
+**Execution:** Native, как в исходной задаче; новый способ исполнения не выбираем.
+**Status:** план подготовлен для ревью; архитектурная переделка ещё не начата.
+
+### Ограничения пересмотра
+
+- Только существующие core-модули. BaseModel остаётся применим к моделям вне PyTorch.
+- Сохранить публичный model.fit(...), predict, create_predictor, save/load и
+  семантику seed, chunk_length, 0/1000, fixed ID, best и fresh AdamW resume.
+- Сеть создаётся в __init__; fit не заменяет network. Сброс параметров fresh fit
+  выполняет общий механизм; loaded checkpoint параметры не сбрасывает.
+- Новый artifact: weights.pt + metadata.yaml. Старый формат v1 читается.
+- Без большой реальной тренировки, правок активного notebook и его окружения.
+- Loguru из комментария пользователя добавить через pyproject.toml + uv.lock;
+  сохранить текст статистики и однократный вывод. Это единственная новая зависимость.
+- Существующие независимые уточнения уже проверены: 52 + 22 = 74 теста.
+
+### Review Task 1: Общий PyTorch fit и модельный fit_batch
+
+**Files:** models/base.py, models/training.py, models/gru.py, models/progress.py,
+models/__init__.py, evaluation/evaluator.py и evaluation/__init__.py;
+существующие tests/test_training_monitoring.py, test_training_resume.py,
+test_training_progress.py, test_gru.py, test_gradient_clipping.py.
+
+**Interfaces:**
+- PyTorchModel(BaseModel): общий fit/save/load; абстрактный
+  fit_batch(batch, *, optimizer, training, collect_predictions=True, epoch=0).
+- training.BatchTrainingResult(predictions, statistics): предсказания либо None
+  и TrainingStatistics с loss_total/elements/updates/clipped_updates/grad_norm_max.
+- training.fit(model, train_data, *, val_data=None, training, checkpoint_dir=None)
+  возвращает ту же модель; это прежний orchestration без GRU-типов и конструктора.
+- training.fit_recurrent_batch(network, batch, *, optimizer, training,
+  initial_state, collect_predictions=True, epoch=0) -> BatchTrainingResult.
+  TBPTT прежний; initial_state — tensor либо пара tensor для LSTM; detach
+  относится к обеим компонентам. Loss остаётся по need_prediction.
+- TrainingProgress.add_batch(batch, result) агрегирует шаговую статистику и
+  затем использует существующий add_sequence для train WP/логирования.
+- evaluation.evaluate_validation(model, data, *, epoch, train_batches_seen,
+  artifact, scope) -> dict сохраняет прежний snapshot/официальную маску и отчёт.
+- PyTorchModel хранит model_kind и registry подклассов для общего save/load;
+  GRU задаёт kind=gru. Второй тип проверяется только synthetic тестовым классом.
+
+- [ ] **RED:** тесты test_shared_fit_reuses_non_gru_model,
+  test_recurrent_batch_accepts_lstm_state,
+  test_fresh_fit_keeps_network_identity_and_seed, test_validation_snapshot_is_independent.
+  Проверить общий fit, tensor/tuple state, те же числа шагов, сеть не заменяется,
+  повторяемость seed, веса/режим/RNG не меняются при validation.
+- [ ] **Run RED:** pytest затронутых tests/test_training_* и GRU/clipping;
+  ожидается отсутствие нового PyTorchModel/общих функций.
+- [ ] **Code:** перенести orchestration и общий recurrent шаг в training.py;
+  GRUModel.fit_batch задаёт GRU state и делегирует recurrent helper. Перенести
+  безопасный float64 clipping в общий training (совместимый alias старого
+  импорта допустим), validation — в evaluator.py. Атомарная запись остаётся
+  в artifacts.py; orchestration только собирает данные и вызывает save.
+- [ ] **GREEN/commit:** новые тесты и прежние monitoring/resume/progress/GRU/clipping
+  проходят; commit refactor: share PyTorch training and validation.
+
+### Review Task 2: Два файла и общее сохранение
+
+**Files:** models/artifacts.py, models/base.py; tests/test_checkpoints.py,
+test_training_resume.py, test_training_monitoring.py, test_end_to_end.py.
+
+**Interfaces:**
+- save_model(model: PyTorchModel, path, *, training_state=None, best_weights=None,
+  validation_report=None, full_validation_report=None) -> None.
+- metadata.yaml: format_version=2, kind, architecture, schema, resolved_config,
+  selected_epoch/history, TrainingState и mini/full отчёты — один словарь.
+- weights.pt: dict с current и необязательным best state_dict; weights_only=True.
+- load_model(path) выбирает v2 по metadata.yaml, иначе читает legacy v1.
+  Тип v2 берётся из registry, имя GRU не зашито в новый writer/loader.
+
+- [ ] **RED:** test_checkpoint_has_two_files,
+  test_non_gru_artifact_roundtrip, test_legacy_v1_checkpoint_can_resume,
+  test_two_file_checkpoint_keeps_current_and_best, test_publish_failure_is_atomic.
+  Типизированный GRUModel.load отклоняет artifact другого зарегистрированного типа.
+  Старый v1 fixture создавать явно, а не сохранять новым writer под видом legacy.
+- [ ] **Run RED:** pytest tests/test_checkpoints.py -q; ожидается отсутствие
+  двухфайлового writer и общего dispatch.
+- [ ] **Code:** единая staging/rename публикация пары; объединить JSON/YAML
+  метаданные и отчёты. Legacy reader сохраняет старый contract. Старый save_gru
+  при необходимости оставить alias без отдельной реализации. Проверки state,
+  best, версии, архитектуры и несовместимых данных не ослаблять.
+- [ ] **GREEN/commit:** checkpoints + monitoring/resume + end-to-end проходят;
+  commit refactor: consolidate generic model artifacts.
+
+### Review Task 3: Интеграция, правила и завершение комментариев
+
+**Files:** pyproject.toml/uv.lock, models/progress.py, scripts/workflows.py,
+AGENTS.md, docs/model_workflows.md, participant README/CHANGELOG,
+существующие tests/test_workflows.py, test_configuration.py, test_training_progress.py.
+
+- [ ] **RED:** общий workflow загружает зарегистрированный не-GRU подкласс;
+  Loguru выводит train/validation один раз, log_every_sequences=0 подавляет
+  только train, validation остаётся. Проверять наблюдаемый текст через capture,
+  не внутренние вызовы logger. Сохранить 1000/50/42 participant default.
+- [ ] **Code:** разрешение относительного path загрузки не перечисляет GRU
+  строкой; поддерживает общий loader и model.load. Loguru подключается через uv,
+  borrowed main .venv не синхронизировать; проверки при необходимости запускать
+  с отдельным overlay для Loguru. В AGENTS закрепить CRITICAL контракт:
+  __init__/forward — сеть, fit_batch — особенности батча, общий fit/save/load —
+  PyTorchModel/training/artifacts. Обновить примеры и текущий формат артефакта.
+- [ ] **GREEN:** targeted pytest, полный pytest, Ruff затронутых файлов,
+  git diff --check. Исходные 10 global lint и 6 format ошибок не исправлять.
+- [ ] **Review/commit/push:** один независимый обзор изменённого контракта;
+  исправить реальные дефекты регрессиями, commit, push в тот же PR #8.
+  Прочитать все 24 обсуждения повторно и resolve только фактически закрытые.
+  Нерешённый вопрос объяснить здесь с примером строки, назначением и вариантами.
+
+Независимые правки перед архитектурным пересмотром: 74 теста прошли
+(configuration/state/monitoring — 52; artifacts/progress/workflows — 22).
+Ruff check/format восьми затронутых Python-файлов прошли. Архитектурные
+обсуждения не закрывать до реализации согласованного пересмотра.
+
+### Review Focus пересмотра
+
+1. LSTM tuple-state и отсутствие GRU-ветвления в общем цикле — Task 1.
+2. Fresh fit не меняет объект network, resume сохраняет загруженные веса — Task 1.
+3. Чтение старых v1 checkpoints, включая best и partial statistics — Task 2.
+4. В одном weights.pt разные current/best после ухудшения validation — Task 2.
+5. Generic model.load в CLI, однократные логи и отключённый train вывод — Task 3.
