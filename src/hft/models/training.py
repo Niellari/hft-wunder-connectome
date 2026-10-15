@@ -1,6 +1,11 @@
-from collections.abc import Mapping
-from dataclasses import dataclass
+import hashlib
+import json
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass, field, fields
 from math import isfinite
+
+from hft.data.datasets import SequenceBatch, SequenceDataset
+from hft.utils import SEQUENCE_LENGTH, WARMUP
 
 
 @dataclass(frozen=True)
@@ -13,12 +18,23 @@ class TrainingConfig:
     device: str = "cpu"
     seed: int = 42
     log_every_sequences: int = 5
+    validation_every_batches: int = 0
+    validation_sample_batches: int = 50
+    validation_sample_seed: int = 42
 
     def __post_init__(self):
-        for name in ("epochs", "chunk_length", "seed", "log_every_sequences"):
+        for name in (
+            "epochs",
+            "chunk_length",
+            "seed",
+            "log_every_sequences",
+            "validation_every_batches",
+            "validation_sample_batches",
+            "validation_sample_seed",
+        ):
             value = getattr(self, name)
             if type(value) is not int or value < (
-                0 if name in {"seed", "log_every_sequences"} else 1
+                1 if name in {"epochs", "chunk_length", "validation_sample_batches"} else 0
             ):
                 raise ValueError(f"{name} must be an integer in the allowed range")
         for name in ("learning_rate", "weight_decay", "gradient_clip"):
@@ -44,3 +60,176 @@ class EpochRecord:
     epoch: int
     training_mse: float
     validation: dict | None = None
+
+
+def _integer(value, name: str, minimum: int = 0):
+    if type(value) is not int or value < minimum:
+        raise ValueError(f"invalid {name}")
+    return value
+
+
+def describe_source(data: Iterable[SequenceBatch] | None) -> dict | None:
+    """Describes stable batch order and file/mask metadata without loading features."""
+    if data is None:
+        return None
+    if isinstance(data, SequenceDataset):
+        return data.describe()
+    if iter(data) is data:
+        raise ValueError("source must be re-iterable")
+    digest = hashlib.sha256()
+    ids = []
+    for batch in data:
+        batch.validate()
+        ids.append(int(batch.seq_ix))
+        digest.update(batch.need_prediction.tobytes())
+        if batch.is_scored is not None:
+            digest.update(batch.is_scored.tobytes())
+        digest.update(str((batch.features.shape, batch.targets is not None)).encode())
+    if len(set(ids)) != len(ids):
+        raise ValueError("duplicate source sequence ID")
+    return dict(sequence_ids=ids, mask_digest=digest.hexdigest())
+
+
+@dataclass(frozen=True)
+class TrainingState:
+    """Records a completed-batch cursor and statistics for fresh-optimizer continuation."""
+
+    next_epoch: int
+    next_batch_index: int
+    next_seq_ix: int | None
+    train_batches_seen: int
+    optimizer_steps: int
+    training_config: dict
+    train_source: dict
+    progress_state: dict
+    validation_source: dict | None = None
+    validation_seq_ids: list[int] = field(default_factory=list)
+    validation_sample_seed: int = 42
+    history: list[dict] = field(default_factory=list)
+    validation_history: list[dict] = field(default_factory=list)
+    best_score: float | None = None
+    best_epoch: int | None = None
+    format_version: int = 1
+    continuation_mode: str = "fresh_optimizer"
+
+    def __post_init__(self):
+        from .progress import _TrainingProgress
+
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 1:
+                raise ValueError("unsupported training state version")
+            if self.continuation_mode != "fresh_optimizer":
+                raise ValueError("unsupported continuation mode")
+            for name in (
+                "next_batch_index",
+                "train_batches_seen",
+                "optimizer_steps",
+                "validation_sample_seed",
+            ):
+                _integer(getattr(self, name), name)
+            _integer(self.next_epoch, "next_epoch", 1)
+            ids = self.train_source["sequence_ids"]
+            if not isinstance(ids, list) or not ids or len(set(ids)) != len(ids):
+                raise ValueError("invalid train source IDs")
+            for seq in ids:
+                _integer(seq, "source ID", minimum=-(2**63))
+            if self.next_batch_index >= len(ids) or self.next_epoch > config.epochs + 1:
+                raise ValueError("invalid next batch position")
+            if self.next_epoch == config.epochs + 1 and self.next_batch_index != 0:
+                raise ValueError("completed training cursor must start the next epoch")
+            expected_id = ids[self.next_batch_index]
+            if self.next_seq_ix is None:
+                if self.next_epoch <= config.epochs:
+                    raise ValueError("missing next sequence ID")
+            elif type(self.next_seq_ix) is not int or self.next_seq_ix != expected_id:
+                raise ValueError("next sequence ID does not match cursor")
+            count = (self.next_epoch - 1) * len(ids) + self.next_batch_index
+            steps_per_batch = (
+                (SEQUENCE_LENGTH - 1) // config.chunk_length - WARMUP // config.chunk_length + 1
+            )
+            if self.train_batches_seen != count or self.optimizer_steps != count * steps_per_batch:
+                raise ValueError("training counters do not match cursor")
+            if not isinstance(self.validation_seq_ids, list):
+                raise ValueError("validation IDs must be a list")
+            for seq in self.validation_seq_ids:
+                _integer(seq, "validation ID", minimum=-(2**63))
+            if len(set(self.validation_seq_ids)) != len(self.validation_seq_ids):
+                raise ValueError("duplicate validation IDs")
+            if self.validation_sample_seed != config.validation_sample_seed:
+                raise ValueError("validation sample seed does not match configuration")
+            expected_samples = (
+                config.validation_sample_batches if config.validation_every_batches else 0
+            )
+            if len(self.validation_seq_ids) != expected_samples:
+                raise ValueError("validation ID count does not match configuration")
+            if expected_samples and self.validation_source is None:
+                raise ValueError("missing validation source")
+            if len(self.history) != self.next_epoch - 1:
+                raise ValueError("epoch history does not match cursor")
+            for epoch, record in enumerate(self.history, 1):
+                if (
+                    record["epoch"] != epoch
+                    or not isfinite(record["training_mse"])
+                    or record["training_mse"] < 0
+                ):
+                    raise ValueError("invalid epoch history")
+            if (self.best_epoch is None) != (self.best_score is None):
+                raise ValueError("incomplete best validation state")
+            if self.best_epoch is not None:
+                _integer(self.best_epoch, "best_epoch", 1)
+                if self.best_epoch > len(self.history) or not -1 <= self.best_score <= 1:
+                    raise ValueError("invalid best validation state")
+            expected_checks = (
+                count // config.validation_every_batches + 1 if expected_samples else 0
+            )
+            if len(self.validation_history) != expected_checks:
+                raise ValueError("validation history does not match training position")
+            for index, report in enumerate(self.validation_history):
+                if report["train_batches_seen"] != index * config.validation_every_batches:
+                    raise ValueError("invalid validation history position")
+                if report["validation_seq_ids"] != self.validation_seq_ids:
+                    raise ValueError("validation history IDs changed")
+            progress = _TrainingProgress(config, emit=False)
+            progress.restore_state(self.progress_state)
+            previous_epoch = self.next_batch_index == 0 and progress.epoch == self.next_epoch - 1
+            expected_batches = len(ids) if previous_epoch else self.next_batch_index
+            if progress.epoch != self.next_epoch and not previous_epoch:
+                raise ValueError("progress epoch does not match cursor")
+            if (
+                progress.sequences != expected_batches
+                or progress.total.metric.blocks_seen != expected_batches
+            ):
+                raise ValueError("progress statistics do not match cursor")
+        except (KeyError, TypeError, AttributeError, OverflowError) as error:
+            raise ValueError("invalid training state") from error
+
+    def to_dict(self) -> dict:
+        """Returns an independent JSON-compatible copy of the saved state."""
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, payload: Mapping) -> "TrainingState":
+        """Validates and reconstructs versioned training metadata."""
+        if not isinstance(payload, Mapping) or set(payload) != {f.name for f in fields(cls)}:
+            raise ValueError("missing or unexpected training state fields")
+        return cls(**dict(payload))
+
+
+def check_resume_compatibility(
+    state: TrainingState,
+    *,
+    training: TrainingConfig,
+    train_source: dict,
+    validation_source: dict | None,
+) -> None:
+    """Rejects changed data or settings before any resumed optimizer update."""
+    previous = state.training_config
+    for name, value in asdict(training).items():
+        if name not in {"device", "epochs"} and value != previous[name]:
+            raise ValueError(f"cannot change training parameter on continuation: {name}")
+    if training.epochs < previous["epochs"] or state.next_epoch > training.epochs:
+        raise ValueError("no remaining epochs; increase total training.epochs")
+    if train_source != state.train_source or validation_source != state.validation_source:
+        raise ValueError("training/validation source, mask, order or limit changed")

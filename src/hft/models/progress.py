@@ -1,11 +1,18 @@
 """Bounded-memory diagnostics from the forward passes used for training."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from math import isfinite
 from time import perf_counter
+
+import numpy as np
 
 from hft.utils import GlobalAccumulator
 
-from .training import TrainingConfig
+from .training import TrainingConfig, _integer
+
+_MOMENTS = ("weight", "mean_y", "mean_p", "m2_y", "m2_p", "cross")
+_COUNTERS = ("blocks_seen", "selected_rows", "nonempty_blocks")
 
 
 @dataclass
@@ -18,6 +25,71 @@ class TrainingStatistics:
     grad_norm_max: float = 0.0
     updates: int = 0
     clipped_updates: int = 0
+
+    def to_state(self) -> dict:
+        """Serializes loss counters and global weighted moments."""
+        return dict(
+            loss_total=self.loss_total,
+            elements=self.elements,
+            grad_norm_max=self.grad_norm_max,
+            updates=self.updates,
+            clipped_updates=int(self.clipped_updates),
+            metric={
+                **{n: getattr(self.metric, n).tolist() for n in _MOMENTS},
+                **{n: getattr(self.metric, n) for n in _COUNTERS},
+            },
+        )
+
+    @classmethod
+    def from_state(cls, payload: Mapping) -> "TrainingStatistics":
+        """Restores finite, consistently shaped statistics without recomputing metrics."""
+        try:
+            if set(payload) != {
+                "loss_total",
+                "elements",
+                "grad_norm_max",
+                "updates",
+                "clipped_updates",
+                "metric",
+            }:
+                raise ValueError("invalid statistics fields")
+            result = cls()
+            for name in ("loss_total", "grad_norm_max"):
+                value = payload[name]
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not isfinite(value)
+                    or value < 0
+                ):
+                    raise ValueError(f"invalid statistics {name}")
+                setattr(result, name, value)
+            for name in ("elements", "updates", "clipped_updates"):
+                setattr(result, name, _integer(payload[name], name))
+            if result.clipped_updates > result.updates or bool(result.elements) != bool(
+                result.updates
+            ):
+                raise ValueError("inconsistent statistics counters")
+            metric = payload["metric"]
+            if set(metric) != set(_MOMENTS + _COUNTERS):
+                raise ValueError("invalid metric state fields")
+            for name in _MOMENTS:
+                array = np.asarray(metric[name], dtype=np.float64)
+                if array.shape != (2,) or not np.isfinite(array).all():
+                    raise ValueError("invalid metric moments")
+                if name in {"weight", "m2_y", "m2_p"} and (array < 0).any():
+                    raise ValueError("negative metric weights or variance")
+                setattr(result.metric, name, array.copy())
+            for name in _COUNTERS:
+                setattr(result.metric, name, _integer(metric[name], name))
+            if (
+                result.metric.nonempty_blocks > result.metric.blocks_seen
+                or result.metric.selected_rows > result.metric.blocks_seen * 19901
+            ):
+                raise ValueError("inconsistent metric counters")
+            return result
+        except (KeyError, TypeError, OverflowError) as error:
+            raise ValueError("invalid statistics state") from error
 
     def add_step(self, loss: float, elements: int, gradient_norm: float, max_norm: float):
         self.loss_total += loss * elements
@@ -40,9 +112,47 @@ class TrainingStatistics:
 
 
 class _TrainingProgress:
-    def __init__(self, training: TrainingConfig):
+    def __init__(self, training: TrainingConfig, *, emit: bool = True):
         self.training = training
+        self.emit = emit
         self.started = perf_counter()
+
+    def to_state(self) -> dict:
+        """Captures the epoch, partial logging window and active fit time."""
+        return dict(
+            epoch=self.epoch,
+            sequences=self.sequences,
+            elapsed_seconds=perf_counter() - self.started,
+            total=self.total.to_state(),
+            window=self.window.to_state(),
+        )
+
+    def restore_state(self, payload: Mapping) -> None:
+        """Restores epoch statistics and excludes downtime from elapsed fit time."""
+        try:
+            if set(payload) != {"epoch", "sequences", "elapsed_seconds", "total", "window"}:
+                raise ValueError("invalid progress state fields")
+            epoch = _integer(payload["epoch"], "epoch", 1)
+            sequences = _integer(payload["sequences"], "sequences")
+            elapsed = payload["elapsed_seconds"]
+            if (
+                isinstance(elapsed, bool)
+                or not isinstance(elapsed, (int, float))
+                or not isfinite(elapsed)
+                or elapsed < 0
+            ):
+                raise ValueError("invalid elapsed time")
+            total = TrainingStatistics.from_state(payload["total"])
+            window = TrainingStatistics.from_state(payload["window"])
+            if (
+                window.elements > total.elements
+                or window.metric.blocks_seen > total.metric.blocks_seen
+            ):
+                raise ValueError("progress window exceeds epoch totals")
+            self.epoch, self.sequences, self.total, self.window = epoch, sequences, total, window
+            self.started = perf_counter() - elapsed
+        except (KeyError, TypeError, OverflowError) as error:
+            raise ValueError("invalid progress state") from error
 
     def start_epoch(self, epoch: int):
         self.epoch = epoch
@@ -58,10 +168,15 @@ class _TrainingProgress:
         for statistics in (self.window, self.total):
             statistics.metric.add(batch.targets, predictions, batch.need_prediction)
         self.sequences += 1
-        if self.sequences % self.training.log_every_sequences == 0:
+        if (
+            self.training.log_every_sequences
+            and self.sequences % self.training.log_every_sequences == 0
+        ):
             self.finish_interval()
 
     def _write(self, message: str):
+        if not self.emit:
+            return
         seconds = int(perf_counter() - self.started)
         hours, remainder = divmod(seconds, 3600)
         minutes, seconds = divmod(remainder, 60)
@@ -73,10 +188,13 @@ class _TrainingProgress:
 
     def finish_interval(self):
         if self.window.elements:
-            self._write(self.window.format())
+            if self.emit:
+                self._write(self.window.format())
             self.window = TrainingStatistics()
 
     def finish_epoch(self, validation: dict | None, selected_epoch: int):
+        if not self.emit:
+            return
         message = f"epoch_end | {self.total.format(prefix='train_')}"
         if validation is not None:
             message += (
