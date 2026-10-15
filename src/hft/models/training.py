@@ -74,6 +74,7 @@ class EpochRecord:
     epoch: int
     training_mse: float
     validation: dict | None = None
+    optimizer_steps: int | None = None
 
 
 def _integer(value, name: str, minimum: int = 0):
@@ -166,7 +167,7 @@ class TrainingState:
             steps_per_batch = (
                 (SEQUENCE_LENGTH - 1) // config.chunk_length - WARMUP // config.chunk_length + 1
             )
-            if self.train_batches_seen != count or self.optimizer_steps != count * steps_per_batch:
+            if self.train_batches_seen != count:
                 raise ValueError("training counters do not match cursor")
             if not isinstance(self.validation_seq_ids, list):
                 raise ValueError("validation IDs must be a list")
@@ -186,6 +187,7 @@ class TrainingState:
             if len(self.history) != self.next_epoch - 1:
                 raise ValueError("epoch history does not match cursor")
             expected_best_epoch = expected_best_score = None
+            epoch_optimizer_steps = [0]
             for epoch, record in enumerate(self.history, 1):
                 if (
                     type(record["epoch"]) is not int
@@ -195,6 +197,12 @@ class TrainingState:
                     or record["training_mse"] < 0
                 ):
                     raise ValueError("invalid epoch history")
+                updates = record.get("optimizer_steps")
+                if updates is None:
+                    # Original GRU records did not store actual update counts.
+                    updates = epoch * len(ids) * steps_per_batch
+                _integer(updates, "epoch optimizer_steps", epoch_optimizer_steps[-1] + len(ids))
+                epoch_optimizer_steps.append(updates)
                 if record["validation"] is not None:
                     score = record["validation"]["weighted_pearson"]
                     if (
@@ -249,18 +257,28 @@ class TrainingState:
             )
             if progress.window.metric.blocks_seen != expected_window:
                 raise ValueError("progress window does not match logging position")
+            prior_steps = epoch_optimizer_steps[-2] if previous_epoch else epoch_optimizer_steps[-1]
+            if self.optimizer_steps != prior_steps + progress.total.updates or (
+                previous_epoch and self.optimizer_steps != epoch_optimizer_steps[-1]
+            ):
+                raise ValueError("optimizer statistics do not match epoch history")
             rows_per_batch = SEQUENCE_LENGTH - WARMUP
             for statistics in (progress.total, progress.window):
                 batches = statistics.metric.blocks_seen
                 if (
                     statistics.elements != batches * rows_per_batch * len(TARGET_COLUMNS)
-                    or statistics.updates != batches * steps_per_batch
+                    or statistics.updates < batches
                     or statistics.metric.selected_rows != batches * rows_per_batch
                     or statistics.metric.nonempty_blocks != batches
                 ):
                     raise ValueError("progress statistics do not match completed batches")
             if progress.window.clipped_updates > progress.total.clipped_updates:
                 raise ValueError("window clipping statistics exceed epoch totals")
+            if progress.window.updates > progress.total.updates or (
+                progress.window.metric.blocks_seen == progress.total.metric.blocks_seen
+                and progress.window.updates != progress.total.updates
+            ):
+                raise ValueError("window update statistics exceed epoch totals")
         except (KeyError, TypeError, AttributeError, OverflowError) as error:
             raise ValueError("invalid training state") from error
 
@@ -269,11 +287,21 @@ class TrainingState:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, payload: Mapping) -> "TrainingState":
+    def from_dict(cls, payload: Mapping, *, legacy_recurrent: bool = False) -> "TrainingState":
         """Validates and reconstructs versioned training metadata."""
         if not isinstance(payload, Mapping) or set(payload) != {f.name for f in fields(cls)}:
             raise ValueError("missing or unexpected training state fields")
-        return cls(**dict(payload))
+        state = cls(**dict(payload))
+        if legacy_recurrent:
+            # The v1 GRU reader retains its original, stricter update schedule.
+            config = TrainingConfig.from_config(state.training_config)
+            steps = (SEQUENCE_LENGTH - 1) // config.chunk_length - WARMUP // config.chunk_length + 1
+            statistics = [state.progress_state[scope] for scope in ("total", "window")]
+            if state.optimizer_steps != state.train_batches_seen * steps or any(
+                item["updates"] != item["metric"]["blocks_seen"] * steps for item in statistics
+            ):
+                raise ValueError("legacy recurrent update statistics do not match cursor")
+        return state
 
 
 def check_resume_compatibility(
@@ -608,7 +636,7 @@ def fit(
                 # Otherwise the enabled epoch summary already includes validation.
                 if checkpointing or progress is None:
                     TrainingProgress.validation(report)
-            model.history.append(EpochRecord(epoch, total / elements, report))
+            model.history.append(EpochRecord(epoch, total / elements, report, optimizer_steps))
             if report is None or report["weighted_pearson"] > best_score:
                 best_score = report["weighted_pearson"] if report else best_score
                 best_weights = {

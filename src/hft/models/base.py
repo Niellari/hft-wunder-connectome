@@ -139,8 +139,8 @@ class PyTorchModel(BaseModel):
     ) -> "BatchTrainingResult":
         """Trains one complete sequence and returns its dense two-target observations.
 
-        Checkpoint continuation follows the configured chunk update contract:
-        one optimizer step per chunk containing need_prediction rows.
+        Returned statistics describe the actual optimizer updates; a recipe
+        need not follow the recurrent helper's one-update-per-chunk schedule.
         """
         ...
 

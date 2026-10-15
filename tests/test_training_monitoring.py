@@ -12,6 +12,64 @@ from hft.models import gru, training
 
 
 @cache
+def full_batch_model_type():
+    """Exercises a recipe whose update count does not depend on recurrent chunks."""
+    from random import random
+
+    from hft.models.base import BasePredictor, PyTorchModel
+    from hft.models.progress import TrainingStatistics
+
+    class Predictor(BasePredictor):
+        def __init__(self, network):
+            self.network = torch.nn.Linear(112, 2)
+            self.network.load_state_dict(network.state_dict())
+            self.network.eval()
+            # A constructor may consume RNG before replacing initialized weights.
+            np.random.random()
+            random()
+
+        def reset(self):
+            pass
+
+        def predict_step(self, features):
+            with torch.inference_mode():
+                return self.network(torch.from_numpy(features.copy())).numpy()
+
+    class FullBatchModel(PyTorchModel):
+        model_kind = "test_full_batch"
+
+        def __init__(self):
+            super().__init__(torch.nn.Linear(112, 2), {})
+
+        def create_predictor(self):
+            return Predictor(self.network)
+
+        def fit_batch(self, batch, *, optimizer, training, collect_predictions=True, epoch=0):
+            features = torch.from_numpy(batch.features.copy())
+            targets = torch.from_numpy(batch.targets.copy())
+            selected = torch.from_numpy(batch.need_prediction.copy())
+            output = self.network(features)
+            loss = (output[selected] - targets[selected]).square().mean()
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            norm = training_module._clip_grad_norm_float64_(
+                self.network.parameters(), training.gradient_clip
+            )
+            optimizer.step()
+            stats = TrainingStatistics()
+            stats.add_step(
+                float(loss.detach()), int(selected.sum()) * 2, float(norm), training.gradient_clip
+            )
+            return training_module.BatchTrainingResult(
+                output.detach().numpy().copy() if collect_predictions else None, stats
+            )
+
+    from hft.models import training as training_module
+
+    return FullBatchModel
+
+
+@cache
 def lstm_model_type():
     """Provides a second model type without adding a product LSTM module."""
     from hft.models.base import BasePredictor, PyTorchModel
@@ -353,3 +411,70 @@ def test_validation_snapshot_is_independent(write_sequences, tmp_path):
     torch.testing.assert_close(torch.random.get_rng_state(), rng, rtol=0, atol=0)
     for name, value in before.items():
         torch.testing.assert_close(model.network.state_dict()[name], value, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("stop", [1, 2])
+def test_custom_batch_recipe_checkpoints_and_resumes(write_sequences, tmp_path, stop):
+    # Arrange
+    from dataclasses import replace
+
+    data = datasets.SequenceDataset(write_sequences(ids=(11, 22)))
+    model_type = full_batch_model_type()
+    config = monitoring_config()
+    model_type().fit(data, val_data=data, training=config, checkpoint_dir=tmp_path / "initial")
+    loaded = model_type.load(tmp_path / f"initial/batch-{stop:010d}")
+
+    # Act
+    loaded.fit(
+        data,
+        val_data=data,
+        training=replace(config, epochs=2),
+        checkpoint_dir=tmp_path / "continued",
+    )
+    final = model_type.load(tmp_path / "continued/batch-0000000004")
+
+    # Assert
+    assert final._resume_state.optimizer_steps == 4
+    assert final._resume_state.train_batches_seen == 4
+    assert [record.optimizer_steps for record in loaded.history] == [2, 4]
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_validation_restores_constructor_rng_even_on_error(write_sequences, monkeypatch, fail):
+    # Arrange
+    import random
+
+    data = datasets.SequenceDataset(write_sequences(ids=(11,)))
+    model_type = full_batch_model_type()
+    model = model_type()
+    original = model_type.create_predictor
+
+    def construct_predictor(self):
+        predictor = original(self)
+        if fail:
+            raise RuntimeError("prediction failed after constructor")
+        return predictor
+
+    monkeypatch.setattr(model_type, "create_predictor", construct_predictor)
+    torch_rng = torch.random.get_rng_state().clone()
+    numpy_rng = np.random.get_state()
+    python_rng = random.getstate()
+
+    # Act
+    if fail:
+        with pytest.raises(RuntimeError, match="prediction failed"):
+            evaluator.evaluate_validation(
+                model, data, epoch=1, train_batches_seen=0, artifact=None, scope="full"
+            )
+    else:
+        evaluator.evaluate_validation(
+            model, data, epoch=1, train_batches_seen=0, artifact=None, scope="full"
+        )
+
+    # Assert
+    torch.testing.assert_close(torch.random.get_rng_state(), torch_rng, rtol=0, atol=0)
+    current_numpy_rng = np.random.get_state()
+    assert current_numpy_rng[0] == numpy_rng[0]
+    np.testing.assert_array_equal(current_numpy_rng[1], numpy_rng[1])
+    assert current_numpy_rng[2:] == numpy_rng[2:]
+    assert random.getstate() == python_rng

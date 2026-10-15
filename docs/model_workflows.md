@@ -41,6 +41,13 @@ GRU передаёт начальный hidden в общий `fit_recurrent_batc
 с `training.seed`, сохраняя объект сети; для самостоятельных параметров
 можно переопределить `reset_parameters`. Checkpoint resume параметры не сбрасывает.
 
+Число обновлений берётся из результата `fit_batch`: новый метод может обновлять
+веса один раз на полный батч. История эпох сохраняет фактический накопленный
+`optimizer_steps`; общая позиция checkpoint не зависит от recurrent-чанков.
+Старые GRU checkpoints сохраняют проверку прежнего числа шагов по чанкам.
+Создание и оценка validation-снимка восстанавливают глобальные генераторы
+Python, NumPy и PyTorch, включая уже инициализированные CUDA devices и ошибки.
+
 Такое распределение соответствует использованному как ориентир Perseus:
 [общие операции с PyTorch](https://github.com/perseus2026/perseus/blob/main/perseus/utils/torch.py)
 и [контракт backbone](https://github.com/perseus2026/perseus/blob/main/perseus/core/backbone/__init__.py).
@@ -249,7 +256,11 @@ cfg = compose_notebook_config(
     project_root / "participants/nikita/notebooks/configs",
     "model",
     project_root=project_root,
-    overrides=["data.max_sequences=1", "model.hidden_size=16"],
+    overrides=[
+        "data.max_sequences=1",
+        "model.hidden_size=16",
+        "training.validation_every_batches=0",
+    ],
 )
 train = SequenceDataset(resolve_path(project_root, cfg.data.train), max_sequences=1)
 valid = SequenceDataset(resolve_path(project_root, cfg.data.valid), max_sequences=1)
@@ -269,6 +280,8 @@ report
 При повторном эксперименте задавайте новый `outputs.artifact`: существующий
 непустой артефакт не перезаписывается. Предсказания не обрезаются; обрезка
 до `[-2, 2]` применяется только внутри официальной метрики.
+В коротком примере mini-validation явно отключена. Для мониторинга используйте
+participant defaults и передайте `checkpoint_dir`, как в примере продолжения выше.
 
 ## Обучение и метрика
 
@@ -276,7 +289,8 @@ report
 обрабатывается соседними фрагментами `training.chunk_length`. Память между
 ними переносится, история градиентов обрывается через detach. Шаги 0–98
 влияют на память, но исключаются из loss. Между последовательностями память
-сбрасывается. Каждый fit начинает обучение заново с заданным seed.
+сбрасывается. Fresh fit начинает обучение заново с заданным seed;
+загруженный checkpoint продолжает его с сохранённой позиции.
 
 Если validation включён, после каждой эпохи рассчитывается глобальная метрика
 и восстанавливаются веса лучшей эпохи. Без validation сохраняется последняя.

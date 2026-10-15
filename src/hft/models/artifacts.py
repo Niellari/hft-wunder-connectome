@@ -195,7 +195,7 @@ def _load_legacy_gru(path: Path):
             raise ValueError("training state path escapes artifact directory")
         try:
             state = training.TrainingState.from_dict(
-                json.loads(state_path.read_text(encoding="utf-8"))
+                json.loads(state_path.read_text(encoding="utf-8")), legacy_recurrent=True
             )
         except OSError as error:
             raise ValueError("missing checkpoint training state") from error

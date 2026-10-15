@@ -345,3 +345,20 @@ def test_legacy_v1_partial_epoch_statistics_continue(write_sequences, tmp_path):
     assert final["progress_state"]["total"]["elements"] == 79604
     assert final["progress_state"]["total"]["metric"]["blocks_seen"] == 2
     assert len(loaded.history) == 1
+
+
+def test_legacy_v1_keeps_strict_recurrent_update_validation(write_sequences, tmp_path):
+    # Arrange
+    data, model, state = checkpoint_parts(write_sequences)
+    state = completed_state(data, state)
+    path = tmp_path / "legacy"
+    write_legacy_artifact(model, path, state=state, best=model.network.state_dict())
+    payload = state.to_dict()
+    payload["optimizer_steps"] = 1
+    payload["history"][0]["optimizer_steps"] = 1
+    payload["progress_state"]["total"]["updates"] = 1
+    (path / "training_state.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="legacy recurrent"):
+        gru.GRUModel.load(path)

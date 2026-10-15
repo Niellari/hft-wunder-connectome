@@ -19,6 +19,35 @@ def test_participant_composition_and_model_selection(tmp_path, monkeypatch):
         assert cfg.training.seed == 42
 
 
+def test_documented_notebook_example_runs(write_sequences, tmp_path, monkeypatch):
+    # Arrange
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "docs/model_workflows.md").read_text(encoding="utf-8")
+    example = text.split("## Пример ноутбука", 1)[1].split("```python", 1)[1].split("```", 1)[0]
+    train = write_sequences("train.parquet", ids=(11,))
+    valid = write_sequences("valid.parquet", ids=(22,))
+    compose = compose_notebook_config
+
+    def small_configuration(*args, overrides, **kwargs):
+        cfg = compose(*args, overrides=overrides, **kwargs)
+        cfg.data.train, cfg.data.valid = str(train), str(valid)
+        cfg.model.hidden_size, cfg.model.num_layers = 2, 1
+        cfg.training.epochs, cfg.training.chunk_length = 1, 10000
+        cfg.outputs.artifact = str(tmp_path / "artifact")
+        return cfg
+
+    monkeypatch.setattr("hft.configuration.compose_notebook_config", small_configuration)
+    monkeypatch.chdir(root)
+    namespace = {}
+
+    # Act
+    exec(compile(example, str(root / "docs/model_workflows.md"), "exec"), namespace)
+
+    # Assert
+    assert namespace["report"]["selected_rows"] == 6634
+    assert namespace["predictions"].shape == (20000, 2)
+
+
 def test_train_validate_build_submission_roundtrip(write_sequences, tmp_path):
     from hft.scripts.workflows import evaluate_from_config, train_from_config
     from hft.submission.builder import build_submission_from_config

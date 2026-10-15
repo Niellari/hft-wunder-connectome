@@ -1,3 +1,4 @@
+import random
 from collections.abc import Iterable
 from copy import deepcopy
 from pathlib import Path
@@ -5,6 +6,7 @@ from time import perf_counter
 from typing import Literal
 
 import numpy as np
+import torch
 
 from hft.data.datasets import SequenceBatch, SequenceDataset
 from hft.models.base import BaseModel, PyTorchModel
@@ -69,28 +71,36 @@ def evaluate_validation(
     scope: Literal["mini", "full", "limited"],
 ) -> dict:
     """Evaluates a PyTorch snapshot and records its completed-batch position."""
-    snapshot = deepcopy(model)
-    snapshot.fitted = True
-    snapshot.network.eval()
-    limit = data.max_sequences if isinstance(data, SequenceDataset) else None
-    report = evaluate(
-        snapshot,
-        data,
-        split="valid",
-        artifact=str(artifact) if artifact is not None else None,
-        max_sequences=limit,
-    )
-    ids = (
-        list(data.sequence_ids)
-        if isinstance(data, SequenceDataset)
-        else [int(batch.seq_ix) for batch in data]
-    )
-    report.update(
-        scope=scope,
-        epoch=epoch,
-        train_batches_seen=train_batches_seen,
-        validation_seq_ids=ids,
-        validation_sample_batches=len(ids),
-        duration_seconds=report["elapsed_seconds"],
-    )
-    return report
+    numpy_rng = np.random.get_state()
+    python_rng = random.getstate()
+    devices = list(range(torch.cuda.device_count())) if torch.cuda.is_initialized() else []
+    try:
+        with torch.random.fork_rng(devices=devices):
+            snapshot = deepcopy(model)
+            snapshot.fitted = True
+            snapshot.network.eval()
+            limit = data.max_sequences if isinstance(data, SequenceDataset) else None
+            report = evaluate(
+                snapshot,
+                data,
+                split="valid",
+                artifact=str(artifact) if artifact is not None else None,
+                max_sequences=limit,
+            )
+            ids = (
+                list(data.sequence_ids)
+                if isinstance(data, SequenceDataset)
+                else [int(batch.seq_ix) for batch in data]
+            )
+            report.update(
+                scope=scope,
+                epoch=epoch,
+                train_batches_seen=train_batches_seen,
+                validation_seq_ids=ids,
+                validation_sample_batches=len(ids),
+                duration_seconds=report["elapsed_seconds"],
+            )
+            return report
+    finally:
+        np.random.set_state(numpy_rng)
+        random.setstate(python_rng)
