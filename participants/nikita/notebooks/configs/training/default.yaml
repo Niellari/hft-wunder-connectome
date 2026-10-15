@@ -7,3 +7,6 @@ gradient_clip: 1.0
 device: cpu
 seed: 42
 log_every_sequences: 5
+validation_every_batches: 0
+validation_sample_batches: 50
+validation_sample_seed: 42

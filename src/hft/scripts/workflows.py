@@ -40,13 +40,23 @@ def train_from_config(cfg: DictConfig) -> Path:
     artifact = resolve_path(root, cfg.outputs.artifact)
     if artifact.exists() and (not artifact.is_dir() or any(artifact.iterdir())):
         raise FileExistsError(f"artifact already exists: {artifact}")
-    model = instantiate(cfg.model)
+    model_config = OmegaConf.create(OmegaConf.to_container(cfg.model, resolve=True))
+    if model_config.get("_target_") in {"hft.models.gru.GRUModel.load", "hft.models.load_model"}:
+        if not model_config.get("path"):
+            raise ValueError("model.path is required for artifact loading")
+        model_config.path = str(resolve_path(root, model_config.path))
+    model = instantiate(model_config)
+    model.resolved_config = {**model.resolved_config, **OmegaConf.to_container(cfg, resolve=True)}
+    validation_enabled = cfg.data.get("valid") is not None and cfg.data.get(
+        "validation_during_fit", True
+    )
+    checkpoint_path = cfg.outputs.get("checkpoints")
     model.fit(
         _dataset(cfg, "train"),
-        val_data=_dataset(cfg, "valid") if cfg.data.validation_during_fit else None,
+        val_data=_dataset(cfg, "valid") if validation_enabled else None,
         training=TrainingConfig.from_config(cfg.training),
+        checkpoint_dir=resolve_path(root, checkpoint_path) if checkpoint_path else None,
     )
-    model.resolved_config = OmegaConf.to_container(cfg, resolve=True)
     model.save(artifact)
     return artifact
 

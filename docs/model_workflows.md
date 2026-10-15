@@ -7,9 +7,9 @@
 
 ## Общий контракт
 
-`BaseModel.fit(train_data, val_data=None, training=...)` обучает модель и
+`BaseModel.fit(train_data, val_data=None, training=..., checkpoint_dir=None)` обучает модель и
 возвращает её. Источники train и validation должны поддерживать повторный обход.
-`SequenceDataset` читает Parquet по одной полной последовательности, не
+`SequenceDataset` читает Parquet по одному полному батчу, не
 загружая весь датасет. Батч в терминах проекта — один `seq_ix` из 20 000 строк.
 
 `model.predict(data)` возвращает итератор `PredictionBatch`. В каждом элементе
@@ -22,8 +22,114 @@
 модели через fit не изменяет уже созданный предиктор.
 
 `save(path)` сохраняет новую или пустую директорию артефакта; `GRUModel.load`
-или `load_model(path)` восстанавливает веса. Необученную модель сохранять
-и использовать для предсказаний нельзя.
+или `load_model(path)` восстанавливает веса. Обычный save и создание predictor
+доступны после fit или load.
+
+## Validation внутри эпохи
+
+Дополнительные параметры находятся в TrainingConfig:
+
+```yaml
+training:
+  validation_every_batches: 1000
+  validation_sample_batches: 50
+  validation_sample_seed: 42
+outputs:
+  checkpoints: checkpoints/gru-run-1
+```
+
+В общих defaults интервал равен 0 и checkpoints=null. Пресет участника
+`training=gru_monitored` включает интервал 1000; `experiment.name` должен
+быть новым для каждого запуска.
+
+До первого обновления и каждые 1000 завершённых train-батчей GRU проверяет
+одни и те же 50 случайно выбранных validation ID. Счётчик продолжается
+между эпохами. Батчи обрабатываются целиком, включая прогрев; WP считается
+совместно по строкам `need_prediction & is_scored`.
+
+Выборка охватывает весь validation-файл, даже если обычный val_data ограничен
+`max_sequences`. Отчёт mini содержит фактические ID и scope=mini; ограниченная
+epoch-end оценка помечается scope=limited. В конце эпохи выполняется обычная
+validation; именно она выбирает лучшие итоговые веса.
+
+После каждой mini-validation и epoch-end validation сохраняются текущие веса
+с позицией, конфигурацией и отчётом в `batch-0000001000/` и т. п.
+При совпадении событий публикуется одна папка с двумя отчётами. На 100/200
+отдельных сохранений нет. Вывод mini-validation виден и при log_every_sequences=0.
+Нулевая папка содержит явно помеченные исходные веса без шагов обучения.
+
+В notebook передавайте уже подготовленные train/valid напрямую:
+
+```python
+from omegaconf import OmegaConf
+from hft.models import TrainingConfig
+
+model.resolved_config = OmegaConf.to_container(cfg, resolve=True)
+model.fit(
+    train,
+    val_data=valid,
+    training=TrainingConfig.from_config(cfg.training),
+    checkpoint_dir=resolve_path(project_root, cfg.outputs.checkpoints),
+)
+```
+
+Сохранение позиции требует train SequenceDataset; mini-validation требует
+и validation SequenceDataset. Старые fit-вызовы без этих возможностей
+продолжают принимать повторно итерируемые списки батчей.
+
+## Продолжение через load
+
+```python
+from hft.models import GRUModel, TrainingConfig
+
+model = GRUModel.load(checkpoint_path)
+model.fit(
+    train,
+    val_data=valid,
+    training=TrainingConfig.from_config(cfg.training),
+    checkpoint_dir=project_root / "checkpoints/gru-run-2",
+)
+```
+
+Checkpoint с training_state.json автоматически продолжает следующий fit:
+веса не инициализируются заново, AdamW создаётся с пустым состоянием.
+Оптимизатор и RNG не сохраняются, поэтому точного совпадения с непрерывным
+запуском нет. Обычный старый inference artifact без этого файла сохраняет
+прежнее поведение: загружается для предсказаний, а fit начинает обучение с нуля.
+
+Позиция соответствует сохранённым весам. Если последнее сохранение после
+батча №1000, а сбой на №1347, продолжаем с №1001. Пропущенные признаки
+не читаются, hidden нового батча нулевой, прежние validation ID и счётчики
+сохраняются. Train/validation-файлы, маски, порядок и лимиты должны совпадать.
+Проверяются метаданные файлов и индекс, а не полный хеш содержимого.
+
+`training.epochs` — общее целевое число эпох, включая уже завершённые.
+Для полностью завершённого checkpoint нужно увеличить его, чтобы продолжить.
+Разрешено изменить device и каталог выходов; прочие training-параметры
+сохраняются. Прежние лучшие epoch-end веса также входят в checkpoint:
+ухудшение следующих эпох не теряет старый best.
+
+Для вызова load через существующий Hydra workflow можно заменить cfg.model:
+
+```yaml
+model:
+  _target_: hft.models.gru.GRUModel.load
+  path: checkpoints/gru-run-1/batch-0000001000
+```
+
+Workflow разрешает path относительно project_root. Архитектура берётся
+из manifest; поля прежнего конструктора hidden_size/num_layers здесь не нужны.
+Отдельного resume_from и подготовительного helper нет.
+
+В новых YAML отсутствует validation_during_fit: путь data.valid включает
+validation, null выключает её. Положительный mini-интервал без val_data —
+ошибка. Для прямого fit передавайте val_data=None и интервал 0.
+Старый явно переданный конфиг с validation_during_fit=false workflow понимает,
+но для новых запусков используйте data.valid=null.
+
+Если старая notebook-ячейка обращается к cfg.data.validation_during_fit,
+при следующем запуске замените условие на проверку cfg.data.valid или передайте
+val_data явно. Действующий notebook эта задача не меняет и не перезапускает.
 
 ## Конфигурация Hydra
 

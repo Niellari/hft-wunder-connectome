@@ -111,6 +111,7 @@ class GRUModel(BaseModel):
         self._resume_state = None
         self._resume_best_weights = None
         self._checkpoint_origin = None
+        self._resume_architecture = None
 
     def create_predictor(self):
         if not self.fitted:
@@ -226,15 +227,20 @@ class GRUModel(BaseModel):
 
         if iter(train_data) is train_data or (val_data is not None and iter(val_data) is val_data):
             raise ValueError("training and validation sources must be re-iterable")
-        if self._resume_state is not None:
-            raise ValueError("checkpoint continuation is not yet available")
+        resume = self._resume_state
         monitoring = training.validation_every_batches > 0
         if monitoring and (
             not isinstance(val_data, datasets.SequenceDataset) or checkpoint_dir is None
         ):
             raise ValueError("mini-validation requires val_data SequenceDataset and checkpoint_dir")
         checkpointing = checkpoint_dir is not None and val_data is not None
+        if resume is not None and not checkpointing:
+            raise ValueError("loaded checkpoint requires validation and a new checkpoint_dir")
         root = Path(checkpoint_dir).resolve() if checkpoint_dir is not None else None
+        if resume is not None and self._checkpoint_origin is not None:
+            origin = self._checkpoint_origin
+            if root == origin.parent or root == origin or origin in root.parents:
+                raise ValueError("continuation must use a new checkpoint directory")
         if root is not None and root.exists() and (not root.is_dir() or any(root.iterdir())):
             raise FileExistsError(f"checkpoint directory already contains a run: {root}")
         train_source = validation_source = None
@@ -245,10 +251,24 @@ class GRUModel(BaseModel):
             validation_source = training_module.describe_source(val_data)
             if not train_source["sequence_ids"]:
                 raise ValueError("empty training dataset")
+        if resume is not None:
+            if self.architecture != self._resume_architecture:
+                raise ValueError("checkpoint model architecture changed")
+            training_module.check_resume_compatibility(
+                resume,
+                training=training,
+                train_source=train_source,
+                validation_source=validation_source,
+            )
         monitor = None
         if monitoring:
-            monitor = datasets.SequenceDataset(val_data.path, mask_path=val_data.mask_path).sample(
-                training.validation_sample_batches, training.validation_sample_seed
+            source = datasets.SequenceDataset(val_data.path, mask_path=val_data.mask_path)
+            monitor = (
+                source.select(resume.validation_seq_ids)
+                if resume is not None
+                else source.sample(
+                    training.validation_sample_batches, training.validation_sample_seed
+                )
             )
         self.fitted = False
         progress = (
@@ -260,23 +280,41 @@ class GRUModel(BaseModel):
             device = torch.device(training.device)
             if device.type == "cuda" and not torch.cuda.is_available():
                 raise ValueError("requested CUDA device is unavailable")
-            torch.manual_seed(training.seed)
-            self.network = GRUNetwork(
-                **{k: self.architecture[k] for k in ("hidden_size", "num_layers", "dropout")}
-            ).to(device)
+            if resume is None:
+                torch.manual_seed(training.seed)
+                self.network = GRUNetwork(
+                    **{k: self.architecture[k] for k in ("hidden_size", "num_layers", "dropout")}
+                ).to(device)
+            else:
+                self.network.to(device)
         except (RuntimeError, AssertionError) as error:
             raise ValueError(f"unavailable training device: {training.device}") from error
         optimizer = torch.optim.AdamW(
             self.network.parameters(), lr=training.learning_rate, weight_decay=training.weight_decay
         )
-        self.history, self.selected_epoch, self.validation_history = [], None, []
+        if resume is None:
+            self.history, self.selected_epoch, self.validation_history = [], None, []
+        else:
+            self.history = [EpochRecord(**record) for record in deepcopy(resume.history)]
+            self.selected_epoch = resume.best_epoch
+            self.validation_history = deepcopy(resume.validation_history)
+            progress.restore_state(resume.progress_state)
         self.resolved_config = {
             **self.resolved_config,
-            "model": self.architecture,
+            "model": {"_target_": "hft.models.gru.GRUModel", **self.architecture},
             "training": asdict(training),
         }
-        best_score, best_weights = -float("inf"), None
-        train_batches_seen, optimizer_steps = 0, 0
+        best_score = (
+            resume.best_score
+            if resume is not None and resume.best_score is not None
+            else -float("inf")
+        )
+        best_weights = self._resume_best_weights if resume is not None else None
+        train_batches_seen = resume.train_batches_seen if resume is not None else 0
+        optimizer_steps = resume.optimizer_steps if resume is not None else 0
+        first_epoch = resume.next_epoch if resume is not None else 1
+        first_batch = resume.next_batch_index if resume is not None else 0
+        self._resume_state = self._resume_best_weights = None
 
         def checkpoint(epoch, batch_index, *, mini_report=None, full_report=None):
             state = training_module.TrainingState(
@@ -307,11 +345,14 @@ class GRUModel(BaseModel):
             )
 
         try:
-            for epoch in range(1, training.epochs + 1):
+            for epoch in range(first_epoch, training.epochs + 1):
                 self.network.train()
-                if progress is not None:
+                start_batch = first_batch if epoch == first_epoch else 0
+                if progress is not None and not (
+                    resume is not None and epoch == first_epoch and start_batch > 0
+                ):
                     progress.start_epoch(epoch)
-                if epoch == 1 and monitor is not None:
+                if resume is None and epoch == 1 and monitor is not None:
                     report = self._evaluate_validation(
                         monitor,
                         epoch=epoch,
@@ -322,10 +363,15 @@ class GRUModel(BaseModel):
                     self.validation_history.append(report)
                     progress.validation(report)
                     checkpoint(epoch, 0, mini_report=report)
-                total, elements = 0.0, 0
+                total, elements = (
+                    (progress.total.loss_total, progress.total.elements)
+                    if start_batch
+                    else (0.0, 0)
+                )
                 seen = set()
                 pending_mini = None
-                for batch_index, batch in enumerate(train_data):
+                epoch_data = train_data.iter_from(start_batch) if start_batch else train_data
+                for batch_index, batch in enumerate(epoch_data, start=start_batch):
                     batch.validate()
                     if batch.seq_ix in seen:
                         raise ValueError("duplicate training sequence ID")

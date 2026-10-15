@@ -59,3 +59,19 @@ ZIP — в `participants/nikita/submissions/`. Крупные файлы не д
 - [План реализации](superpowers/plans/2026-10-10-model-workflows.md).
 
 Временные служебные материалы хранятся в `.superpowers/sdd/` и исключены из Git.
+
+## Мониторинг и продолжение GRU
+
+Для следующего запуска выберите `training=gru_monitored` и новое
+`experiment.name`. Пресет задаёт проверки до обучения и каждые 1000 батчей
+на фиксированных 50 validation ID с seed 42. После validation сохраняются
+веса и позиция в `data/checkpoints/<experiment.name>/batch-.../`; в конце
+эпохи выполняется обычная validation. Отдельного интервала сохранения нет.
+
+Продолжение: `GRUModel.load(checkpoint_path)`, затем `fit(...)` с теми же
+источниками, параметрами и новым checkpoint_dir. AdamW создаётся заново;
+epochs означает общее число эпох. Старые checkpoints не перезаписываются.
+Подробный [пример конфигурации и load → fit](../../docs/model_workflows.md).
+Текущий notebook и его результаты не изменяются; пример предназначен
+для нового запуска. В новых конфигах validation определяется data.valid,
+а флаг validation_during_fit больше не нужен.

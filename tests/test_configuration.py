@@ -42,3 +42,26 @@ def test_training_config_invalid_values(key, value):
 
     with pytest.raises(ValueError):
         TrainingConfig.from_config({key: value})
+
+
+def test_monitored_preset_composes_without_extra_flags():
+    # Arrange
+    from hft.configuration import compose_notebook_config
+
+    root = Path(__file__).resolve().parents[1]
+
+    # Act
+    cfg = compose_notebook_config(
+        root / "participants/nikita/notebooks/configs",
+        "model",
+        project_root=root,
+        overrides=["training=gru_monitored"],
+    )
+
+    # Assert
+    assert cfg.training.validation_every_batches == 1000
+    assert cfg.training.validation_sample_batches == 50
+    assert cfg.training.validation_sample_seed == 42
+    assert "checkpoint_every_batches" not in cfg.training
+    assert "validation_during_fit" not in cfg.data
+    assert "resume_from" not in cfg

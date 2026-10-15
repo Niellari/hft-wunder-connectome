@@ -46,6 +46,8 @@ class SequenceBatch:
 
 
 class SequenceDataset:
+    """Reads complete Parquet batches in file order with bounded feature memory."""
+
     def __init__(
         self,
         path: Path,
@@ -111,6 +113,7 @@ class SequenceDataset:
 
     @property
     def sequence_ids(self) -> tuple[int, ...]:
+        """Returns selected IDs in source order, after applying the batch limit."""
         groups = self._groups()
         if self._selection is not None and not set(self._selection).issubset(groups):
             raise ValueError("selected sequence ID is absent from dataset")
@@ -118,6 +121,14 @@ class SequenceDataset:
         return ids[: self.max_sequences] if self.max_sequences is not None else ids
 
     def select(self, seq_ids: Sequence[int]) -> "SequenceDataset":
+        """Creates a view for explicit IDs, preserving file order and the batch limit.
+
+        Args:
+            seq_ids: Unique integer IDs present in the source file.
+
+        Returns:
+            A re-iterable dataset view; features are read only during traversal.
+        """
         selected = SequenceDataset(
             self.path, mask_path=self.mask_path, max_sequences=self.max_sequences, seq_ids=seq_ids
         )
@@ -126,6 +137,7 @@ class SequenceDataset:
         return selected
 
     def sample(self, count: int, seed: int) -> "SequenceDataset":
+        """Selects distinct batches reproducibly without modifying global RNG."""
         if type(count) is not int or count <= 0 or type(seed) is not int or seed < 0:
             raise ValueError("sample count must be positive and seed nonnegative integers")
         ids = self.sequence_ids
@@ -135,6 +147,7 @@ class SequenceDataset:
         return self.select([ids[int(i)] for i in positions])
 
     def describe(self) -> dict:
+        """Describes source metadata and effective IDs for continuation checks."""
         ids = self.sequence_ids
         stat = self.path.stat()
         return dict(
@@ -154,6 +167,7 @@ class SequenceDataset:
         return self.iter_from(0)
 
     def iter_from(self, start_batch: int) -> Iterator[SequenceBatch]:
+        """Reads from a zero-based batch position without loading skipped features."""
         ids_to_read = self.sequence_ids
         if type(start_batch) is not int or not 0 <= start_batch <= len(ids_to_read):
             raise ValueError("start_batch is outside dataset")

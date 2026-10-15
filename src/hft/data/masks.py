@@ -27,6 +27,7 @@ class MaskSource:
             self.groups[seq] = group
 
     def describe(self) -> dict:
+        """Returns mask file metadata and a digest of its ordered batch index."""
         stat = self.path.stat()
         return dict(
             path=str(self.path.resolve()),

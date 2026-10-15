@@ -29,11 +29,12 @@ def test_train_validate_build_submission_roundtrip(write_sequences, tmp_path):
     cfg = compose_notebook_config(root / "src/hft/configs", "workflow", project_root=tmp_path)
     cfg.data.train, cfg.data.valid = train.name, valid.name
     cfg.data.max_sequences = 1
-    cfg.data.validation_during_fit = False
+    cfg.data.valid = None
     cfg.model.hidden_size, cfg.model.num_layers = 2, 1
     cfg.training.chunk_length = 1000
     artifact = train_from_config(cfg)
     assert artifact.exists()
+    cfg.data.valid = valid.name
     report = evaluate_from_config(cfg, validation_only=True)
     assert report["selected_rows"] == 6634
     deployment = build_submission_from_config(cfg)

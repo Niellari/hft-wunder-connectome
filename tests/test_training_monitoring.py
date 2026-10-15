@@ -169,3 +169,25 @@ def test_invalid_monitor_mask_fails_before_update(write_sequences, tmp_path, mon
             train, val_data=valid, training=monitoring_config(), checkpoint_dir=tmp_path / "run"
         )
     assert updates == []
+
+
+def test_mini_validation_ignores_epoch_debug_limit(write_sequences, tmp_path):
+    # Arrange
+    train = datasets.SequenceDataset(write_sequences("train.parquet", ids=(11,)))
+    valid = datasets.SequenceDataset(
+        write_sequences("valid.parquet", ids=(22, 33, 44)), max_sequences=1
+    )
+
+    # Act
+    model = gru.GRUModel(hidden_size=2, num_layers=1).fit(
+        train,
+        val_data=valid,
+        training=monitoring_config(validation_sample_batches=2),
+        checkpoint_dir=tmp_path / "run",
+    )
+
+    # Assert
+    assert len(model.validation_history[0]["validation_seq_ids"]) == 2
+    assert model.validation_history[0]["selected_rows"] == 2 * 6634
+    assert valid.sequence_ids == (22,)
+    assert model.history[-1].validation["scope"] == "limited"

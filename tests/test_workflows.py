@@ -21,13 +21,12 @@ def test_train_validate_evaluate_commands(write_sequences, tmp_path):
         "model.num_layers=1",
         "training.chunk_length=10000",
         "data.max_sequences=1",
-        "data.validation_during_fit=false",
         "outputs.artifact=artifact",
         "hydra.run.dir=hydra",
     ]
     root = Path(__file__).resolve().parents[1]
     for task, extra in [
-        ("train", []),
+        ("train", ["data.valid=null"]),
         ("validate", ["outputs.report=validate.json"]),
         ("evaluate", ["outputs.report=evaluate.json"]),
     ]:
@@ -58,3 +57,41 @@ def test_existing_report_is_not_overwritten(tmp_path):
     with pytest.raises(FileExistsError):
         evaluate_from_config(cfg)
     assert report.read_text() == "user content"
+
+
+def test_workflow_checkpoint_has_full_config_before_fit_finishes(
+    write_sequences, tmp_path, monkeypatch
+):
+    # Arrange
+    from hft.configuration import compose_notebook_config
+    from hft.models import gru
+    from hft.scripts import workflows
+
+    root = Path(__file__).resolve().parents[1]
+    train = write_sequences("train.parquet", ids=(11,))
+    valid = write_sequences("valid.parquet", ids=(22,))
+    cfg = compose_notebook_config(root / "src/hft/configs", "workflow", project_root=tmp_path)
+    cfg.data.train, cfg.data.valid = train.name, valid.name
+    cfg.model.hidden_size, cfg.model.num_layers = 2, 1
+    cfg.training.validation_every_batches = 1
+    cfg.training.validation_sample_batches = 1
+    cfg.outputs.checkpoints = "monitoring"
+    save = gru.GRUModel._save_checkpoint
+
+    def stop_after_checkpoint(self, path, state, **kwargs):
+        save(self, path, state, **kwargs)
+        raise RuntimeError("stop at baseline")
+
+    monkeypatch.setattr(gru.GRUModel, "_save_checkpoint", stop_after_checkpoint)
+
+    # Act
+    with pytest.raises(RuntimeError, match="baseline"):
+        workflows.train_from_config(cfg)
+    from omegaconf import OmegaConf
+
+    saved = OmegaConf.load(tmp_path / "monitoring/batch-0000000000/resolved_config.yaml")
+
+    # Assert
+    assert saved.data.train == "train.parquet"
+    assert saved.data.valid == "valid.parquet"
+    assert saved.outputs.checkpoints == "monitoring"

@@ -146,6 +146,7 @@ def load_model(path: Path):
     model._resume_state = None
     model._resume_best_weights = None
     model._checkpoint_origin = None
+    model._resume_architecture = None
     state_path = path / "training_state.json"
     state_name = manifest.get("training_state")
     if state_name is not None and state_name != "training_state.json":
@@ -172,4 +173,5 @@ def load_model(path: Path):
         model._resume_state = state
         model._resume_best_weights = best
         model._checkpoint_origin = path
+        model._resume_architecture = deepcopy(model.architecture)
     return model
