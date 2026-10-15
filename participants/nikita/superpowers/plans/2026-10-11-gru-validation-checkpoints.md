@@ -317,7 +317,7 @@ PR: https://github.com/NIKITA420240/wunder-connectome/pull/8. Ветка опу�
 **Spec:** последний раздел согласованной спецификации
 2026-10-11-gru-validation-checkpoints-design.md; выбран PyTorchModel + fit_batch.
 **Execution:** Native, как в исходной задаче; новый способ исполнения не выбираем.
-**Status:** план одобрен; Review Tasks 1–3 реализованы; итоговая верификация и независимый обзор выполняются.
+**Status:** план одобрен; Review Tasks 1–3 завершены; исправления опубликованы в PR #8, все 24 обсуждения закрыты.
 
 ### Ограничения пересмотра
 
@@ -392,7 +392,7 @@ test_training_resume.py, test_training_monitoring.py, test_end_to_end.py.
 
 - [x] **RED:** test_checkpoint_has_two_files,
   test_non_gru_artifact_roundtrip, test_legacy_v1_checkpoint_can_resume,
-  test_two_file_checkpoint_keeps_current_and_best, test_publish_failure_is_atomic.
+  test_two_file_checkpoint_keeps_current_and_best, test_checkpoint_publish_is_atomic.
   Типизированный GRUModel.load отклоняет artifact другого зарегистрированного типа.
   Проверить `set(p.name for p in path.iterdir()) == {"weights.pt", "metadata.yaml"}`;
   предсказания второго типа после load совпадают, saved current/best различаются,
@@ -423,9 +423,9 @@ AGENTS.md, docs/model_workflows.md, participant README/CHANGELOG,
   с отдельным overlay для Loguru. В AGENTS закрепить CRITICAL контракт:
   __init__/forward — сеть, fit_batch — особенности батча, общий fit/save/load —
   PyTorchModel/training/artifacts. Обновить примеры и текущий формат артефакта.
-- [ ] **GREEN:** targeted pytest, полный pytest, Ruff затронутых файлов,
+- [x] **GREEN:** targeted pytest, полный pytest, Ruff затронутых файлов,
   git diff --check. Исходные 10 global lint и 6 format ошибок не исправлять.
-- [ ] **Review/commit/push:** один независимый обзор изменённого контракта;
+- [x] **Review/commit/push:** один независимый обзор изменённого контракта;
   исправить реальные дефекты регрессиями, commit, push в тот же PR #8.
   Прочитать все 24 обсуждения повторно и resolve только фактически закрытые.
   Нерешённый вопрос объяснить здесь с примером строки, назначением и вариантами.
@@ -454,3 +454,53 @@ Review Task 3: 27 тестов progress/workflow/configuration; дополнит
 Ruff check/format всех 23 изменённых Python-файлов и четырёх документов прошли;
 uv lock --check --offline прошёл. Loguru отсутствует в borrowed main .venv;
 проверки используют временный uv overlay, пользовательские изменения сохранены.
+
+### Завершение пересмотра
+
+Независимый обзор f5e8291 выявил два Important-дефекта: счётчики обновлений
+зависели от recurrent-чанков, validation могла расходовать глобальный RNG.
+Неработающий notebook-пример повышен из Minor в Important: копирование
+документированного входного сценария завершалось ошибкой до обучения.
+Все три замечания исправлены за один проход, без повторного независимого обзора:
+
+- test_custom_batch_recipe_checkpoints_and_resumes: RED→GREEN для середины
+  и границы эпохи; поддержан нерекуррентный fit_batch с одним обновлением.
+- test_validation_restores_constructor_rng_even_on_error: RED→GREEN
+  для успешной проверки и исключения; проверены Python/NumPy/torch CPU RNG.
+- test_documented_notebook_example_runs: RED→GREEN; исполняется код из документа.
+- test_legacy_v1_keeps_strict_recurrent_update_validation сохраняет прежние
+  проверки счётчиков старого GRU-формата.
+
+Итог: 171 passed, 25 предупреждений ONNX export, 407.49s. Команда:
+uv run --offline --no-sync --with 'loguru>=0.7.3,<0.8' pytest -q -p no:cacheprovider.
+Ruff check/format всех 23 изменённых Python-файлов, формат документов,
+uv lock --check --offline и git diff --check прошли. Большое обучение и GPU
+не запускались; окружение действующего notebook осталось без Loguru.
+Исходные глобальные замечания Ruff вне diff сохранены.
+
+Коммиты реализации пересмотра: 14bc115, aa513f4, f5e8291; исправления
+независимого обзора: a27a0be. PR #8 опубликован; GitHub подтвердил
+24 resolved, 0 unresolved. Отложенных minor-замечаний нет.
+Пользовательская правка «В» в исходной задаче 6 сохранена только в рабочем дереве.
+
+### Решения пересмотра и их ограничения
+
+- Ruling: reuse native PowerShell bookkeeping because skill bash scripts cannot handle Windows drive paths in this environment — same ledger/brief contracts — cost if wrong: execution bookkeeping.
+- Review Task 3: started. Ruling: test Loguru through a scoped real sink, preserving application handlers — output contract without global logger reconfiguration — cost if wrong: custom user sinks can intentionally duplicate messages.
+- Review Task 3: additional RED unmonitored epoch validation with train output disabled; GREEN seven logging/validation cases. Ruling: use the same evaluate_validation for epoch evaluation with optional artifact and log without creating train statistics when logging is disabled — avoids silent validation and unnecessary prediction collection — ordinary enabled epoch summary remains single output.
+- Final: Ruling: overlap the final full verification with one read-only independent review of the finished implementation — 164 prior tests and seven newest regressions already pass, validations are independent — completion and push remain gated on both results.
+- Final review: two Important findings accepted (recipe-independent counters, RNG isolation). Ruling: re-grade notebook example from Minor to Important because the documented public entry point raises immediately under participant defaults; include it in the single fix pass. No deferred minors.
+- Final: Ruling: actual cumulative optimizer counts belong to EpochRecord, alongside MSE and validation; older records infer their original GRU counts, legacy reader additionally requests original recurrent validation — preserves v1 checks without constraining new fit_batch recipes — cost: an additive optional history field.
+- Final: Ruling: isolate Python/NumPy/torch CPU and initialized CUDA RNG during validation, including exceptions; do not persist RNG in checkpoints — protects ongoing fit while retaining approved fresh-AdamW continuation — cost: CUDA preservation implemented but not exercised on hardware.
+- Final: Ruling: quick notebook example explicitly overrides mini-validation to zero, matching its one-batch intent; full monitored example already supplies checkpoint_dir — cost: this quickstart does not demonstrate mini-monitoring.
+- Final: Ruling: exact uninterrupted resume is outside the approved mode — new AdamW and no persisted RNG are intentional — cost: trajectories differ after continuation.
+- Final: Ruling: source identity uses metadata/index and requires immutable files — preserve the agreed contract — cost: coordinated same-metadata content changes are not detected.
+- Final: Ruling: staging/rename publication is retained without a power-loss or concurrent-publisher campaign — ordinary interrupted writes are covered — cost: OS durability has not been measured.
+- Final: Ruling: real speed, memory and GPU execution remain unmeasured — no large training or GPU run was authorized in this change — cost: deployment performance requires a later experiment.
+- Final: Ruling: malformed current weights and external-mask ID types retain their pre-existing handling — the revision does not expand malformed-input scope — cost: invalid data may be rejected later during prediction.
+- Final: Ruling: retry an interrupted fit by reloading its checkpoint; private mutation is unsupported and ordinary save creates inference artifacts — preserve documented continuation boundaries — cost: an in-memory failed model is not a safe retry point.
+- Final: Ruling: unknown model kinds require an imported registered class — explicit loader contract — cost: generic load cannot auto-import an unknown future plugin.
+- Final: Ruling: custom standalone parameters require reset_parameters override — standard layer reset is shared — cost: custom initializer correctness belongs to its model.
+- Final: Ruling: validation event and epoch summary may repeat metric values — they report different events and each is emitted once — cost: some textual repetition.
+- Final: Ruling: active notebook and unrelated baseline lint remain untouched — preserve running user work and task scope — cost: notebook migration and baseline cleanup remain separate.
+- Final: Ruling: retain the worktree while PR review is active and the user-owned plan edit is unstaged — avoid discarding user work — cost: checkout disk usage.
