@@ -44,11 +44,11 @@ def test_train_validate_build_submission_roundtrip(write_sequences, tmp_path):
 def test_checkpoint_resume_validate_and_submission(write_sequences, tmp_path, monkeypatch):
     # Arrange
     import dataclasses
-    import json
 
     import numpy as np
     import test_training_resume as resume_tests
     from omegaconf import OmegaConf
+    from test_checkpoints import read_metadata
 
     from hft.models import gru
     from hft.scripts import workflows
@@ -57,7 +57,7 @@ def test_checkpoint_resume_validate_and_submission(write_sequences, tmp_path, mo
     train, valid, training, checkpoint = resume_tests.interrupted_run(
         write_sequences, tmp_path, monkeypatch
     )
-    saved_state = json.loads((checkpoint / "training_state.json").read_text())
+    saved_state = read_metadata(checkpoint)["training_state"]
     root = Path(__file__).resolve().parents[1]
     cfg = compose_notebook_config(root / "src/hft/configs", "workflow", project_root=tmp_path)
     cfg.data.train, cfg.data.valid = train.path.name, valid.path.name

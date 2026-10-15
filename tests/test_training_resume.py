@@ -1,10 +1,10 @@
 import dataclasses
-import json
 import os
 
 import pytest
 import test_training_monitoring as monitoring_tests
 import torch
+from test_checkpoints import read_metadata
 
 from hft.data import datasets
 from hft.evaluation import evaluator
@@ -93,7 +93,7 @@ def test_resume_zero_mid_and_epoch_end(write_sequences, tmp_path, monkeypatch, s
 
     # Act
     model.fit(train, val_data=valid, training=config, checkpoint_dir=tmp_path / "continued")
-    final = json.loads((tmp_path / "continued/batch-0000000006/training_state.json").read_text())
+    final = read_metadata(tmp_path / "continued/batch-0000000006")["training_state"]
 
     # Assert
     assert len(model.history) == 2
@@ -136,12 +136,12 @@ def test_resume_restores_partial_epoch_statistics(write_sequences, tmp_path, mon
     train, valid, config, path = interrupted_run(
         write_sequences, tmp_path, monkeypatch, stop=2, log_every_sequences=logging
     )
-    old = json.loads((path / "training_state.json").read_text())
+    old = read_metadata(path)["training_state"]
     model = gru.GRUModel.load(path)
 
     # Act
     model.fit(train, val_data=valid, training=config, checkpoint_dir=tmp_path / "continued")
-    final = json.loads((tmp_path / "continued/batch-0000000003/training_state.json").read_text())
+    final = read_metadata(tmp_path / "continued/batch-0000000003")["training_state"]
     totals = final["progress_state"]["total"]
 
     # Assert

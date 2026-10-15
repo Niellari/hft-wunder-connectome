@@ -145,16 +145,16 @@ class PyTorchModel(BaseModel):
         ...
 
     def _save_checkpoint(self, path, state, **reports) -> None:
-        from .artifacts import save_gru
+        from .artifacts import save_model
 
-        save_gru(self, Path(path), training_state=state, **reports)
+        save_model(self, Path(path), training_state=state, **reports)
 
     def save(self, path: Path) -> None:
-        from .artifacts import save_gru
+        from .artifacts import save_model
 
         if not self.fitted:
             raise ValueError("fit or load the model before saving")
-        save_gru(self, Path(path))
+        save_model(self, Path(path))
 
     @classmethod
     def load(cls, path: Path) -> Self:

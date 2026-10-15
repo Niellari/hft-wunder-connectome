@@ -1,10 +1,10 @@
-import json
 from copy import deepcopy
 from functools import cache
 
 import numpy as np
 import pytest
 import torch
+from test_checkpoints import read_metadata
 
 from hft.data import datasets
 from hft.evaluation import evaluator
@@ -133,7 +133,7 @@ def test_cadence_counts_batches_across_epochs(write_sequences, tmp_path):
         training=monitoring_config(epochs=2, validation_every_batches=2),
         checkpoint_dir=root,
     )
-    final_state = json.loads((root / "batch-0000000006/training_state.json").read_text())
+    final_state = read_metadata(root / "batch-0000000006")["training_state"]
 
     # Assert
     assert [r["train_batches_seen"] for r in model.validation_history] == [0, 2, 4, 6]
@@ -160,8 +160,8 @@ def test_epoch_boundary_publishes_once(write_sequences, tmp_path):
         data, val_data=data, training=monitoring_config(), checkpoint_dir=root
     )
     path = root / "batch-0000000001"
-    full = json.loads((path / "full_validation.json").read_text())
-    mini = json.loads((path / "validation.json").read_text())
+    full = read_metadata(path)["full_validation"]
+    mini = read_metadata(path)["validation"]
 
     # Assert
     assert len(list(root.iterdir())) == 2

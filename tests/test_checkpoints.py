@@ -5,9 +5,38 @@ import numpy as np
 import pytest
 import test_checkpoint_state as state_tests
 import torch
+from omegaconf import OmegaConf
 
 from hft.data import datasets
 from hft.models import artifacts, gru, progress, training
+from hft.utils import FEATURE_COLUMNS, TARGET_COLUMNS
+
+
+def read_metadata(path):
+    return OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
+
+
+def write_legacy_artifact(model, path, *, state=None, best=None):
+    """Writes the original v1 layout without using the evolving artifact writer."""
+    path.mkdir()
+    manifest = dict(
+        format_version=1,
+        kind="gru",
+        architecture=model.architecture,
+        feature_columns=FEATURE_COLUMNS,
+        target_columns=list(TARGET_COLUMNS),
+        weights="model.pt",
+        selected_epoch=None if state else model.selected_epoch,
+        history=state.history if state else [dataclasses.asdict(r) for r in model.history],
+    )
+    if state is not None:
+        manifest["training_state"] = "training_state.json"
+        (path / "training_state.json").write_text(json.dumps(state.to_dict()), encoding="utf-8")
+    if best is not None:
+        torch.save(best, path / "best_model.pt")
+    torch.save(model.network.state_dict(), path / "model.pt")
+    (path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    OmegaConf.save(OmegaConf.create(model.resolved_config), path / "resolved_config.yaml")
 
 
 def checkpoint_parts(write_sequences):
@@ -56,7 +85,7 @@ def test_checkpoint_is_inference_artifact(write_sequences, tmp_path):
     artifacts.save_gru(model, path, training_state=state, validation_report={"scope": "mini"})
     loaded = gru.GRUModel.load(path)
     prediction = loaded.create_predictor().predict_step(x)
-    metadata = json.loads((path / "training_state.json").read_text())
+    metadata = read_metadata(path)["training_state"]
 
     # Assert
     np.testing.assert_array_equal(prediction, expected)
@@ -65,7 +94,7 @@ def test_checkpoint_is_inference_artifact(write_sequences, tmp_path):
     assert loaded._resume_state == state
     assert metadata["continuation_mode"] == "fresh_optimizer"
     assert not {"optimizer", "rng", "gradients"}.intersection(metadata)
-    assert json.loads((path / "validation.json").read_text())["scope"] == "mini"
+    assert read_metadata(path)["validation"]["scope"] == "mini"
     assert all(v.device.type == "cpu" for v in loaded.network.state_dict().values())
 
 
@@ -92,8 +121,8 @@ def test_checkpoint_preserves_position_and_best_weights(write_sequences, tmp_pat
     assert loaded._resume_state.train_batches_seen == 1
     for name, weights in best.items():
         torch.testing.assert_close(loaded._resume_best_weights[name], weights)
-    assert (path / "validation.json").exists()
-    assert (path / "full_validation.json").exists()
+    assert read_metadata(path)["validation"]["scope"] == "mini"
+    assert read_metadata(path)["full_validation"]["scope"] == "full"
 
 
 def test_checkpoint_publish_is_atomic(write_sequences, tmp_path, monkeypatch):
@@ -101,7 +130,7 @@ def test_checkpoint_publish_is_atomic(write_sequences, tmp_path, monkeypatch):
     _, model, state = checkpoint_parts(write_sequences)
     previous = tmp_path / "previous"
     model.save(previous)
-    before = (previous / "model.pt").read_bytes()
+    before = (previous / "weights.pt").read_bytes()
     target = tmp_path / "new"
     save = torch.save
 
@@ -115,7 +144,7 @@ def test_checkpoint_publish_is_atomic(write_sequences, tmp_path, monkeypatch):
     with pytest.raises(OSError, match="interrupted"):
         artifacts.save_gru(model, target, training_state=state)
     assert not target.exists()
-    assert (previous / "model.pt").read_bytes() == before
+    assert (previous / "weights.pt").read_bytes() == before
 
 
 @pytest.mark.parametrize("fault", ["version", "missing_best", "wrong_best"])
@@ -126,13 +155,16 @@ def test_checkpoint_rejects_malformed_state(write_sequences, tmp_path, fault):
     path = tmp_path / "checkpoint"
     artifacts.save_gru(model, path, training_state=state, best_weights=model.network.state_dict())
     if fault == "version":
-        payload = state.to_dict()
-        payload["format_version"] = 99
-        (path / "training_state.json").write_text(json.dumps(payload))
-    elif fault == "missing_best":
-        (path / "best_model.pt").unlink()
+        metadata = read_metadata(path)
+        metadata["training_state"]["format_version"] = 99
+        OmegaConf.save(OmegaConf.create(metadata), path / "metadata.yaml")
     else:
-        torch.save({"wrong": torch.zeros(1)}, path / "best_model.pt")
+        weights = torch.load(path / "weights.pt", weights_only=True)
+        if fault == "missing_best":
+            del weights["best"]
+        else:
+            weights["best"] = {"wrong": torch.zeros(1)}
+        torch.save(weights, path / "weights.pt")
 
     # Act / Assert
     with pytest.raises(ValueError):
@@ -143,7 +175,7 @@ def test_legacy_artifact_has_no_resume_position(write_sequences, tmp_path):
     # Arrange
     _, model, _ = checkpoint_parts(write_sequences)
     path = tmp_path / "inference"
-    model.save(path)
+    write_legacy_artifact(model, path)
 
     # Act
     loaded = gru.GRUModel.load(path)
@@ -151,6 +183,104 @@ def test_legacy_artifact_has_no_resume_position(write_sequences, tmp_path):
     # Assert
     assert getattr(loaded, "_resume_state", None) is None
     assert not (path / "training_state.json").exists()
+
+
+def test_checkpoint_has_two_files(write_sequences, tmp_path):
+    # Arrange
+    _, model, state = checkpoint_parts(write_sequences)
+    path = tmp_path / "checkpoint"
+
+    # Act
+    model._save_checkpoint(path, state, validation_report={"scope": "mini"})
+
+    # Assert
+    assert {p.name for p in path.iterdir()} == {"weights.pt", "metadata.yaml"}
+    metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
+    assert metadata["training_state"] == state.to_dict()
+    assert metadata["validation"]["scope"] == "mini"
+
+
+def test_non_gru_artifact_roundtrip(tmp_path):
+    # Arrange
+    from test_training_monitoring import lstm_model_type
+
+    model = lstm_model_type()()
+    model.fitted = True
+    x = np.zeros(112, np.float32)
+    expected = model.create_predictor().predict_step(x)
+    path = tmp_path / "lstm"
+
+    # Act
+    model.save(path)
+    loaded = artifacts.load_model(path)
+    prediction = loaded.create_predictor().predict_step(x)
+
+    # Assert
+    assert type(loaded) is type(model)
+    assert {p.name for p in path.iterdir()} == {"weights.pt", "metadata.yaml"}
+    np.testing.assert_array_equal(prediction, expected)
+
+
+def test_typed_loader_rejects_other_model_kind(tmp_path):
+    # Arrange
+    from test_training_monitoring import lstm_model_type
+
+    model = lstm_model_type()()
+    model.fitted = True
+    path = tmp_path / "lstm"
+    model.save(path)
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="kind"):
+        gru.GRUModel.load(path)
+
+
+def test_two_file_checkpoint_keeps_current_and_best(write_sequences, tmp_path):
+    # Arrange
+    data, model, state = checkpoint_parts(write_sequences)
+    state = completed_state(data, state)
+    current = {name: value.clone() for name, value in model.network.state_dict().items()}
+    best = {name: value + 1 for name, value in current.items()}
+    path = tmp_path / "checkpoint"
+
+    # Act
+    model._save_checkpoint(path, state, best_weights=best)
+    loaded = gru.GRUModel.load(path)
+    weights = torch.load(path / "weights.pt", weights_only=True)
+
+    # Assert
+    assert {p.name for p in path.iterdir()} == {"weights.pt", "metadata.yaml"}
+    assert set(weights) == {"current", "best"}
+    for name, value in current.items():
+        torch.testing.assert_close(loaded.network.state_dict()[name], value)
+        torch.testing.assert_close(loaded._resume_best_weights[name], best[name])
+
+
+@pytest.mark.parametrize("finished_epoch", [False, True])
+def test_legacy_v1_checkpoint_can_resume(write_sequences, tmp_path, finished_epoch):
+    # Arrange
+    data, model, state = checkpoint_parts(write_sequences)
+    state = dataclasses.replace(state, validation_source=data.describe())
+    best = None
+    if finished_epoch:
+        state = completed_state(data, state)
+        best = {name: value.clone() for name, value in model.network.state_dict().items()}
+    path = tmp_path / "legacy"
+    write_legacy_artifact(model, path, state=state, best=best)
+    loaded = gru.GRUModel.load(path)
+    config = dataclasses.replace(
+        training.TrainingConfig.from_config(state.training_config), epochs=2
+    )
+
+    # Act
+    loaded.fit(data, val_data=data, training=config, checkpoint_dir=tmp_path / "continued")
+    final = gru.GRUModel.load(tmp_path / "continued/batch-0000000002")
+
+    # Assert
+    assert final._resume_state.train_batches_seen == 2
+    assert final._resume_state.optimizer_steps == 4
+    assert len(loaded.history) == 2
+    assert (path / "manifest.json").exists()
 
 
 @pytest.mark.parametrize("fault", ["score", "missing", "epoch"])
@@ -176,3 +306,42 @@ def test_state_rejects_best_state_inconsistent_with_history(write_sequences, fau
     # Act / Assert
     with pytest.raises(ValueError, match="best"):
         training.TrainingState.from_dict(payload)
+
+
+def test_legacy_v1_partial_epoch_statistics_continue(write_sequences, tmp_path):
+    # Arrange
+    data = datasets.SequenceDataset(write_sequences(ids=(11, 22)))
+    model = gru.GRUModel(hidden_size=2, num_layers=1)
+    model.fitted = True
+    state = state_tests.make_state(data)
+    config = training.TrainingConfig.from_config(state.training_config)
+    model.resolved_config["training"] = state.training_config
+    tracker = progress.TrainingProgress(config, emit=False)
+    tracker.start_epoch(1)
+    tracker.add_step(0.1, 19802, 0.5)
+    tracker.add_step(0.1, 20000, 0.5)
+    first = next(iter(data))
+    tracker.add_sequence(first, first.targets)
+    state = dataclasses.replace(
+        state,
+        next_batch_index=1,
+        next_seq_ix=22,
+        train_batches_seen=1,
+        optimizer_steps=2,
+        progress_state=tracker.to_state(),
+        validation_source=data.describe(),
+    )
+    path = tmp_path / "legacy"
+    write_legacy_artifact(model, path, state=state)
+
+    # Act
+    loaded = gru.GRUModel.load(path).fit(
+        data, val_data=data, training=config, checkpoint_dir=tmp_path / "continued"
+    )
+    final = read_metadata(tmp_path / "continued/batch-0000000002")["training_state"]
+
+    # Assert
+    assert final["optimizer_steps"] == 4
+    assert final["progress_state"]["total"]["elements"] == 79604
+    assert final["progress_state"]["total"]["metric"]["blocks_seen"] == 2
+    assert len(loaded.history) == 1

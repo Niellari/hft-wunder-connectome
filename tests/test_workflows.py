@@ -39,7 +39,7 @@ def test_train_validate_evaluate_commands(write_sequences, tmp_path):
             timeout=90,
         )
         assert result.returncode == 0, result.stdout + result.stderr
-    assert (artifact / "manifest.json").exists()
+    assert (artifact / "metadata.yaml").exists()
     scores = [json.loads(p.read_text())["weighted_pearson"] for p in reports]
     assert scores[0] == scores[1]
     assert root.exists()
@@ -89,7 +89,7 @@ def test_workflow_checkpoint_has_full_config_before_fit_finishes(
         workflows.train_from_config(cfg)
     from omegaconf import OmegaConf
 
-    saved = OmegaConf.load(tmp_path / "monitoring/batch-0000000000/resolved_config.yaml")
+    saved = OmegaConf.load(tmp_path / "monitoring/batch-0000000000/metadata.yaml").resolved_config
 
     # Assert
     assert saved.data.train == "train.parquet"
