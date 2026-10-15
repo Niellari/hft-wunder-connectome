@@ -42,6 +42,7 @@ class BaseModel(ABC):
         *,
         val_data: Iterable[SequenceBatch] | None = None,
         training: "TrainingConfig",
+        checkpoint_dir: Path | None = None,
     ) -> Self: ...
 
     def predict(self, data: Iterable[SequenceBatch]) -> Iterator[PredictionBatch]:

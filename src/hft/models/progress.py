@@ -203,3 +203,14 @@ class _TrainingProgress:
                 f"valid_weighted_pearson={validation['weighted_pearson']:.6f}"
             )
         self._write(f"{message} | best_epoch={selected_epoch}")
+
+    def validation(self, report: Mapping) -> None:
+        """Prints mini-validation even when ordinary train logging is disabled."""
+        print(
+            f"validation scope={report['scope']} epoch={report['epoch']} "
+            f"train_batches={report['train_batches_seen']} "
+            f"wp_t0={report['t0']:.6f} wp_t1={report['t1']:.6f} "
+            f"weighted_pearson={report['weighted_pearson']:.6f} "
+            f"duration={report['duration_seconds']:.2f}s",
+            flush=True,
+        )

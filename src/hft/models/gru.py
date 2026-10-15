@@ -5,12 +5,15 @@ from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
+from typing import Literal, Self
 
 import numpy as np
 import torch
 from torch import nn
 
+from hft.data import datasets
 from hft.data.datasets import SequenceBatch
+from hft.models import training as training_module
 
 from .base import BaseModel, BasePredictor, PredictionBatch
 from .progress import _TrainingProgress
@@ -104,6 +107,10 @@ class GRUModel(BaseModel):
         self.history = []
         self.selected_epoch = None
         self.resolved_config = {"model": self.architecture}
+        self.validation_history = []
+        self._resume_state = None
+        self._resume_best_weights = None
+        self._checkpoint_origin = None
 
     def create_predictor(self):
         if not self.fitted:
@@ -129,13 +136,126 @@ class GRUModel(BaseModel):
                 raise ValueError("model produced nonfinite predictions")
             yield PredictionBatch(batch, predictions)
 
-    def fit(self, train_data, *, val_data=None, training: TrainingConfig):
+    @staticmethod
+    def _mini_validation_due(
+        training: TrainingConfig, train_batches_seen: int, *, initial: bool = False
+    ) -> bool:
+        interval = training.validation_every_batches
+        return bool(
+            interval
+            and (initial or (train_batches_seen > 0 and train_batches_seen % interval == 0))
+        )
+
+    def _evaluate_validation(
+        self,
+        data,
+        *,
+        epoch: int,
+        train_batches_seen: int,
+        artifact: Path,
+        scope: Literal["mini", "full", "limited"],
+    ) -> dict:
         from hft.evaluation import evaluate
 
-        self.fitted = False
-        progress = _TrainingProgress(training) if training.log_every_sequences else None
+        snapshot = deepcopy(self)
+        snapshot.fitted = True
+        snapshot.network.eval()
+        limit = data.max_sequences if isinstance(data, datasets.SequenceDataset) else None
+        report = evaluate(
+            snapshot, data, split="valid", artifact=str(artifact), max_sequences=limit
+        )
+        ids = (
+            list(data.sequence_ids)
+            if isinstance(data, datasets.SequenceDataset)
+            else [int(batch.seq_ix) for batch in data]
+        )
+        report.update(
+            scope=scope,
+            epoch=epoch,
+            train_batches_seen=train_batches_seen,
+            validation_seq_ids=ids,
+            validation_sample_batches=len(ids),
+            duration_seconds=report["elapsed_seconds"],
+        )
+        return report
+
+    def _save_checkpoint(
+        self,
+        path: Path,
+        state: training_module.TrainingState,
+        *,
+        validation_report=None,
+        full_validation_report=None,
+        best_weights=None,
+    ) -> None:
+        from hft.models import artifacts
+
+        artifacts.save_gru(
+            self,
+            path,
+            training_state=state,
+            best_weights=best_weights,
+            validation_report=validation_report,
+            full_validation_report=full_validation_report,
+        )
+
+    def fit(
+        self,
+        train_data,
+        *,
+        val_data=None,
+        training: TrainingConfig,
+        checkpoint_dir: Path | None = None,
+    ) -> Self:
+        """Fits causal batches and saves completed-batch checkpoints after validation.
+
+        Args:
+            train_data: Re-iterable training batches; SequenceDataset for checkpoints.
+            val_data: Epoch-end validation, also the source of the fixed mini sample.
+            training: Training and monitoring parameters.
+            checkpoint_dir: New run directory for validation checkpoints.
+
+        Returns:
+            This model with the best epoch-end validation weights.
+
+        Raises:
+            ValueError: Sources or continuation settings violate the batch contract.
+            FileExistsError: The checkpoint directory already contains a run.
+        """
+        from hft.evaluation import evaluate
+
         if iter(train_data) is train_data or (val_data is not None and iter(val_data) is val_data):
             raise ValueError("training and validation sources must be re-iterable")
+        if self._resume_state is not None:
+            raise ValueError("checkpoint continuation is not yet available")
+        monitoring = training.validation_every_batches > 0
+        if monitoring and (
+            not isinstance(val_data, datasets.SequenceDataset) or checkpoint_dir is None
+        ):
+            raise ValueError("mini-validation requires val_data SequenceDataset and checkpoint_dir")
+        checkpointing = checkpoint_dir is not None and val_data is not None
+        root = Path(checkpoint_dir).resolve() if checkpoint_dir is not None else None
+        if root is not None and root.exists() and (not root.is_dir() or any(root.iterdir())):
+            raise FileExistsError(f"checkpoint directory already contains a run: {root}")
+        train_source = validation_source = None
+        if checkpointing:
+            if not isinstance(train_data, datasets.SequenceDataset):
+                raise ValueError("checkpoint training requires SequenceDataset")
+            train_source = training_module.describe_source(train_data)
+            validation_source = training_module.describe_source(val_data)
+            if not train_source["sequence_ids"]:
+                raise ValueError("empty training dataset")
+        monitor = None
+        if monitoring:
+            monitor = datasets.SequenceDataset(val_data.path, mask_path=val_data.mask_path).sample(
+                training.validation_sample_batches, training.validation_sample_seed
+            )
+        self.fitted = False
+        progress = (
+            _TrainingProgress(training, emit=bool(training.log_every_sequences))
+            if training.log_every_sequences or checkpointing
+            else None
+        )
         try:
             device = torch.device(training.device)
             if device.type == "cuda" and not torch.cuda.is_available():
@@ -149,17 +269,63 @@ class GRUModel(BaseModel):
         optimizer = torch.optim.AdamW(
             self.network.parameters(), lr=training.learning_rate, weight_decay=training.weight_decay
         )
-        self.history, self.selected_epoch = [], None
-        self.resolved_config = {"model": self.architecture, "training": asdict(training)}
+        self.history, self.selected_epoch, self.validation_history = [], None, []
+        self.resolved_config = {
+            **self.resolved_config,
+            "model": self.architecture,
+            "training": asdict(training),
+        }
         best_score, best_weights = -float("inf"), None
+        train_batches_seen, optimizer_steps = 0, 0
+
+        def checkpoint(epoch, batch_index, *, mini_report=None, full_report=None):
+            state = training_module.TrainingState(
+                next_epoch=epoch,
+                next_batch_index=batch_index,
+                next_seq_ix=(
+                    train_source["sequence_ids"][batch_index] if epoch <= training.epochs else None
+                ),
+                train_batches_seen=train_batches_seen,
+                optimizer_steps=optimizer_steps,
+                training_config=asdict(training),
+                train_source=train_source,
+                validation_source=validation_source,
+                validation_seq_ids=list(monitor.sequence_ids) if monitor is not None else [],
+                validation_sample_seed=training.validation_sample_seed,
+                progress_state=progress.to_state(),
+                history=[asdict(v) for v in self.history],
+                validation_history=deepcopy(self.validation_history),
+                best_score=best_score if self.selected_epoch is not None else None,
+                best_epoch=self.selected_epoch,
+            )
+            self._save_checkpoint(
+                root / f"batch-{train_batches_seen:010d}",
+                state,
+                validation_report=mini_report,
+                full_validation_report=full_report,
+                best_weights=best_weights if self.selected_epoch is not None else None,
+            )
+
         try:
             for epoch in range(1, training.epochs + 1):
                 self.network.train()
                 if progress is not None:
                     progress.start_epoch(epoch)
+                if epoch == 1 and monitor is not None:
+                    report = self._evaluate_validation(
+                        monitor,
+                        epoch=epoch,
+                        train_batches_seen=0,
+                        artifact=root / "batch-0000000000",
+                        scope="mini",
+                    )
+                    self.validation_history.append(report)
+                    progress.validation(report)
+                    checkpoint(epoch, 0, mini_report=report)
                 total, elements = 0.0, 0
                 seen = set()
-                for batch in train_data:
+                pending_mini = None
+                for batch_index, batch in enumerate(train_data):
                     batch.validate()
                     if batch.seq_ix in seen:
                         raise ValueError("duplicate training sequence ID")
@@ -203,6 +369,7 @@ class GRUModel(BaseModel):
                                     float(gradient_norm),
                                 )
                             optimizer.step()
+                            optimizer_steps += 1
                             count = int(selected.sum()) * 2
                             loss_value = float(loss.detach())
                             total += loss_value * count
@@ -212,12 +379,43 @@ class GRUModel(BaseModel):
                         hidden = hidden.detach()
                     if progress is not None:
                         progress.add_sequence(batch, predictions)
+                    train_batches_seen += 1
+                    pending_mini = None
+                    if monitor is not None and self._mini_validation_due(
+                        training, train_batches_seen
+                    ):
+                        pending_mini = self._evaluate_validation(
+                            monitor,
+                            epoch=epoch,
+                            train_batches_seen=train_batches_seen,
+                            artifact=root / f"batch-{train_batches_seen:010d}",
+                            scope="mini",
+                        )
+                        self.validation_history.append(pending_mini)
+                        progress.validation(pending_mini)
+                    last_batch = checkpointing and batch_index + 1 == len(
+                        train_source["sequence_ids"]
+                    )
+                    if pending_mini is not None and not last_batch:
+                        checkpoint(epoch, batch_index + 1, mini_report=pending_mini)
                 if not elements:
                     raise ValueError("empty training dataset or no training targets")
                 if progress is not None:
                     progress.finish_interval()
                 self.fitted = True
-                report = evaluate(self, val_data, split="valid") if val_data is not None else None
+                report = None
+                if val_data is not None:
+                    if checkpointing:
+                        limited = getattr(val_data, "max_sequences", None) is not None
+                        report = self._evaluate_validation(
+                            val_data,
+                            epoch=epoch,
+                            train_batches_seen=train_batches_seen,
+                            artifact=root / f"batch-{train_batches_seen:010d}",
+                            scope="limited" if limited else "full",
+                        )
+                    else:
+                        report = evaluate(self, val_data, split="valid")
                 self.history.append(EpochRecord(epoch, total / elements, report))
                 if report is None or report["weighted_pearson"] > best_score:
                     best_score = report["weighted_pearson"] if report else best_score
@@ -227,6 +425,8 @@ class GRUModel(BaseModel):
                     self.selected_epoch = epoch
                 if progress is not None:
                     progress.finish_epoch(report, self.selected_epoch)
+                if checkpointing:
+                    checkpoint(epoch + 1, 0, mini_report=pending_mini, full_report=report)
             self.network.cpu().load_state_dict(best_weights)
             self.network.eval()
         except Exception:
