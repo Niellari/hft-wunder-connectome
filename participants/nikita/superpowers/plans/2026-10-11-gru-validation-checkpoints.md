@@ -354,7 +354,7 @@ test_training_progress.py, test_gru.py, test_gradient_clipping.py.
   затем использует существующий add_sequence для train WP/логирования.
 - evaluation.evaluate_validation(model, data, *, epoch, train_batches_seen,
   artifact, scope) -> dict сохраняет прежний snapshot/официальную маску и отчёт.
-- PyTorchModel хранит model_kind и registry подклассов для общего save/load;
+- PyTorchModel хранит model_kind и registry: dict[str, type] подклассов для общего save/load;
   GRU задаёт kind=gru. Второй тип проверяется только synthetic тестовым классом.
 
 - [ ] **RED:** тесты test_shared_fit_reuses_non_gru_model,
@@ -362,6 +362,9 @@ test_training_progress.py, test_gru.py, test_gradient_clipping.py.
   test_fresh_fit_keeps_network_identity_and_seed, test_validation_snapshot_is_independent.
   Проверить общий fit, tensor/tuple state, те же числа шагов, сеть не заменяется,
   повторяемость seed, веса/режим/RNG не меняются при validation.
+  Для одного fixture-батча и chunk_length=10000 ожидаются:
+  `result.statistics.updates == 2`, `result.statistics.elements == 39802`,
+  `trained is model`, `id(model.network) == original_network_id`.
 - [ ] **Run RED:** pytest затронутых tests/test_training_* и GRU/clipping;
   ожидается отсутствие нового PyTorchModel/общих функций.
 - [ ] **Code:** перенести orchestration и общий recurrent шаг в training.py;
@@ -380,7 +383,8 @@ test_training_resume.py, test_training_monitoring.py, test_end_to_end.py.
 **Interfaces:**
 - save_model(model: PyTorchModel, path, *, training_state=None, best_weights=None,
   validation_report=None, full_validation_report=None) -> None.
-- metadata.yaml: format_version=2, kind, architecture, schema, resolved_config,
+- metadata.yaml: format_version=2, kind, architecture, feature_columns,
+  target_columns, resolved_config,
   selected_epoch/history, TrainingState и mini/full отчёты — один словарь.
 - weights.pt: dict с current и необязательным best state_dict; weights_only=True.
 - load_model(path) выбирает v2 по metadata.yaml, иначе читает legacy v1.
@@ -390,6 +394,9 @@ test_training_resume.py, test_training_monitoring.py, test_end_to_end.py.
   test_non_gru_artifact_roundtrip, test_legacy_v1_checkpoint_can_resume,
   test_two_file_checkpoint_keeps_current_and_best, test_publish_failure_is_atomic.
   Типизированный GRUModel.load отклоняет artifact другого зарегистрированного типа.
+  Проверить `set(p.name for p in path.iterdir()) == {"weights.pt", "metadata.yaml"}`;
+  предсказания второго типа после load совпадают, saved current/best различаются,
+  а после сбоя публикации новая директория отсутствует и старый artifact цел.
   Старый v1 fixture создавать явно, а не сохранять новым writer под видом legacy.
 - [ ] **Run RED:** pytest tests/test_checkpoints.py -q; ожидается отсутствие
   двухфайлового writer и общего dispatch.
