@@ -10,7 +10,7 @@
 
 **Spec:** [Пересмотренная спецификация](../specs/2026-10-11-gru-validation-checkpoints-design.md), редакция 2026-10-14 по замечаниям пользователя.
 
-Статус: задачи 1–6 реализованы и проверены после независимого ревью; следующий этап — публикация PR.
+Статус: задачи 1–6 реализованы, проверены и опубликованы в PR #8 (2026-10-15); merge не выполнялся.
 Ветка: `feat/gru-validation-checkpoints`, worktree `wunder-connectome-gru-validation`.
 Точечное `use_threads=True` уже применено по отдельному запросу: 13 dataset tests прошли.
 
@@ -247,7 +247,7 @@ git diff --check
   проверки. Не запускать реальный большой train/validation.
 - [x] **Step 4: Coverage/review:** проверить девять acceptance-пунктов spec, отсутствие новых core modules/лишних config fields, сохранность notebook и посторонних изменений. Независимое review всей ветки по выбранному способу исполнения; исправить actionable findings.
 - [x] **Step 5: Commit** только Task 6: `git commit -m "test: verify loaded checkpoint training compatibility"`.
-- [ ] **Step 6: Push/PR** без force, описать validation-only checkpoints и load -> fit с новым AdamW, указать фактические проверки; прикрепить PR к чату, не сливать.
+- [x] **Step 6: Push/PR** без force, описать validation-only checkpoints и load -> fit с новым AdamW, указать фактические проверки; прикрепить PR к чату, не сливать.
 
 ## Self-Review Coverage
 
@@ -309,3 +309,5 @@ Final: fixed missing/contradictory best state — test_state_rejects_best_state_
 Final: fixed hidden epoch-end validation — test_epoch_validation_prints_with_train_logging_disabled RED→GREEN; suite 149/149.
 Final: AAA scenarios split under explicit user requirement; no deferred minors.
 Final verification: uv run --no-sync pytest -q → 149 passed, 25 ONNX export warnings, 372.16s. Regression subset 16 passed. Changed Python Ruff check/format: 17/17 clean. Global Ruff retains 10 baseline errors, format retains 6 baseline files outside diff; git diff --check clean. No new core Python modules/dependencies, active notebook unchanged.
+
+PR: https://github.com/NIKITA420240/wunder-connectome/pull/8. Ветка опубликована без force; scratch только этого плана удалён после переноса решений и результатов в Git.
