@@ -39,3 +39,57 @@ def test_train_validate_build_submission_roundtrip(write_sequences, tmp_path):
     assert report["selected_rows"] == 6634
     deployment = build_submission_from_config(cfg)
     assert deployment["isolated_check"] is True
+
+
+def test_checkpoint_resume_validate_and_submission(write_sequences, tmp_path, monkeypatch):
+    # Arrange
+    import dataclasses
+    import json
+
+    import numpy as np
+    import test_training_resume as resume_tests
+    from omegaconf import OmegaConf
+
+    from hft.models import gru
+    from hft.scripts import workflows
+    from hft.submission import builder
+
+    train, valid, training, checkpoint = resume_tests.interrupted_run(
+        write_sequences, tmp_path, monkeypatch
+    )
+    saved_state = json.loads((checkpoint / "training_state.json").read_text())
+    root = Path(__file__).resolve().parents[1]
+    cfg = compose_notebook_config(root / "src/hft/configs", "workflow", project_root=tmp_path)
+    cfg.data.train, cfg.data.valid = train.path.name, valid.path.name
+    cfg.training = OmegaConf.create(dataclasses.asdict(training))
+    cfg.model = {
+        "_target_": "hft.models.gru.GRUModel.load",
+        "path": checkpoint.relative_to(tmp_path).as_posix(),
+    }
+    cfg.outputs.checkpoints = "continued"
+    cfg.outputs.artifact = "final"
+    cfg.outputs.report = "validation.json"
+    cfg.outputs.submission = "submission.zip"
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+
+    # Act
+    artifact = workflows.train_from_config(cfg)
+    report = workflows.evaluate_from_config(cfg, validation_only=True)
+    loaded = gru.GRUModel.load(artifact)
+    last = gru.GRUModel.load(tmp_path / "continued/batch-0000000003")
+    final_predictions = next(loaded.predict(valid)).predictions
+    checkpoint_predictions = next(last.predict(valid)).predictions
+    deployment = builder.build_submission_from_config(cfg)
+
+    # Assert
+    assert artifact == tmp_path / "final"
+    assert last._resume_state.train_batches_seen == 3
+    assert last._resume_state.next_batch_index == 0
+    assert last._resume_state.validation_seq_ids == saved_state["validation_seq_ids"]
+    assert [r["train_batches_seen"] for r in last._resume_state.validation_history] == [0, 1, 2, 3]
+    assert report["selected_rows"] == 6634
+    assert loaded.selected_epoch == 1
+    np.testing.assert_array_equal(final_predictions, checkpoint_predictions)
+    assert deployment["isolated_check"] is True
