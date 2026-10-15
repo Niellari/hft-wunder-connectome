@@ -110,10 +110,17 @@ def feature_schema(feature_set: str) -> list[str]:
         return raw
     if feature_set == "F1":
         return raw + [f"p_z_{name}" for name in np.asarray(FEATURE_COLUMNS)[PRICE]] + [f"p_resid_{name}" for name in np.asarray(FEATURE_COLUMNS)[PRICE]]
-    if feature_set == "F2":
+    if feature_set in ("F2", "F2-PD", "F2-P", "F2-VT"):
         price_names = np.asarray(FEATURE_COLUMNS)[PRICE]
         vt_names = np.asarray(FEATURE_COLUMNS)[VOLUME_TRADE]
-        return raw + [f"p_delta_{lag}_{name}" for lag in LAGS for name in price_names] + [f"p_ema_{span}_{name}" for span in EMA_SPANS for name in price_names] + [f"vt_delta_{lag}_{name}" for lag in (4, 16) for name in vt_names] + [f"vt_ema_{span}_{name}" for span in (4, 16) for name in vt_names]
+        price_delta = [f"p_delta_{lag}_{name}" for lag in LAGS for name in price_names]
+        price_ema = [f"p_ema_{span}_{name}" for span in EMA_SPANS for name in price_names]
+        vt_delta = [f"vt_delta_{lag}_{name}" for lag in (4, 16) for name in vt_names]
+        vt_ema = [f"vt_ema_{span}_{name}" for span in (4, 16) for name in vt_names]
+        if feature_set == "F2-PD": return raw + price_delta
+        if feature_set == "F2-P": return raw + price_delta + price_ema
+        if feature_set == "F2-VT": return raw + vt_delta + vt_ema
+        return raw + price_delta + price_ema + vt_delta + vt_ema
     if feature_set == "F3":
         names = [f"volume_{side}_{stat}" for side in ("i0_bid", "i0_ask", "i1_bid", "i1_ask") for stat in ("mean", "std", "range", "q25", "q75", "update_share")]
         names += [f"volume_delta_{name}" for name in names]
@@ -153,12 +160,13 @@ def transform(raw: np.ndarray, feature_set: str, params: FeatureParameters) -> n
             residual[:, cursor:cursor + width] = value - value.mean(axis=1, keepdims=True)
             cursor += width
         pieces.extend((z.astype(np.float32), residual))
-    elif feature_set == "F2":
-        pieces.extend(delta(price, lag) for lag in LAGS)
-        pieces.extend(causal_ema(price, span) for span in EMA_SPANS)
+    elif feature_set in ("F2", "F2-PD", "F2-P", "F2-VT"):
+        if feature_set != "F2-VT": pieces.extend(delta(price, lag) for lag in LAGS)
+        if feature_set in ("F2", "F2-P"): pieces.extend(causal_ema(price, span) for span in EMA_SPANS)
         other = raw[:, VOLUME_TRADE]
-        pieces.extend(delta(other, lag) for lag in (4, 16))
-        pieces.extend(causal_ema(other, span) for span in (4, 16))
+        if feature_set in ("F2", "F2-VT"):
+            pieces.extend(delta(other, lag) for lag in (4, 16))
+            pieces.extend(causal_ema(other, span) for span in (4, 16))
     elif feature_set == "F3":
         volume = np.concatenate([group_stats(raw[:, group]) for group in VOLUME_GROUPS], axis=1)
         trade_parts: list[np.ndarray] = []
