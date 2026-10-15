@@ -1,0 +1,46 @@
+{
+  "status": "blocked",
+  "scope": "LightGBM 4.7.0 CUDA smoke and bounded F0 throughput preflight only",
+  "environment": {
+    "distribution": "Ubuntu-24.04",
+    "python": "3.12.3",
+    "cuda": "12.6.85",
+    "gpu": "NVIDIA GeForce GTX 1650",
+    "gpu_memory_mib": 4096,
+    "driver": "560.94",
+    "lightgbm_version": "4.7.0",
+    "lightgbm_source_commit": "8f7036f03627054d5a54a6f965b13f4b9ff2cb63",
+    "cuda_architecture": 75,
+    "nccl_linkage": "shared libnccl.so.2"
+  },
+  "smoke": {
+    "status": "passed",
+    "device_type": "cuda",
+    "gpu_device_id": 0,
+    "rows": 2048,
+    "features": 16,
+    "rounds": 8,
+    "predictions_finite": true
+  },
+  "f0_benchmark": {
+    "status": "blocked",
+    "feature_set": "F0",
+    "planned_rounds": 40,
+    "planned_train_batches": 16,
+    "planned_dev_batches": 4,
+    "planned_train_rows_per_batch": 4096,
+    "failure": "segmentation fault in lightgbm.train before F0 data preparation",
+    "attempted_runner_repairs": [
+      "explicit gpu_device_id=0",
+      "remove concurrent nvidia-smi polling"
+    ],
+    "throughput_measured": false,
+    "ten_fit_forecast_available": false
+  },
+  "exclusions": [
+    "no full LightGBM matrix",
+    "no MLP",
+    "no protected holdout read",
+    "no full parquet copy"
+  ]
+}
