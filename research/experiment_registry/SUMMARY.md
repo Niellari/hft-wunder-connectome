@@ -6,6 +6,11 @@ PRs 1–6 are merged by main-history evidence; PR 7 is open by its live merge re
 The unauthenticated GitHub REST endpoint returned 404, so this state is recorded
 as Git-ref inference rather than asserted API metadata.
 
+Latest incremental check: 2026-10-16. It added published branches `anabol` and
+`feat/gru-validation-checkpoints` plus PR #8 to the manifest. The former supplied
+the H0 record below; the latter documents core checkpoint validation rather than a
+new measured model-quality result. No candidate required manual review.
+
 ## Comparable local selection results
 
 All HFT MICRO scores below are author-published local results on the same
@@ -37,6 +42,10 @@ artifacts and were not retrievable in this revision.
   without a fixed split. It must not be ranked against the table.
 - No published official-mask evaluation, protected-holdout result, or retrievable
   trained weight/prediction artifact was found in the scanned Git history.
+- The later H0 batch-profile study (`anabol-h0-batch-profiles-20261013`) is a
+  separate descriptive result: no overall neighbor effect was found, and its
+  apparent two-cluster geometry is dominated by row group 6058. It is not a
+  validation or model-quality result.
 
 ## Incremental use
 

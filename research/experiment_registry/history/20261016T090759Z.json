@@ -1,0 +1,41 @@
+{
+  "format_version": 1,
+  "repository": "NIKITA420240/wunder-connectome",
+  "previous_checked_at_utc": "2026-10-14T00:00:00Z",
+  "checked_at_utc": "2026-10-16T09:08:10+00:00",
+  "branch_candidates": [
+    {
+      "kind": "branch",
+      "name": "anabol",
+      "old_head": null,
+      "new_head": "1ba4bd3bd64ba3c67c346924253b308c65656a2e",
+      "commits": [],
+      "changed_paths": [],
+      "ml_result_candidates": []
+    },
+    {
+      "kind": "branch",
+      "name": "feat/gru-validation-checkpoints",
+      "old_head": null,
+      "new_head": "a71a3c8c95bc0533677210e48fbd5eaf720c9338",
+      "commits": [],
+      "changed_paths": [],
+      "ml_result_candidates": []
+    }
+  ],
+  "pull_request_changes": [
+    {
+      "number": "8",
+      "previous": null,
+      "current": {
+        "head": "a71a3c8c95bc0533677210e48fbd5eaf720c9338",
+        "merge": "569725f342a84a59449541b81deb57b95e8822f3"
+      },
+      "commits": [],
+      "changed_paths": [],
+      "ml_result_candidates": []
+    }
+  ],
+  "note": "The script fetches only changed remote refs into Git metadata and reads their history/diffs; it never checks out, modifies source files, commits, or pushes.",
+  "needs_review_added": 0
+}
