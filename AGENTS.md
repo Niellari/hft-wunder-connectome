@@ -793,6 +793,17 @@ from participants.nikita.scripts.features import build_features
 Вопрос: согласован ли такой способ устранения зависимости?
 ```
 
+## Жизненный цикл ML-артефактов
+
+Для полноценного обучения и оценки обязателен протокол
+[`research/hft/experiment_policy.jsonl`](research/hft/experiment_policy.jsonl):
+сохранить проверяемые predictions, лучшую модель, конфигурацию, data/code
+provenance, историю и метрики до очистки промежуточных данных. Большие
+матрицы, веса и predictions не добавлять в Git. Промежуточные `.f32`/cache
+могут удаляться только после независимой проверки завершённых артефактов и
+явного approval-manifest; по умолчанию очистка работает в dry-run и никогда
+не затрагивает datasets, predictions, checkpoints, manifests или source.
+
 ## Контрольные сценарии интерпретации
 
 | Ситуация | Ожидаемая реакция |
