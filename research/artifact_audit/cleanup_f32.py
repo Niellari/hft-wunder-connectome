@@ -35,6 +35,9 @@ def eligible_entries(manifest: dict) -> list[tuple[Path, int]]:
         expected = int(entry["size_bytes"])
         if path.stat().st_size != expected:
             raise ValueError(f"size changed since approval: {path}")
+        expected_mtime_ns = entry.get("modified_time_ns")
+        if expected_mtime_ns is not None and path.stat().st_mtime_ns != int(expected_mtime_ns):
+            raise ValueError(f"mtime changed since approval: {path}")
         result.append((path, expected))
     return result
 

@@ -1,0 +1,458 @@
+{
+  "verified_runs": {
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\f2_scaling_v1\\runs\\hft-micro-f2-scaling-v1-b": {
+      "t0": 0.39175941274915355,
+      "t1": 0.33656446799713324,
+      "weighted_pearson": 0.3641619403731434,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\f2_scaling_v1\\runs\\hft-micro-f2-scaling-v1-c": {
+      "t0": 0.3763465184767877,
+      "t1": 0.324279505264042,
+      "weighted_pearson": 0.35031301187041486,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\f2_scaling_v1\\runs\\hft-micro-f2-scaling-v1-d": {
+      "t0": 0.39704731634748763,
+      "t1": 0.34079796896223474,
+      "weighted_pearson": 0.3689226426548612,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\f2_scaling_v1\\runs\\hft-micro-f2-scaling-v1-e": {
+      "t0": 0.38029603773707626,
+      "t1": 0.3289536778233268,
+      "weighted_pearson": 0.35462485778020153,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave1_v1\\runs\\hft-micro-wave1-e01": {
+      "t0": 0.3988136787313918,
+      "t1": 0.33713814468452374,
+      "weighted_pearson": 0.36797591170795774,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave1_v1\\runs\\hft-micro-wave1-e02": {
+      "t0": 0.38046316670589464,
+      "t1": 0.3352233812525452,
+      "weighted_pearson": 0.3578432739792199,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave1_v1\\runs\\hft-micro-wave1-e05": {
+      "t0": 0.3926975287452833,
+      "t1": 0.33841293045597526,
+      "weighted_pearson": 0.36555522960062925,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave1_v1\\runs\\hft-micro-wave1-s01": {
+      "t0": 0.4007294265260679,
+      "t1": 0.3379815316807146,
+      "weighted_pearson": 0.3693554791033913,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave1_v1\\runs\\hft-micro-wave1-s02": {
+      "t0": 0.4012249265122109,
+      "t1": 0.3395218821976383,
+      "weighted_pearson": 0.3703734043549246,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave1_v1\\runs\\hft-micro-wave1-s04": {
+      "t0": 0.3889843292385328,
+      "t1": 0.3396396520501554,
+      "weighted_pearson": 0.3643119906443441,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave1_v1\\runs\\hft-micro-wave1-s07": {
+      "t0": 0.38332348661799437,
+      "t1": 0.3393241434426418,
+      "weighted_pearson": 0.3613238150303181,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave2_v1\\runs\\hft-micro-wave2-e03": {
+      "t0": 0.39938202324912686,
+      "t1": 0.33539170988478334,
+      "weighted_pearson": 0.3673868665669551,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave2_v1\\runs\\hft-micro-wave2-e04": {
+      "t0": 0.3965376746639657,
+      "t1": 0.3364685291663861,
+      "weighted_pearson": 0.3665031019151759,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave2_v1\\runs\\hft-micro-wave2-e04_control": {
+      "t0": 0.4015849512741757,
+      "t1": 0.3399276910132633,
+      "weighted_pearson": 0.3707563211437195,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave2_v1\\runs\\hft-micro-wave2-e06": {
+      "t0": 0.398530245156274,
+      "t1": 0.33324632188229336,
+      "weighted_pearson": 0.3658882835192837,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave2_v1\\runs\\hft-micro-wave2-s03": {
+      "t0": 0.39245942859661725,
+      "t1": 0.3370801818477188,
+      "weighted_pearson": 0.36476980522216806,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave2_v1\\runs\\hft-micro-wave2-s03_control": {
+      "t0": 0.39498273461251016,
+      "t1": 0.3367272422844314,
+      "weighted_pearson": 0.36585498844847075,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave2_v1\\runs\\hft-micro-wave2-s05": {
+      "t0": 0.39698330489275646,
+      "t1": 0.33729146460693954,
+      "weighted_pearson": 0.36713738474984803,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave2_v1\\runs\\hft-micro-wave2-s05_control": {
+      "t0": 0.39526472692127324,
+      "t1": 0.34019005581663403,
+      "weighted_pearson": 0.3677273913689536,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave3_v1\\runs\\hft-micro-wave3-t05_stats": {
+      "t0": 0.39104364976507566,
+      "t1": 0.3372568217218126,
+      "weighted_pearson": 0.36415023574344413,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave3_v1\\runs\\hft-micro-wave3-t09_recurrence": {
+      "t0": 0.3949603583271232,
+      "t1": 0.3360787454087987,
+      "weighted_pearson": 0.3655195518679609,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    },
+    "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave3_v1\\runs\\hft-micro-wave3-t09_shuffled_state": {
+      "t0": 0.40078686818436343,
+      "t1": 0.33790116010384336,
+      "weighted_pearson": 0.3693440141441034,
+      "blocks": 32,
+      "blocks_with_scored_rows": 32,
+      "selected_rows": 636832,
+      "effective_scored_rows": 636832,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+    }
+  },
+  "retained": [
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\f2_scaling_v1\\cache\\dev_f2\\x_dev.f32",
+      "reason": "not a verified run-local prepared matrix"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\f2_scaling_v1\\cache\\dev_f2\\y_dev.f32",
+      "reason": "not a verified run-local prepared matrix"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_control\\prepared\\x_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_control\\prepared\\x_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_control\\prepared\\y_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_control\\prepared\\y_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_leadlag\\prepared\\x_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_leadlag\\prepared\\x_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_leadlag\\prepared\\y_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_leadlag\\prepared\\y_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_signature\\prepared\\x_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_signature\\prepared\\x_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_signature\\prepared\\y_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t04_signature\\prepared\\y_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t06\\prepared\\x_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t06\\prepared\\x_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t06\\prepared\\y_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t06\\prepared\\y_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t06-provisional-v0\\prepared\\x_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t06-provisional-v0\\prepared\\x_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t06-provisional-v0\\prepared\\y_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t06-provisional-v0\\prepared\\y_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t07_control\\prepared\\x_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t07_control\\prepared\\x_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t07_control\\prepared\\y_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t07_control\\prepared\\y_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t07_kernels\\prepared\\x_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t07_kernels\\prepared\\x_train.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t07_kernels\\prepared\\y_dev.f32",
+      "reason": "active Wave 4 output"
+    },
+    {
+      "path": "C:\\Users\\79170\\.codex\\worktrees\\hft-micro-baselines\\wunder-connectome\\outputs\\hft_micro\\wave4_combined_v1\\runs\\hft-micro-wave4-t07_kernels\\prepared\\y_train.f32",
+      "reason": "active Wave 4 output"
+    }
+  ],
+  "candidate_count": 82,
+  "candidate_bytes": 73509365376
+}
