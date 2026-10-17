@@ -277,8 +277,10 @@ def save_predictions(run_dir: Path, data: MatrixData, prediction: np.ndarray) ->
     return path
 
 
-def run_catboost(run_dir: Path, data: MatrixData, feature_set: str, schema: list[str]) -> dict[str, object]:
+def run_catboost(run_dir: Path, data: MatrixData, feature_set: str, schema: list[str], gpu_ram_part: float | None = None) -> dict[str, object]:
     config = {"loss_function":"RMSE", "task_type":"GPU", "devices":"0", "iterations":CATBOOST_MAX_TREES, "depth":6, "learning_rate":0.05, "random_seed":SEED, "eval_metric":TargetWP(), "od_type":"Iter", "od_wait":CATBOOST_PATIENCE, "use_best_model":True, "allow_writing_files":False, "verbose":False}
+    if gpu_ram_part is not None:
+        config["gpu_ram_part"] = gpu_ram_part
     prediction=np.empty_like(data.y_dev); fits={}; started=time.perf_counter()
     for side, target in enumerate(TARGET_COLUMNS):
         model=CatBoostRegressor(**config); fit_started=time.perf_counter(); model.fit(data.x_train,data.y_train[:,side],eval_set=(data.x_dev,data.y_dev[:,side])); elapsed=time.perf_counter()-fit_started

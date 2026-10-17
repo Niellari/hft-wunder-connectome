@@ -33,8 +33,9 @@ Selection, holdout and Stage 0 reserve were not read.
   interval crosses zero; it is a candidate, not confirmed signal.
 - Recurrence does not beat its shuffled-state control, so no information may
   be attributed to the chosen recurrence construction.
-- T06 is NEEDS_REVIEW: the drafted nonlinear-window calculation was not a
-  streaming O(T) implementation. It was not trained or silently substituted.
+- T06 was completed under the subsequent combined Wave 4 task with an
+  amortized-linear streaming implementation and its own reference checks. Its
+  result is recorded in `report_wave4.md`; it is no longer a Wave 3 blocker.
 
 These intervals are per-experiment evidence on one dev sample; they are not
 multiple-testing-adjusted claims. The report does not interpret anonymous
