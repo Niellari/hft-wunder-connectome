@@ -1,5 +1,12 @@
 # Alfa Connectome: ML competition by Wunder Fund
 
+## Published HFT research
+
+The team-facing HFT MICRO research history on `bogdanchik` is indexed in
+[research/hft_micro/README.md](research/hft_micro/README.md); the canonical
+machine-readable records are in
+[research/experiment_registry/records.jsonl](research/experiment_registry/records.jsonl).
+
 ## Обучение и оценка моделей в `hft`
 
 Реализован общий контракт `BaseModel`: `fit`, потоковый `predict`, `save`,

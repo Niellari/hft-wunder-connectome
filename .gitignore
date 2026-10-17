@@ -36,6 +36,9 @@ htmlcov/
 *.pth
 *.ckpt
 *.onnx
+*.cbm
+*.f32
+*.npz
 *.joblib
 /artifacts/
 /checkpoints/
