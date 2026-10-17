@@ -20,7 +20,23 @@ from participants.bogdan.src.evaluation.registry import generate_outputs, load_r
 def status() -> list[dict]:
     runs = load_runs(REGISTRY / "runs.jsonl")
     validate_runs(runs)
-    return json.loads((REGISTRY / "series.json").read_text(encoding="utf-8"))
+    published = (
+        subprocess.run(
+            ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", "HEAD", "origin/bogdanchik"],
+            check=False,
+        ).returncode
+        == 0
+    )
+    rows = json.loads((REGISTRY / "series.json").read_text(encoding="utf-8"))
+    for row in rows:
+        row["publication_status"] = (
+            "published"
+            if published
+            else "completed_unpublished"
+            if row["completed_runs"]
+            else "blocked"
+        )
+    return rows
 
 
 def main() -> None:

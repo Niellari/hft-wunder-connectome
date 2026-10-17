@@ -42,7 +42,13 @@ def test_status_is_read_only_and_reports_completed_series() -> None:
         capture_output=True,
     )
     assert result.returncode == 0, result.stderr
-    assert any(row["series_id"] == "wave4-v1" for row in json.loads(result.stdout))
+    rows = json.loads(result.stdout)
+    assert any(row["series_id"] == "wave4-v1" for row in rows)
+    assert {row["publication_status"] for row in rows} <= {
+        "published",
+        "completed_unpublished",
+        "blocked",
+    }
 
 
 def test_shared_guard_blocks_heavy_artifacts_and_remote_race() -> None:
