@@ -82,15 +82,26 @@ def write_report(records: list[dict], output: Path, root: Path, processes: list[
         for wave, items in sorted(matching):
             total = sum(item["size_bytes"] for item in items)
             lines.append(f"| {status} | {wave} | {len(items)} | {total / GIB:.2f} |")
+    active_count = sum(record["classification"] == "ACTIVE" for record in records)
+    review_count = sum(record["classification"] == "NEEDS_REVIEW" for record in records)
+    if active_count == len(records):
+        cleanup_decision = (
+            "Every remaining `.f32` is in a live output tree and is retained as `ACTIVE`; "
+            "none is eligible for cleanup."
+        )
+    elif review_count:
+        cleanup_decision = (
+            "No current `.f32` is listed as `SAFE_TO_DELETE`; records without a concrete "
+            "recovery/dependency proof remain `NEEDS_REVIEW`."
+        )
+    else:
+        cleanup_decision = "No current `.f32` is listed as `SAFE_TO_DELETE`."
     lines.extend(
         [
             "",
             "## Cleanup decision",
             "",
-            "No current `.f32` file is listed as `SAFE_TO_DELETE`. The active Wave 4 command "
-            "reads `feature_matrix_v2` and `f2_scaling_v1` and writes `wave4_combined_v1`. "
-            "The remaining files lack an approved proof that they are not a resumable input, "
-            "so they remain `NEEDS_REVIEW`.",
+            cleanup_decision,
             "",
             "## Root cause and minimal follow-up",
             "",
