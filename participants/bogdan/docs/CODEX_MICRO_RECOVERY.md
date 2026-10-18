@@ -3,9 +3,11 @@
 ## Diagnosis
 
 The principal confirmed cause is instruction truncation. The previous root
-`AGENTS.md` was 80,270 bytes; the effective Codex project-instruction budget is
-32 KiB and the global instructions consume 14,918 bytes. A real Codex run
-reported the root project document was truncated at 32,768 remaining bytes.
+`AGENTS.md` was 80,248 bytes, exceeding the 32 KiB default project-document
+budget by itself. A real Codex run reported that its root project document was
+truncated at 32,768 bytes. Global instructions are a further 14,918 bytes of
+session context; the available log does not establish whether they consume this
+same project-document budget.
 
 This combined with unnecessary mandatory preflight creates a failure pattern:
 the agent begins discovery, encounters an irrelevant missing local reference,
