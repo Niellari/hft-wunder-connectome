@@ -1,9 +1,14 @@
 # Participant training defaults; gru_cpu.yaml overrides only its differences.
 epochs: 5
 chunk_length: 512
+batch_size: 1
 learning_rate: 0.001
 weight_decay: 0.0
 gradient_clip: 1.0
 device: cpu
 seed: 42
 log_every_sequences: 5
+# Mini-validation before training and every 1000 completed batches; 0 disables it.
+validation_every_batches: 1000
+validation_sample_batches: 50
+validation_sample_seed: ${training.seed}

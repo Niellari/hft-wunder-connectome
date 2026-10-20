@@ -6,6 +6,7 @@ defaults:
 
 project_root: .
 outputs:
+  checkpoints: null
   artifact: artifacts/gru-v1
   report: outputs/gru-v1-validation.json
   submission: outputs/gru-v1-submission.zip

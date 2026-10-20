@@ -21,6 +21,7 @@ hydra:
     dir: ${project_root}/participants/nikita/data/outputs/hydra/${now:%Y-%m-%d}/${now:%H-%M-%S}
 
 outputs:
+  checkpoints: participants/nikita/data/checkpoints/${experiment.name}
   artifact: participants/nikita/data/artifacts/${experiment.name}
   report: participants/nikita/data/outputs/${experiment.name}-validation.json
   submission: participants/nikita/submissions/${experiment.name}.zip

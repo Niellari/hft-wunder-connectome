@@ -31,7 +31,9 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
         export_gru(model, root / "model.onnx")
         (root / "solution.py").write_bytes(Path(__file__).with_name("runtime.py").read_bytes())
         metadata = {
-            "format_version": 1,
+            "format_version": 2,
+            "input_size": model.input_size,
+            "feature_columns": model.feature_columns,
             "hidden_size": model.architecture["hidden_size"],
             "num_layers": model.architecture["num_layers"],
         }
@@ -48,7 +50,9 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
             if set(archive.namelist()) != {"solution.py", "model.onnx", "deployment.json"}:
                 raise ValueError("unexpected archive members")
             archive.extractall(extracted)
-        states = np.random.default_rng(42).normal(0, 0.2, (128, 112)).astype(np.float32)
+        states = (
+            np.random.default_rng(42).normal(0, 0.2, (128, model.input_size)).astype(np.float32)
+        )
         np.save(extracted / "probe.npy", states, allow_pickle=False)
         (extracted / "check.py").write_bytes(
             Path(__file__).with_name("check_runtime.py").read_bytes()
@@ -79,7 +83,10 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
             full_test_runtime_verified=False,
             target_linux_verified=False,
         )
-        os.link(candidate, output)
+        if os.name == "nt":
+            candidate.rename(output)  # Windows rename fails if the destination exists.
+        else:
+            os.link(candidate, output)
     return report
 
 

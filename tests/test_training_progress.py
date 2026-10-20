@@ -5,6 +5,7 @@ import pytest
 import torch
 
 import hft.models.gru as gru_module
+import hft.models.training as training_module
 from hft.data.datasets import SequenceBatch
 from hft.models.training import TrainingConfig
 from hft.utils import weighted_pearson
@@ -36,10 +37,43 @@ def fields(line):
     return dict(item.split("=", 1) for item in line.split() if "=" in item)
 
 
+@pytest.mark.parametrize("interval", [0, 5])
+def test_progress_uses_loguru_once_and_keeps_validation(interval, log_output, capsys):
+    # Arrange
+    from hft.models.progress import TrainingProgress
+
+    tracker = TrainingProgress(TrainingConfig(log_every_sequences=interval), emit=bool(interval))
+    tracker.start_epoch(1)
+    batch = training_batches(1)[0]
+    report = dict(
+        scope="mini",
+        epoch=1,
+        train_batches_seen=1,
+        t0=0.1,
+        t1=0.2,
+        weighted_pearson=0.15,
+        duration_seconds=1.25,
+    )
+
+    # Act
+    tracker.add_step(0.5, 39802, 2.0)
+    tracker.add_sequence(batch, batch.targets)
+    tracker.finish_interval()
+    tracker.validation(report)
+    lines = log_output.getvalue().splitlines()
+
+    # Assert
+    assert len(lines) == (2 if interval else 1)
+    assert sum("loss=" in line for line in lines) == int(bool(interval))
+    assert sum("validation scope=mini" in line for line in lines) == 1
+    assert "weighted_pearson=0.150000 duration=1.25s" in lines[-1]
+    assert capsys.readouterr().out == ""
+
+
 def observe_training(monkeypatch):
     outputs, norms, clipped = [], [], []
     original_forward = gru_module.GRUNetwork.forward
-    original_clip = gru_module._clip_grad_norm_float64_
+    original_clip = training_module._clip_grad_norm_float64_
 
     def forward(network, features, hidden):
         result = original_forward(network, features, hidden)
@@ -57,7 +91,7 @@ def observe_training(monkeypatch):
         return norm
 
     monkeypatch.setattr(gru_module.GRUNetwork, "forward", forward)
-    monkeypatch.setattr(gru_module, "_clip_grad_norm_float64_", clip)
+    monkeypatch.setattr(training_module, "_clip_grad_norm_float64_", clip)
     return outputs, norms, clipped
 
 
@@ -75,14 +109,19 @@ def assert_metrics(actual, batches, predictions, *, prefix=""):
     assert float(actual[f"{prefix}weighted_pearson"]) == pytest.approx((t0 + t1) / 2, abs=1e-6)
 
 
-def test_fit_prints_sequence_windows_and_flushes_remaining_sequences(monkeypatch, capsys):
+def test_fit_prints_sequence_windows_and_flushes_remaining_sequences(monkeypatch, log_output):
+    # Arrange
     batches = training_batches(7)
     outputs, norms, clipped = observe_training(monkeypatch)
+
+    # Act
     model = gru_module.GRUModel(hidden_size=2, num_layers=1).fit(
         batches, training=TrainingConfig(chunk_length=1000, gradient_clip=0.2)
     )
-    lines = capsys.readouterr().out.splitlines()
+    lines = log_output.getvalue().splitlines()
     intervals = [fields(line) for line in lines if "epoch_end" not in line]
+
+    # Assert
     assert [line["seq"] for line in intervals] == ["5", "7"]
     assert all(line["epoch"] == "1/1" for line in intervals)
     assert all("chunk=" not in line for line in lines)
@@ -104,7 +143,8 @@ def test_fit_prints_sequence_windows_and_flushes_remaining_sequences(monkeypatch
     assert summaries[0]["best_epoch"] == "1"
 
 
-def test_configurable_interval_and_epoch_validation_are_reported(monkeypatch, capsys):
+def test_configurable_interval_and_epoch_validation_are_reported(monkeypatch, log_output):
+    # Arrange
     import hft.models.progress as progress_module
 
     times = iter((10, 20, 31, 42, 3671, 3675, 3680))
@@ -113,10 +153,13 @@ def test_configurable_interval_and_epoch_validation_are_reported(monkeypatch, ca
     validation = [replace(batches[0], targets=batches[0].targets / 2)]
     outputs, _, _ = observe_training(monkeypatch)
     training = TrainingConfig(epochs=2, chunk_length=1000, log_every_sequences=1)
+
+    # Act
     model = gru_module.GRUModel(hidden_size=2, num_layers=1).fit(
         batches, val_data=validation, training=training
     )
-    lines = capsys.readouterr().out.splitlines()
+    lines = log_output.getvalue().splitlines()
+    # Assert
     assert [fields(line)["elapsed"] for line in lines] == [
         "00:00:10",
         "00:00:21",
@@ -146,30 +189,39 @@ def test_configurable_interval_and_epoch_validation_are_reported(monkeypatch, ca
     assert int(summaries[-1]["best_epoch"]) == model.selected_epoch
 
 
-def test_disabling_progress_is_silent_and_preserves_training(capsys):
+def test_disabling_progress_is_silent_and_preserves_training(log_output):
+    # Arrange
     batches = training_batches(1)
     enabled = gru_module.GRUModel(hidden_size=2, num_layers=1).fit(
         batches, training=TrainingConfig(chunk_length=1000)
     )
-    assert capsys.readouterr().out
+    assert log_output.getvalue()
+    log_output.seek(0)
+    log_output.truncate()
+    # Act
     disabled = gru_module.GRUModel(hidden_size=2, num_layers=1).fit(
         batches, training=TrainingConfig(chunk_length=1000, log_every_sequences=0)
     )
-    assert capsys.readouterr().out == ""
+    # Assert
+    assert log_output.getvalue() == ""
     assert enabled.history == disabled.history
     for name, weights in enabled.network.state_dict().items():
         torch.testing.assert_close(weights, disabled.network.state_dict()[name], rtol=0, atol=0)
 
 
-def test_training_scores_preserve_float_predictions_with_integer_targets(monkeypatch, capsys):
+def test_training_scores_preserve_float_predictions_with_integer_targets(monkeypatch, log_output):
+    # Arrange
     batch = training_batches(1)[0]
     batch = replace(batch, targets=np.rint(batch.targets).astype(np.int64))
     outputs, _, _ = observe_training(monkeypatch)
+
+    # Act
     gru_module.GRUModel(hidden_size=2, num_layers=1).fit(
         [batch], training=TrainingConfig(chunk_length=1000)
     )
-    interval = fields(capsys.readouterr().out.splitlines()[0])
+    interval = fields(log_output.getvalue().splitlines()[0])
     predictions = [np.concatenate(outputs)]
+    # Assert
     assert_metrics(interval, [batch], predictions)
 
 
