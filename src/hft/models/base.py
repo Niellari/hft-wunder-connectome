@@ -146,14 +146,14 @@ class PyTorchModel(BaseModel):
     @abstractmethod
     def fit_batch(
         self,
-        batch: SequenceBatch,
+        batches: tuple[SequenceBatch, ...],
         *,
         optimizer: torch.optim.Optimizer,
         training: "TrainingConfig",
         collect_predictions: bool = True,
         epoch: int = 0,
     ) -> "BatchTrainingResult":
-        """Trains one complete sequence and returns its dense two-target observations.
+        """Trains a group of complete batches and returns their observations.
 
         Returned statistics describe the actual optimizer updates; a recipe
         need not follow the recurrent helper's one-update-per-chunk schedule.

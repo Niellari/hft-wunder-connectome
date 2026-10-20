@@ -1,9 +1,10 @@
 import hashlib
 import json
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, fields
+from itertools import islice
 from math import isfinite
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -26,6 +27,7 @@ _logger = logging.getLogger(__name__)
 class TrainingConfig:
     epochs: int = 1
     chunk_length: int = 512
+    batch_size: int = 1
     learning_rate: float = 0.001
     weight_decay: float = 0.0
     gradient_clip: float = 1.0
@@ -40,6 +42,7 @@ class TrainingConfig:
         for name in (
             "epochs",
             "chunk_length",
+            "batch_size",
             "seed",
             "log_every_sequences",
             "validation_every_batches",
@@ -48,7 +51,9 @@ class TrainingConfig:
         ):
             value = getattr(self, name)
             if type(value) is not int or value < (
-                1 if name in {"epochs", "chunk_length", "validation_sample_batches"} else 0
+                1
+                if name in {"epochs", "chunk_length", "batch_size", "validation_sample_batches"}
+                else 0
             ):
                 raise ValueError(f"{name} must be an integer in the allowed range")
         for name in ("learning_rate", "weight_decay", "gradient_clip"):
@@ -127,7 +132,7 @@ class TrainingState:
     validation_history: list[dict] = field(default_factory=list)
     best_score: float | None = None
     best_epoch: int | None = None
-    format_version: int = 1
+    format_version: int = 2
     continuation_mode: str = "fresh_optimizer"
 
     def __post_init__(self):
@@ -136,7 +141,7 @@ class TrainingState:
         try:
             json.dumps(asdict(self), allow_nan=False)
             config = TrainingConfig.from_config(self.training_config)
-            if type(self.format_version) is not int or self.format_version != 1:
+            if type(self.format_version) is not int or self.format_version != 2:
                 raise ValueError("unsupported training state version")
             if self.continuation_mode != "fresh_optimizer":
                 raise ValueError("unsupported continuation mode")
@@ -164,9 +169,6 @@ class TrainingState:
             elif type(self.next_seq_ix) is not int or self.next_seq_ix != expected_id:
                 raise ValueError("next sequence ID does not match cursor")
             count = (self.next_epoch - 1) * len(ids) + self.next_batch_index
-            steps_per_batch = (
-                (SEQUENCE_LENGTH - 1) // config.chunk_length - WARMUP // config.chunk_length + 1
-            )
             if self.train_batches_seen != count:
                 raise ValueError("training counters do not match cursor")
             if not isinstance(self.validation_seq_ids, list):
@@ -198,10 +200,7 @@ class TrainingState:
                 ):
                     raise ValueError("invalid epoch history")
                 updates = record.get("optimizer_steps")
-                if updates is None:
-                    # Original GRU records did not store actual update counts.
-                    updates = epoch * len(ids) * steps_per_batch
-                _integer(updates, "epoch optimizer_steps", epoch_optimizer_steps[-1] + len(ids))
+                _integer(updates, "epoch optimizer_steps", epoch_optimizer_steps[-1] + 1)
                 epoch_optimizer_steps.append(updates)
                 if record["validation"] is not None:
                     score = record["validation"]["weighted_pearson"]
@@ -246,16 +245,18 @@ class TrainingState:
                 or progress.total.metric.blocks_seen != expected_batches
             ):
                 raise ValueError("progress statistics do not match cursor")
-            expected_window = (
-                0
-                if previous_epoch
-                else (
-                    expected_batches % config.log_every_sequences
-                    if config.log_every_sequences
-                    else expected_batches
+            window_batches = progress.window.metric.blocks_seen
+            interval = config.log_every_sequences
+            if (
+                (previous_epoch and window_batches != 0)
+                or (not previous_epoch and not interval and window_batches != expected_batches)
+                or (interval and window_batches >= interval)
+                or (
+                    interval
+                    and (expected_batches - window_batches) // interval
+                    != expected_batches // interval
                 )
-            )
-            if progress.window.metric.blocks_seen != expected_window:
+            ):
                 raise ValueError("progress window does not match logging position")
             prior_steps = epoch_optimizer_steps[-2] if previous_epoch else epoch_optimizer_steps[-1]
             if self.optimizer_steps != prior_steps + progress.total.updates or (
@@ -267,7 +268,7 @@ class TrainingState:
                 batches = statistics.metric.blocks_seen
                 if (
                     statistics.elements != batches * rows_per_batch * len(TARGET_COLUMNS)
-                    or statistics.updates < batches
+                    or statistics.updates < (batches + config.batch_size - 1) // config.batch_size
                     or statistics.metric.selected_rows != batches * rows_per_batch
                     or statistics.metric.nonempty_blocks != batches
                 ):
@@ -287,21 +288,11 @@ class TrainingState:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, payload: Mapping, *, legacy_recurrent: bool = False) -> "TrainingState":
+    def from_dict(cls, payload: Mapping) -> "TrainingState":
         """Validates and reconstructs versioned training metadata."""
         if not isinstance(payload, Mapping) or set(payload) != {f.name for f in fields(cls)}:
             raise ValueError("missing or unexpected training state fields")
-        state = cls(**dict(payload))
-        if legacy_recurrent:
-            # The v1 GRU reader retains its original, stricter update schedule.
-            config = TrainingConfig.from_config(state.training_config)
-            steps = (SEQUENCE_LENGTH - 1) // config.chunk_length - WARMUP // config.chunk_length + 1
-            statistics = [state.progress_state[scope] for scope in ("total", "window")]
-            if state.optimizer_steps != state.train_batches_seen * steps or any(
-                item["updates"] != item["metric"]["blocks_seen"] * steps for item in statistics
-            ):
-                raise ValueError("legacy recurrent update statistics do not match cursor")
-        return state
+        return cls(**dict(payload))
 
 
 def check_resume_compatibility(
@@ -349,13 +340,38 @@ def _clip_grad_norm_float64_(parameters: Iterable[nn.Parameter], max_norm: float
 class BatchTrainingResult:
     """Contains observations from one model-defined complete-batch update."""
 
-    predictions: np.ndarray | None
+    predictions: tuple[np.ndarray, ...] | None
     statistics: "TrainingStatistics"
+
+
+def iter_training_groups(
+    data: Iterable[SequenceBatch],
+    batch_size: int,
+    *,
+    validation_every_batches: int = 0,
+    train_batches_seen: int = 0,
+) -> Iterator[tuple[SequenceBatch, ...]]:
+    """Groups adjacent batches, stopping exactly at validation boundaries."""
+    _integer(batch_size, "batch_size", 1)
+    _integer(validation_every_batches, "validation_every_batches")
+    _integer(train_batches_seen, "train_batches_seen")
+    iterator = iter(data)
+    while True:
+        size = batch_size
+        if validation_every_batches:
+            size = min(
+                size, validation_every_batches - train_batches_seen % validation_every_batches
+            )
+        group = tuple(islice(iterator, size))
+        if not group:
+            return
+        train_batches_seen += len(group)
+        yield group
 
 
 def fit_recurrent_batch(
     network: nn.Module,
-    batch: SequenceBatch,
+    batches: tuple[SequenceBatch, ...],
     *,
     optimizer: torch.optim.Optimizer,
     training: TrainingConfig,
@@ -365,23 +381,36 @@ def fit_recurrent_batch(
     """Trains causal chunks using the network's state lifecycle methods."""
     from .progress import TrainingStatistics
 
-    batch.validate()
-    if batch.targets is None:
-        raise ValueError("training requires targets")
+    if not batches:
+        raise ValueError("training requires a nonempty group")
+    for batch in batches:
+        batch.validate()
+        if batch.targets is None:
+            raise ValueError("training requires targets")
     device = next(network.parameters()).device
-    predictions = np.empty(batch.targets.shape, np.float32) if collect_predictions else None
+    predictions = (
+        tuple(np.empty(batch.targets.shape, np.float32) for batch in batches)
+        if collect_predictions
+        else None
+    )
     statistics = TrainingStatistics()
-    hidden = network.initial_state(1)
-    for start in range(0, len(batch.steps), training.chunk_length):
-        stop = min(start + training.chunk_length, len(batch.steps))
-        x = torch.from_numpy(batch.features[start:stop].copy())[None].to(device)
+    hidden = network.initial_state(len(batches))
+    for start in range(0, len(batches[0].steps), training.chunk_length):
+        stop = min(start + training.chunk_length, len(batches[0].steps))
+        x = torch.from_numpy(np.stack([batch.features[start:stop] for batch in batches])).to(device)
         output, hidden = network(x, hidden)
         if predictions is not None:
-            predictions[start:stop] = output[0].detach().cpu().numpy()
-        selected = torch.from_numpy(batch.need_prediction[start:stop].copy()).to(device)
+            values = output.detach().cpu().numpy()
+            for prediction, value in zip(predictions, values, strict=True):
+                prediction[start:stop] = value
+        selected = torch.from_numpy(
+            np.stack([batch.need_prediction[start:stop] for batch in batches])
+        ).to(device)
         if selected.any():
-            target = torch.from_numpy(batch.targets[start:stop].copy()).to(device)
-            loss = (output[0, selected] - target[selected]).square().mean()
+            target = torch.from_numpy(
+                np.stack([batch.targets[start:stop] for batch in batches])
+            ).to(device)
+            loss = (output[selected] - target[selected]).square().mean()
             if not torch.isfinite(loss):
                 raise ValueError("nonfinite training loss")
             optimizer.zero_grad(set_to_none=True)
@@ -389,9 +418,9 @@ def fit_recurrent_batch(
             gradient_norm = _clip_grad_norm_float64_(network.parameters(), training.gradient_clip)
             if _logger.isEnabledFor(logging.DEBUG):
                 _logger.debug(
-                    "Recurrent chunk: epoch=%d seq_ix=%d start=%d stop=%d loss=%.6g grad_norm=%.6g",
+                    "Recurrent chunk: epoch=%d seq_ix=%s start=%d stop=%d loss=%.6g grad_norm=%.6g",
                     epoch,
-                    batch.seq_ix,
+                    [batch.seq_ix for batch in batches],
                     start,
                     stop,
                     float(loss.detach()),
@@ -583,15 +612,23 @@ def fit(
             seen = set()
             pending_mini = None
             epoch_data = train_data.iter_from(start_batch) if start_batch else train_data
-            for batch_index, batch in enumerate(epoch_data, start=start_batch):
-                model.validate_batch(batch)
-                if batch.seq_ix in seen:
-                    raise ValueError("duplicate training sequence ID")
-                seen.add(batch.seq_ix)
-                if batch.targets is None:
-                    raise ValueError("training requires targets")
+            batch_index = start_batch
+            groups = iter_training_groups(
+                epoch_data,
+                training.batch_size,
+                validation_every_batches=training.validation_every_batches,
+                train_batches_seen=train_batches_seen,
+            )
+            for batches in groups:
+                for batch in batches:
+                    model.validate_batch(batch)
+                    if batch.seq_ix in seen:
+                        raise ValueError("duplicate training sequence ID")
+                    seen.add(batch.seq_ix)
+                    if batch.targets is None:
+                        raise ValueError("training requires targets")
                 result = model.fit_batch(
-                    batch,
+                    batches,
                     optimizer=optimizer,
                     training=training,
                     collect_predictions=progress is not None,
@@ -601,8 +638,9 @@ def fit(
                 elements += result.statistics.elements
                 optimizer_steps += result.statistics.updates
                 if progress is not None:
-                    progress.add_batch(batch, result)
-                train_batches_seen += 1
+                    progress.add_batch(batches, result)
+                train_batches_seen += len(batches)
+                batch_index += len(batches)
                 pending_mini = None
                 if (
                     monitor is not None
@@ -618,9 +656,9 @@ def fit(
                     )
                     model.validation_history.append(pending_mini)
                     progress.validation(pending_mini)
-                last_batch = checkpointing and batch_index + 1 == len(train_source["sequence_ids"])
+                last_batch = checkpointing and batch_index == len(train_source["sequence_ids"])
                 if pending_mini is not None and not last_batch:
-                    checkpoint(epoch, batch_index + 1, mini_report=pending_mini)
+                    checkpoint(epoch, batch_index, mini_report=pending_mini)
             if not elements:
                 raise ValueError("empty training dataset or no training targets")
             if progress is not None:

@@ -44,10 +44,10 @@ def full_batch_model_type():
         def create_predictor(self):
             return Predictor(self.network)
 
-        def fit_batch(self, batch, *, optimizer, training, collect_predictions=True, epoch=0):
-            features = torch.from_numpy(batch.features.copy())
-            targets = torch.from_numpy(batch.targets.copy())
-            selected = torch.from_numpy(batch.need_prediction.copy())
+        def fit_batch(self, batches, *, optimizer, training, collect_predictions=True, epoch=0):
+            features = torch.from_numpy(np.stack([batch.features for batch in batches]))
+            targets = torch.from_numpy(np.stack([batch.targets for batch in batches]))
+            selected = torch.from_numpy(np.stack([batch.need_prediction for batch in batches]))
             output = self.network(features)
             loss = (output[selected] - targets[selected]).square().mean()
             optimizer.zero_grad(set_to_none=True)
@@ -61,7 +61,7 @@ def full_batch_model_type():
                 float(loss.detach()), int(selected.sum()) * 2, float(norm), training.gradient_clip
             )
             return training_module.BatchTrainingResult(
-                output.detach().numpy().copy() if collect_predictions else None, stats
+                tuple(output.detach().numpy().copy()) if collect_predictions else None, stats
             )
 
     from hft.models import training as training_module
@@ -368,12 +368,12 @@ def test_recurrent_batch_accepts_lstm_state(write_sequences):
     optimizer = torch.optim.AdamW(model.network.parameters())
 
     # Act
-    result = model.fit_batch(batch, optimizer=optimizer, training=config)
+    result = model.fit_batch((batch,), optimizer=optimizer, training=config)
 
     # Assert
     assert result.statistics.updates == 2
     assert result.statistics.elements == 39802
-    assert result.predictions.shape == (20000, 2)
+    assert result.predictions[0].shape == (20000, 2)
     assert np.isfinite(result.predictions).all()
 
 

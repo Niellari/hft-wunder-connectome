@@ -15,6 +15,46 @@ class InterruptedTraining(RuntimeError):
     pass
 
 
+def test_group_checkpoint_resume(write_sequences, tmp_path):
+    # Arrange
+    from hft.models.training import TrainingConfig
+    from hft.utils import FEATURE_COLUMNS
+
+    data = datasets.SequenceDataset(
+        write_sequences(ids=(11, 22, 33, 44, 55)), feature_columns=FEATURE_COLUMNS[:3]
+    )
+    config = TrainingConfig(
+        batch_size=2, chunk_length=10000, validation_every_batches=3, validation_sample_batches=1
+    )
+    gru.GRUModel(hidden_size=1, num_layers=1, input_size=3).fit(
+        data, val_data=data, training=config, checkpoint_dir=tmp_path / "initial"
+    )
+    loaded = gru.GRUModel.load(tmp_path / "initial/batch-0000000003")
+    state = loaded._resume_state
+
+    # Act
+    loaded.fit(data, val_data=data, training=config, checkpoint_dir=tmp_path / "continued")
+    final = gru.GRUModel.load(tmp_path / "continued/batch-0000000005")
+
+    # Assert
+    assert state.next_batch_index == 3
+    assert state.optimizer_steps == 4
+    assert state.progress_state["window"]["metric"]["blocks_seen"] == 3
+    assert state.progress_state["next_log_batch"] == 5
+    assert final._resume_state.optimizer_steps == 6
+    assert final._resume_state.train_batches_seen == 5
+    assert final._resume_state.validation_seq_ids == state.validation_seq_ids
+    assert [item["train_batches_seen"] for item in loaded.validation_history] == [0, 3]
+    changed = gru.GRUModel.load(tmp_path / "initial/batch-0000000003")
+    with pytest.raises(ValueError, match="batch_size"):
+        changed.fit(
+            data,
+            val_data=data,
+            training=dataclasses.replace(config, batch_size=1),
+            checkpoint_dir=tmp_path / "incompatible",
+        )
+
+
 def interrupted_run(write_sequences, tmp_path, monkeypatch, *, stop=1, **settings):
     train = datasets.SequenceDataset(write_sequences("train.parquet", ids=(11, 22, 33)))
     valid = datasets.SequenceDataset(write_sequences("valid.parquet", ids=(44,)))

@@ -116,10 +116,10 @@ class GRUModel(PyTorchModel):
                 raise ValueError("model produced nonfinite predictions")
             yield PredictionBatch(batch, predictions)
 
-    def fit_batch(self, batch, *, optimizer, training, collect_predictions=True, epoch=0):
+    def fit_batch(self, batches, *, optimizer, training, collect_predictions=True, epoch=0):
         return fit_recurrent_batch(
             self.network,
-            batch,
+            batches,
             optimizer=optimizer,
             training=training,
             collect_predictions=collect_predictions,
