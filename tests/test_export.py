@@ -1,3 +1,5 @@
+from functools import cache
+
 import numpy as np
 import onnxruntime as ort
 import pytest
@@ -5,6 +7,54 @@ import torch
 
 from hft.data import SequenceDataset
 from hft.models import GRUModel, TrainingConfig
+
+
+@cache
+def transformed_model_type():
+    from hft.models.gru import GRUNetwork
+
+    class Network(GRUNetwork):
+        def __init__(self, input_size, hidden_size, num_layers, dropout):
+            super().__init__(hidden_size, num_layers, dropout, input_size + 2)
+            self.input_size = input_size
+
+        def forward(self, features, state):
+            derived = torch.cat(
+                (features, features[..., :1].square(), features[..., :1] * features[..., 1:2]),
+                dim=-1,
+            )
+            return super().forward(derived, state)
+
+    class TransformedModel(GRUModel):
+        model_kind = "test_transformed_gru"
+
+        def __init__(self, input_size=7, hidden_size=2, num_layers=1, dropout=0.0, output_size=2):
+            super().__init__(hidden_size, num_layers, dropout, input_size, output_size)
+            self.network = Network(input_size, hidden_size, num_layers, dropout)
+
+    return TransformedModel
+
+
+def test_submission_with_internal_feature_transform(write_sequences, tmp_path):
+    # Arrange
+    from hft.submission.builder import build_submission
+    from hft.utils import FEATURE_COLUMNS
+
+    data = SequenceDataset(write_sequences(ids=(11,)), feature_columns=FEATURE_COLUMNS[:7])
+    model = transformed_model_type()().fit(
+        data, training=TrainingConfig(chunk_length=10000, log_every_sequences=0)
+    )
+    artifact = tmp_path / "artifact"
+    model.save(artifact)
+
+    # Act
+    report = build_submission(artifact, tmp_path / "submission.zip", project_root=tmp_path)
+
+    # Assert
+    assert model.network.gru.input_size == 9
+    assert model.input_size == 7
+    assert report["isolated_check"]
+    assert report["max_absolute_error"] < 1e-4
 
 
 @pytest.mark.parametrize("layers", [1, 2])

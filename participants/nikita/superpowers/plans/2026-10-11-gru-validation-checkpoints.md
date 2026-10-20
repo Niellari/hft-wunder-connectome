@@ -515,7 +515,8 @@ uv lock --check --offline и git diff --check прошли. Большое об�
 
 ## План дополнения от 2026-10-20
 
-Статус: подготовлен для ревью. Спецификация одобрена; Tasks 7–9 ещё не выполнялись.
+Статус: спецификация и план одобрены пользователем 2026-10-20; Tasks 7–8
+завершены; Task 9 реализован и проверен, подготовлена отправка в PR #8. Исполнение Native.
 Прежние задачи и результаты выше сохраняются как история выполненной работы.
 
 ### Global Constraints дополнения
@@ -577,20 +578,20 @@ test_gru.py, test_model_contract.py, test_training.py.
 - fit_recurrent_batch временно принимает один SequenceBatch как прежде,
   но без initial_state; в Task 8 его вход заменяется группой.
 
-- [ ] **RED:** добавить test_variable_feature_width, test_feature_column_order,
+- [x] **RED:** добавить test_variable_feature_width, test_feature_column_order,
   test_selected_view_preserves_feature_schema, test_recurrent_state_is_carried,
   test_lstm_state_hooks. Проверить F=3/7 и несовпадение ширины; перестановку имён;
   zeros только в начале батча, равенство входящего state предыдущему выходящему,
   отсутствие grad_fn после detach. LSTM-пара проверяется тестовой сетью.
-- [ ] **Run RED:** uv run --no-sync pytest tests/test_datasets.py
+- [x] **Run RED:** uv run --no-sync pytest tests/test_datasets.py
   tests/test_sequence_selection.py tests/test_gru.py tests/test_model_contract.py
   tests/test_training.py -q -p no:cacheprovider.
   Expected: новые проверки падают на фиксированной ширине/отсутствующих hooks.
-- [ ] **Code:** развить указанные классы и helper; predictor.reset использует
+- [x] **Code:** развить указанные классы и helper; predictor.reset использует
   network.initial_state(1). Убрать tensor/tuple ветвление общего training.
   Synthetic модели и тесты привести к новому контракту без новых core-модулей.
-- [ ] **GREEN:** та же команда, Expected: все тесты проходят.
-- [ ] **Commit:** feat: support model feature schemas and recurrent state hooks.
+- [x] **GREEN:** та же команда, Expected: все тесты проходят.
+- [x] **Commit:** feat: support model feature schemas and recurrent state hooks.
 
 ### Task 8: Групповой TBPTT, счётчики и расписание
 
@@ -612,29 +613,29 @@ test_training_monitoring.py, test_training_resume.py, test_model_contract.py.
   history.optimizer_steps — обязательный фактический накопленный счётчик.
   Убрать legacy_recurrent и вывод числа шагов из формулы GRU.
 
-- [ ] **RED:** test_grouped_recurrent_training[1,2,16,32] проверяет формы [B,C,F],
+- [x] **RED:** test_grouped_recurrent_training[1,2,16,32] проверяет формы [B,C,F],
   независимый state каждого слота и updates=2 для chunk_length=10000.
   test_group_gradient_matches_mean проверяет градиенты при равных масках и
   неизменённых весах. test_warmup_chunk_carries_state проверяет отсутствие update
   на прогреве. test_group_tail_uses_actual_size проверяет последнюю малую группу.
-- [ ] **RED:** test_group_stops_at_validation_boundary использует дешёвую
+- [x] **RED:** test_group_stops_at_validation_boundary использует дешёвую
   synthetic модель с 1001 батчем и batch_size=16/32; ровно 1000 до validation,
   последний до неё размер 8. test_group_logging_keeps_group_size проверяет
   log_every_sequences=5: вывод после 16/32, общая статистика не дублируется.
   test_group_checkpoint_resume проверяет shortened boundary, next cursor,
   best/ID/window/counters и отказ при изменённом batch_size.
-- [ ] **Run RED:** uv run --no-sync pytest tests/test_training.py
+- [x] **Run RED:** uv run --no-sync pytest tests/test_training.py
   tests/test_training_progress.py tests/test_checkpoint_state.py
   tests/test_training_monitoring.py tests/test_training_resume.py
   tests/test_model_contract.py -q -p no:cacheprovider.
   Expected: новые тесты падают на batch_size/одиночном fit_batch/старых counters.
-- [ ] **Code:** собирать группы в training.fit с ограничением до следующей
+- [x] **Code:** собирать группы в training.fit с ограничением до следующей
   validation и конца эпохи; коллировать очередной чанк, сохранять state по слотам.
   Обновить progress/state в соответствии с фактическими steps и порогами вывода.
   Validation/predict сохраняют публичную выдачу отдельных PredictionBatch.
-- [ ] **GREEN:** та же команда, Expected: все тесты проходят; сравнить прежние
+- [x] **GREEN:** та же команда, Expected: все тесты проходят; сравнить прежние
   batch_size=1 cases. Удалить только legacy-проверки, противоречащие новой версии.
-- [ ] **Commit:** feat: train recurrent models on groups of full batches.
+- [x] **Commit:** feat: train recurrent models on groups of full batches.
 
 ### Task 9: Сохранение, workflow, экспорт и документация
 
@@ -658,29 +659,78 @@ test_export.py, test_submission.py, test_end_to_end.py.
 - Конфиги: data.feature_columns=null, model.input_size=null, training.batch_size=1.
   Термин группы и новые методы описать в существующих документах.
 
-- [ ] **RED:** test_feature_schema_artifact_roundtrip и grouped checkpoint
+- [x] **RED:** test_feature_schema_artifact_roundtrip и grouped checkpoint
   проверяют current/best/state и два файла. test_old_artifact_is_rejected
   проверяет отсутствие metadata/версии 1/2; прежние legacy success-тесты удалить.
   test_workflow_derives_input_width проверяет null и явное противоречие.
-- [ ] **RED:** test_export_uses_external_input_width и
+- [x] **RED:** test_export_uses_external_input_width и
   test_submission_with_internal_feature_transform проверяют F=7, внутренний K=9,
   равенство PyTorch/ONNX и изолированный runtime. Synthetic трансформация
   регистрируется в тестах, не добавляя пользовательский индикатор в продукт.
-- [ ] **Run RED:** uv run --no-sync pytest tests/test_artifacts.py
+- [x] **Run RED:** uv run --no-sync pytest tests/test_artifacts.py
   tests/test_checkpoints.py tests/test_workflows.py tests/test_configuration.py
   tests/test_export.py tests/test_submission.py tests/test_end_to_end.py
   -q -p no:cacheprovider. Expected: новый формат/ширина/export ещё не поддержаны.
-- [ ] **Code:** реализовать указанные интерфейсы, удалить legacy reader/alias
+- [x] **Code:** реализовать указанные интерфейсы, удалить legacy reader/alias
   и неактуальные инструкции. Удалить numeric112 из общих проверок/export;
   исходная схема соревнования в hft.utils сохраняется. Разрешить оставшиеся
   PR-комментарии только после проверки фактически сделанных исправлений;
   неоднозначные пожелания не подменять необоснованными изменениями контрактов.
-- [ ] **GREEN:** targeted команда выше и uv run --no-sync pytest -q
+- [x] **GREEN:** targeted команда выше и uv run --no-sync pytest -q
   -p no:cacheprovider. Expected: полный набор проходит. Ruff check и format
   --check только затронутых Python-файлов; git diff --check без ошибок.
-- [ ] **Commit/review:** один свежий независимый обзор Tasks 7–9 и затронутых
+- [x] **Commit/review:** один свежий независимый обзор Tasks 7–9 и затронутых
   контрактов, один проход исправления Important/Critical с RED→GREEN; записать
   результаты в существующий план, сохранить пользовательскую «В» вне индекса.
 - [ ] **Push:** проверить отправляемые commits/ветку и обновить тот же PR #8;
   merge не выполнять. Итог отдельно указывает, что ускорение на реальных данных
   и GPU не измерялось.
+
+
+### Итог проверки дополнения от 2026-10-20
+
+Tasks 7–9 реализованы. Полный pytest: **189 passed, 30 warnings in 426.65s**.
+Предупреждения относятся к TorchScript ONNX export. Ruff check и format --check
+21 затронутого Python-файла и git diff --check прошли. Проверки выполнены
+на синтетических CPU-данных, без большого train/validation и GPU-измерений.
+
+Команда полного прогона в PowerShell: PYTHONPATH=src, OMP_NUM_THREADS=1,
+MKL_NUM_THREADS=1, PYTHONDONTWRITEBYTECODE=1; borrowed
+../wunder-connectome/.venv/Scripts/python.exe
+.superpowers/sdd/2026-10-11-gru-validation-checkpoints/run_tests.py -q --tb=short.
+Runner добавлял существующий cached Loguru overlay в sys.path/PYTHONPATH
+и задавал уникальный pytest basetemp внутри scratch; основное окружение
+не синхронизировалось. Изолированный probe подтвердил отсутствие Loguru
+в действующем окружении notebook.
+
+Независимый read-only обзор: один Important — именованные батчи после первого
+безымянного не фиксировали порядок колонок. Регрессия
+`test_group_rejects_late_named_schema` воспроизвела дефект RED→GREEN;
+теперь схема привязывается к первому доступному именованному train-батчу
+до обработки группы. Повторный полный набор прошёл. Critical и отложенных
+Minor нет. Другой сбой первого полного прогона — формат debug seq_ix для
+одного батча; прежнее скалярное значение сохранено, тест clipping прошёл.
+
+Проверены группы 1/2/16/32, граница 1000, хвосты, прогрев, непрерывность
+состояния, групповой градиент, partial logging и resume. Экспортный тест
+обучает сеть с внешним F=7/внутренним K=9 и проверяет изолированный submission.
+В PR поле PredictionBatch.sequence сохраняется по подтверждению пользователя.
+
+### Решения дополнения и принятые ограничения
+
+- Ruling: reuse PowerShell/native bookkeeping on Windows, as in approved prior execution; bash scripts cannot handle drive paths — cost: bookkeeping maintained manually.
+- Ruling: use borrowed Python with existing cached Loguru overlay without syncing the active environment; uv sandbox interpreter cache failed during exploration — cost: commands differ from plan, dependencies unchanged.
+- Task 9 Ruling: new submission test exposed WinError 5 from hardlink publication in managed Windows filesystem; use same-directory Windows rename (probed no-overwrite) for submission/reports, retain hardlinks on POSIX — cost: Windows-specific publication path now covered by end-to-end tests.
+- Task 9 Ruling: YAML validation_sample_seed inherits training.seed per PR request; explicit override keeps independent seed available — default remains 42, resume IDs immutable. User confirmed sequence stays singular. Extra schema regressions RED→GREEN: in-memory width error must not reset weights; shared predict must reject reordered names. Final review overlaps full suite, no push until both pass.
+- Final Ruling: fresh AdamW/no RNG state remains approved — continuation is fine-tuning — cost: resumed trajectory differs.
+- Final Ruling: remove legacy readers as explicitly requested — no old saves exist — cost: unsupported old formats require rebuilding artifacts.
+- Final Ruling: no real train/GPU benchmark — correctness tests only — cost: real speed remains unmeasured.
+- Final Ruling: source identity uses metadata/index and requires immutable files — approved contract — cost: same-metadata content changes may evade checks.
+- Final Ruling: power-loss durability/concurrent-publication stress testing remains outside this revision — ordinary atomic publication retained — cost: OS crash durability unmeasured.
+- Final Ruling: malformed current tensors/external mask coercion keep prior handling — no new demonstrated defect — cost: malformed inputs may be rejected later.
+- Final Ruling: unnamed prediction inputs remain positional F-only — explicitly supported — cost: names unavailable for order verification.
+- Final Ruling: fresh CLI model constructors accept input_size=F — approved new contract — cost: custom constructors must expose that argument.
+- Final Ruling: direct mutation of architecture/dtype/schema fields is unsupported — constructor/load define the model — cost: callers can break invariants through mutation.
+- Final Ruling: later streaming errors are checked per group without exhaustive preload — bounded-memory processing — cost: earlier updates may already have occurred.
+- Final Ruling: product LSTM/export generalization/new indicators are outside scope — only opaque-state support and forward export added — cost: future architectures need adapters.
+- Final Ruling: active notebook, baseline style and user plan edit stay outside changes — preserve user work — cost: separate notebook migration and baseline cleanup.

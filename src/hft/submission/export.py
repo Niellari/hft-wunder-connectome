@@ -15,7 +15,7 @@ def export_gru(model: GRUModel, output: Path) -> Path:
     # Explicit legacy exporter supports ONNX GRU with state inputs. Fixed batch/step is intentional.
     torch.onnx.export(
         runtime.network,
-        (torch.zeros(1, 1, 112), runtime.hidden),
+        (torch.zeros(1, 1, model.input_size), runtime.hidden),
         str(output),
         input_names=["features", "hidden"],
         output_names=["prediction", "next_hidden"],

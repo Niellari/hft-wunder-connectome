@@ -4,6 +4,24 @@ import pytest
 from omegaconf import OmegaConf
 
 
+def test_yaml_validation_seed_inherits_training_seed():
+    # Arrange
+    from hft.configuration import compose_notebook_config
+
+    root = Path(__file__).resolve().parents[1]
+    cfg = compose_notebook_config(
+        root / "src/hft/configs", "workflow", project_root=root, overrides=["training.seed=17"]
+    )
+
+    # Act
+    seed = OmegaConf.to_container(cfg.training, resolve=True)["validation_sample_seed"]
+
+    # Assert
+    assert seed == 17
+    cfg.training.validation_sample_seed = 42
+    assert cfg.training.validation_sample_seed == 42
+
+
 def test_repeated_composition_from_another_cwd(tmp_path, monkeypatch):
     from hft.configuration import compose_notebook_config, resolve_path
 
@@ -17,7 +35,7 @@ def test_repeated_composition_from_another_cwd(tmp_path, monkeypatch):
             overrides=[f"models/gru@model={version}"],
         )
         assert cfg.model.hidden_size == size
-        assert cfg.model.input_size == 112
+        assert cfg.model.input_size is None
         assert cfg.model.output_size == 2
         assert resolve_path(Path(cfg.project_root), cfg.data.train) == root / "data/train.parquet"
     existing = OmegaConf.load(root / "participants/nikita/notebooks/configs/analysis_baseline.yaml")

@@ -1,91 +1,110 @@
 # Обучение, оценка и submission
 
-Первый этап поддерживает PyTorch GRU. Математические ячейки берутся из
-`torch.nn.GRU`, выходная голова — `Linear(hidden_size, 2)`. Два слоя и 128
-скрытых компонент — параметры v1; v2 использует 64 компоненты. Это новая
-обучаемая модель, а не восстановленное обучение ONNX baseline.
+GRU использует `torch.nn.GRU` и выходную голову `Linear(hidden_size, 2)`.
+Два слоя и 128 скрытых компонент — параметры v1; v2 использует 64 компоненты.
 
 ## Общий контракт
 
 `BaseModel.fit(train_data, val_data=None, training=..., checkpoint_dir=None)` обучает модель и
-возвращает её. Источники train и validation должны поддерживать повторный обход.
+возвращает её.
 `SequenceDataset` читает Parquet по одному полному батчу, не
-загружая весь датасет. Батч в терминах проекта — один `seq_ix` из 20 000 строк.
+загружая весь датасет.
 
 `model.predict(data)` возвращает итератор `PredictionBatch`. В каждом элементе
-есть `sequence` и `predictions` формы `(20000, 2)`, включая прогрев.
+есть один батч в поле `sequence` и `predictions` формы `(20000, 2)`, включая прогрев.
 Собирать все предсказания большого датасета в один массив не требуется.
 
 `model.create_predictor()` создаёт независимый снимок весов и памяти.
-`predictor.predict_step(features)` принимает `(112,)` и возвращает `(2,)`;
-`predictor.reset()` начинает новую последовательность. Изменение исходной
+`predictor.predict_step(features)` принимает `(F,)` и возвращает `(2,)`;
+`predictor.reset()` начинает новый батч. Изменение исходной
 модели через fit не изменяет уже созданный предиктор.
 
-`save(path)` сохраняет новую или пустую директорию артефакта; `GRUModel.load`
-или `load_model(path)` восстанавливает веса. Обычный save и создание predictor
+`save(path)` сохраняет новую или пустую директорию артефакта;
+`load_model(path)` восстанавливает модель. Обычный save и создание predictor
 доступны после fit или load.
 
-`PyTorchModel(BaseModel)` предоставляет общий `fit/save/load`. Цикл в
+`PyTorchModel` — абстрактный наследник `BaseModel` с общими `fit/save/load`. Цикл в
 `models/training.py` управляет AdamW, устройством, эпохами, validation,
 статистикой и checkpoint. Конкретная модель создаёт сеть в `__init__`,
-описывает `forward` и реализует `fit_batch` для одного полного батча.
-GRU передаёт начальный hidden в общий `fit_recurrent_batch`; LSTM сможет
-передать пару hidden/cell и использовать тот же цикл. Продуктовая LSTM
-пока не добавлена; переиспользование проверено синтетической второй моделью.
+описывает `forward` и реализует `fit_batch` для группы батчей.
+Recurrent-сеть определяет `initial_state(batch_size)` и `detach_state(state)`.
+Общий `fit_recurrent_batch` создаёт состояние один раз в начале группы,
+передаёт его следующему чанку и отделяет от графа градиентов. Формат состояния
+определяет сеть: например, GRU использует hidden, LSTM — hidden/cell.
 
-Новая модель объявляет уникальный `model_kind` и передаёт в `PyTorchModel`
+Новая модель объявляет уникальный строковый идентификатор `model_kind`
+(например, `"gru"`) и передаёт в `PyTorchModel`
 сеть и словарь аргументов своего конструктора `architecture`. Общий
 `load_model` выбирает зарегистрированный класс по этому типу; его модуль
-нужно импортировать перед загрузкой. Новый `save_lstm` не требуется.
-При fresh fit общий инициализатор сбрасывает параметры стандартных слоёв
-с `training.seed`, сохраняя объект сети; для самостоятельных параметров
-можно переопределить `reset_parameters`. Checkpoint resume параметры не сбрасывает.
+нужно импортировать перед загрузкой. Все модели сохраняются общей `save_model`.
+При новом fit веса стандартных слоёв инициализируются заново с `training.seed`;
+архитектура и гиперпараметры сохраняются. Если сеть содержит собственный
+`nn.Parameter`, созданный вне стандартного слоя, модель определяет его
+инициализацию в `reset_parameters`. При продолжении из checkpoint загруженные
+веса сохраняются.
 
-Число обновлений берётся из результата `fit_batch`: новый метод может обновлять
-веса один раз на полный батч. История эпох сохраняет фактический накопленный
-`optimizer_steps`; общая позиция checkpoint не зависит от recurrent-чанков.
-Старые GRU checkpoints сохраняют проверку прежнего числа шагов по чанкам.
+`optimizer_steps` — накопленное число вызовов `optimizer.step()`.
+Checkpoint записывает номер эпохи и позицию следующего батча. Например,
+после сохранения на батче №1000 продолжение начинается с батча №1001.
 Создание и оценка validation-снимка восстанавливают глобальные генераторы
 Python, NumPy и PyTorch, включая уже инициализированные CUDA devices и ошибки.
 
-Такое распределение соответствует использованному как ориентир Perseus:
-[общие операции с PyTorch](https://github.com/perseus2026/perseus/blob/main/perseus/utils/torch.py)
-и [контракт backbone](https://github.com/perseus2026/perseus/blob/main/perseus/core/backbone/__init__.py).
-Его metaprogramming и инфраструктура в проект не переносились.
+## Признаки и группы батчей
+
+`data.feature_columns` задаёт порядок исходных колонок; `null` использует
+схему соревнования. При `model.input_size: null` CLI определяет ширину F
+из данных. Для прямого создания можно передать `GRUModel(input_size=F)`.
+Артефакт хранит ширину и доступные имена колонок в `input_schema`.
+Модель проверяет их при обучении и предсказаниях.
+
+Вычисление производных признаков размещается внутри `forward` сети и входит
+в ONNX. Например, сеть может принять 7 признаков, вычислить ещё 2 и подать
+в GRU 9; внешний вход predictor и submission остаётся ширины 7. Конкретные
+преобразования определяет архитектура модели. Обученная модель принимает
+зафиксированную при обучении схему входа.
+
+`training.batch_size: 16` объединяет до 16 батчей для совместного обучения.
+При `chunk_length: 512` вход сети имеет форму `[16, 512, F]`; у каждого батча
+своё состояние. Один групповой чанк даёт один шаг оптимизатора. Чанк прогрева
+без обучаемых строк только обновляет состояние. Последняя группа может быть
+меньше. Значение `batch_size: 1` сохраняет обработку по одному батчу.
+
+`log_every_sequences` задаёт порог вывода в батчах. Сообщение появляется после
+завершения группы: при группе 16 и интервале 5 — после 16, 32, 48 батчей.
+Loss и WP накапливаются по всей группе; clipping учитывается по шагам
+оптимизатора. Скорость группового обучения зависит от устройства и размера сети.
 
 ## Validation внутри эпохи
 
-Дополнительные параметры находятся в TrainingConfig:
+В YAML seed выборки наследует training.seed; явный validation_sample_seed
+позволяет зафиксировать его отдельно. Параметры мониторинга:
 
 ```yaml
 training:
   validation_every_batches: 1000
   validation_sample_batches: 50
-  validation_sample_seed: 42
+  validation_sample_seed: ${training.seed}
+  batch_size: 16
 outputs:
   checkpoints: checkpoints/gru-run-1
 ```
 
-`training.validation_every_batches` задаёт частоту **проверки качества**, а не
-обновления весов. Значение `0` отключает mini-validation, включая проверку
+`training.validation_every_batches` задаёт частоту **проверки качества**.
+Значение `0` отключает mini-validation, включая проверку
 перед обучением. Обычная validation в конце эпохи остаётся при переданном
 val_data. Например, при 2500 train-батчах и интервале 1000 mini-validation
 выполняется на счётчиках 0, 1000, 2000, а в конце эпохи — обычная validation.
 
-Веса обновляются после каждого чанка с целевыми строками независимо от этого
-интервала. Например, для батча из 20 000 строк и chunk_length=512 получается
-40 шагов AdamW; при интервале 0 эти шаги не откладываются до конца эпохи.
+При chunk_length=512 группа из батчей по 20 000 строк даёт 40 шагов AdamW.
+Группа заканчивается точно на границе validation: при batch_size=16 после
+992 батчей следующая группа содержит 8, после неё выполняется проверка на 1000.
 
 В общем `hft/configs/training/default.yaml` mini-validation выключена (`0`),
-а `outputs.checkpoints=null`. В конфиге участника
-`participants/nikita/notebooks/configs/training/default.yaml` включён интервал
-1000; `gru_cpu.yaml` наследует его. Отдельного `gru_monitored.yaml` нет.
+а `outputs.checkpoints=null`.
 Для короткой проверки можно переопределить `training.validation_every_batches=0`.
 
-`experiment.name` — имя запуска, которое подставляется в пути результатов,
-а не параметр сети. Например, `experiment.name=gru-v2-seed42-run2` создаёт
-каталог `participants/nikita/data/checkpoints/gru-v2-seed42-run2/` и одноимённый
-конечный артефакт. Для нового запуска используйте новое имя: существующие
+`experiment.name` — имя запуска, которое подставляется в пути результатов.
+Для нового запуска используйте новое имя: существующие
 результаты не перезаписываются.
 
 До первого обновления и каждые 1000 завершённых train-батчей общий цикл проверяет
@@ -128,7 +147,7 @@ model.fit(
 ```python
 from hft.models import GRUModel, TrainingConfig
 
-model = GRUModel.load(checkpoint_path)
+model = load_model(checkpoint_path)
 model.fit(
     train,
     val_data=valid,
@@ -158,24 +177,28 @@ mini-validation.
 сохраняются. Прежние лучшие epoch-end веса также входят в checkpoint:
 ухудшение следующих эпох не теряет старый best.
 
+`training_state` создаётся общим циклом после validation и записывается
+в `metadata.yaml` при сохранении checkpoint. В нём находятся позиция следующего
+батча, счётчики, конфигурация, ID validation и накопленная статистика.
+В обычном артефакте для предсказаний это поле равно `null`.
+Продолжение требует прежнего `batch_size` и начинает новую группу с нулевого
+состояния. Состояние GRU между чанками не требуется хранить в checkpoint.
+
 Для вызова load через существующий Hydra workflow можно заменить cfg.model:
 
 ```yaml
 model:
-  _target_: hft.models.gru.GRUModel.load
+  _target_: hft.models.load_model
   path: checkpoints/gru-run-1/batch-0000001000
 ```
 
-`_target_` — стандартный служебный ключ Hydra: он указывает Python-класс
-или функцию, которую вызывает instantiate. Это не придуманное в проекте имя.
-Например, `hft.models.gru.GRUModel` создаёт новую модель, а
-`hft.models.gru.GRUModel.load` вызывает её загрузку. Самостоятельное переименование
-ключа в `target` потребовало бы собственного загрузчика. В notebook можно
-использовать показанный выше `GRUModel.load(checkpoint_path)` без этого ключа.
+`_target_` — служебный ключ Hydra: он указывает Python-класс или функцию,
+которую вызывает instantiate. Например, `hft.models.load_model` загружает
+модель по path. В notebook можно вызвать `load_model(checkpoint_path)` напрямую.
 Описание ключа: [Hydra instantiate](https://hydra.cc/docs/advanced/instantiate_objects/overview/).
 
 Workflow разрешает path относительно project_root. Архитектура берётся
-из metadata.yaml (у старого формата — manifest.json); поля прежнего конструктора
+из metadata.yaml; поля конструктора
 hidden_size/num_layers здесь не нужны. Относительный path поддерживается для
 `load` любого подкласса BaseModel и общего `hft.models.load_model`.
 Отдельного resume_from и подготовительного helper нет.
@@ -253,8 +276,8 @@ project_root = next(
     if (p / "pyproject.toml").is_file() and (p / "src/hft").is_dir()
 )
 cfg = compose_notebook_config(
-    project_root / "participants/nikita/notebooks/configs",
-    "model",
+    project_root / "src/hft/configs",
+    "workflow",
     project_root=project_root,
     overrides=[
         "data.max_sequences=1",
@@ -262,14 +285,16 @@ cfg = compose_notebook_config(
         "training.validation_every_batches=0",
     ],
 )
-train = SequenceDataset(resolve_path(project_root, cfg.data.train), max_sequences=1)
-valid = SequenceDataset(resolve_path(project_root, cfg.data.valid), max_sequences=1)
-model = instantiate(cfg.model)
+train = SequenceDataset(resolve_path(project_root, cfg.data.train), max_sequences=1,
+                        feature_columns=cfg.data.feature_columns)
+valid = SequenceDataset(resolve_path(project_root, cfg.data.valid), max_sequences=1,
+                        feature_columns=cfg.data.feature_columns)
+model = instantiate(cfg.model, input_size=len(train.feature_columns))
 model.fit(train, val_data=valid, training=TrainingConfig.from_config(cfg.training))
 model.save(resolve_path(project_root, cfg.outputs.artifact))
 loaded = load_model(resolve_path(project_root, cfg.outputs.artifact))
 
-# Только одна выбранная последовательность собирается в NumPy.
+# Предсказания одного батча собираются в NumPy.
 batch = next(loaded.predict(valid))
 predictions = batch.predictions
 targets = batch.sequence.targets
@@ -378,30 +403,15 @@ metadata.yaml
 `weights.pt` содержит CPU-тензоры `current` и, у checkpoint с выбранной лучшей
 эпохой, `best`. Продолжение использует current; best сохраняется отдельно,
 чтобы ухудшение дальнейших эпох не потеряло прежний результат.
-`metadata.yaml` объединяет тип, архитектуру, полный конфиг, историю,
+`metadata.yaml` объединяет тип, архитектуру, полный конфиг, историю, схему входа `input_schema`,
 `training_state`, отчёты `validation` и `full_validation`. Оптимизатор и RNG
 не сохраняются. Пара файлов публикуется после полной записи во временный каталог.
-Старые GRU-сохранения формата v1 с manifest.json/resolved_config.yaml/model.pt
-и дополнительными файлами checkpoint по-прежнему читаются без перезаписи.
-Формат манифеста — версия 1; поддерживаемый kind — gru. Сохраняются архитектура,
-порядок признаков/таргетов, конфиг, seed и история эпох. Загружается state_dict
-через `weights_only=True`, а не произвольный объект Python.
+Поддерживается metadata версии 3 и TrainingState версии 2.
 
 ZIP содержит только `solution.py`, `model.onnx` и `deployment.json`. Модель
 экспортируется на один шаг с явным входом hidden; PyTorch и ONNX сравниваются
 с допусками float32. Распакованный callback запускается независимо, проверяются
 прогрев, сброс памяти, повторяемость и размер до 20 000 000 байт.
 В сообщении сборщика есть численная погрешность и скорость проверочного прогона.
-Это не измерение всего скрытого теста; запуск в целевой Linux-среде также
-нужно проверять отдельно. Для экспорта выбран проверенный legacy-экспортёр
-PyTorch; его предупреждение об устаревании известно.
-
-## Следующие адаптеры
-
-LSTM, tsai, CatBoost, XGBoost, LightGBM и ансамбли ещё не реализованы.
-Они будут соблюдать тот же контракт модели. Stacking располагается в
-`ensembles/`, но реализует BaseModel и выбирается через группу models/stacking.
-Конфиг ансамбля подключает версии компонентов через Hydra defaults с отдельными
-packages; параметры компонентов не копируются целиком.
-Метамодель должна обучаться на out-of-fold предсказаниях с разбиением по seq_ix.
-Официальный validation не используется для обучения метамодели.
+Полный скрытый тест и целевая Linux-среда проверяются отдельно.
+Для экспорта используется TorchScript-экспортёр PyTorch.

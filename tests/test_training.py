@@ -223,3 +223,27 @@ def test_warmup_chunk_carries_state(write_sequences):
     assert steps_at_forward[:2] == [0, 0]
     torch.testing.assert_close(calls[1][0], calls[0][1])
     assert len(updates) == len(calls) - 1
+
+
+def test_group_rejects_late_named_schema(write_sequences):
+    # Arrange
+    from hft.models.gru import GRUModel
+    from hft.utils import FEATURE_COLUMNS
+
+    batch = next(
+        iter(SequenceDataset(write_sequences(ids=(11,)), feature_columns=FEATURE_COLUMNS[:3]))
+    )
+    unnamed = replace(batch, feature_columns=None)
+    named = replace(batch, seq_ix=22)
+    reordered = replace(batch, seq_ix=33, feature_columns=tuple(reversed(batch.feature_columns)))
+    model = GRUModel(hidden_size=1, num_layers=1, input_size=3)
+    forwards = []
+    model.network.register_forward_hook(lambda *args: forwards.append(1))
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="feature"):
+        model.fit(
+            [unnamed, named, reordered],
+            training=TrainingConfig(batch_size=3, chunk_length=10000, log_every_sequences=0),
+        )
+    assert not forwards

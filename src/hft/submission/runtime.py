@@ -11,8 +11,11 @@ class PredictionModel:
     def __init__(self):
         root = Path(__file__).resolve().parent
         metadata = json.loads((root / "deployment.json").read_text(encoding="utf-8"))
-        if metadata.get("format_version") != 1:
+        if metadata.get("format_version") != 2:
             raise ValueError("unsupported deployment format")
+        self.input_size = metadata.get("input_size")
+        if type(self.input_size) is not int or self.input_size <= 0:
+            raise ValueError("invalid deployment input size")
         self.hidden_shape = (metadata["num_layers"], 1, metadata["hidden_size"])
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
@@ -36,11 +39,12 @@ class PredictionModel:
         if not 0 <= step < 20_000 or bool(data_point.need_prediction) != (step >= 99):
             raise ValueError("invalid step or warm-up flag")
         state = np.asarray(data_point.state, np.float32)
-        if state.shape != (112,) or not np.isfinite(state).all():
-            raise ValueError("expected 112 finite features")
+        if state.shape != (self.input_size,) or not np.isfinite(state).all():
+            raise ValueError(f"expected {self.input_size} finite features")
         hidden = np.zeros(self.hidden_shape, np.float32) if new_sequence else self.hidden
         prediction, next_hidden = self.session.run(
-            ["prediction", "next_hidden"], {"features": state.reshape(1, 1, 112), "hidden": hidden}
+            ["prediction", "next_hidden"],
+            {"features": state.reshape(1, 1, self.input_size), "hidden": hidden},
         )
         value = np.asarray(prediction[0, 0], np.float32)
         if (

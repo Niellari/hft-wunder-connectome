@@ -47,11 +47,15 @@ class BaseModel(ABC):
         checkpoint_dir: Path | None = None,
     ) -> Self: ...
 
+    def validate_batch(self, batch: SequenceBatch) -> None:
+        """Validates the data consumed by the shared prediction loop."""
+        batch.validate()
+
     def predict(self, data: Iterable[SequenceBatch]) -> Iterator[PredictionBatch]:
         predictor = self.create_predictor()
         seen = set()
         for batch in data:
-            batch.validate()
+            self.validate_batch(batch)
             if batch.seq_ix in seen:
                 raise ValueError("duplicate sequence ID")
             seen.add(batch.seq_ix)

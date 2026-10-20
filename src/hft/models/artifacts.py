@@ -1,4 +1,4 @@
-"""Atomic two-file PyTorch artifacts and a read-only legacy GRU loader."""
+"""Atomic two-file artifacts for registered PyTorch models."""
 
 import json
 import pickle
@@ -13,7 +13,7 @@ from omegaconf import OmegaConf
 
 from hft.models import training
 from hft.models.base import PyTorchModel
-from hft.utils import FEATURE_COLUMNS, TARGET_COLUMNS
+from hft.utils import TARGET_COLUMNS
 
 
 def save_model(
@@ -46,16 +46,21 @@ def save_model(
         if (training_state.best_epoch is None) != (best_weights is None):
             raise ValueError("best weights must match best validation state")
     if best_weights is not None:
-        _validate_best_weights(model, best_weights)
+        validate_best_weights(model, best_weights)
     path = Path(path).resolve()
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
         raise FileExistsError(f"artifact already exists: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     metadata = dict(
-        format_version=2,
+        format_version=3,
         kind=model.model_kind,
         architecture=model.architecture,
-        feature_columns=FEATURE_COLUMNS,
+        input_schema=dict(
+            input_size=model.input_size,
+            feature_columns=list(model.feature_columns)
+            if model.feature_columns is not None
+            else None,
+        ),
         target_columns=list(TARGET_COLUMNS),
         weights="weights.pt",
         resolved_config=model.resolved_config,
@@ -82,24 +87,37 @@ def save_model(
         temporary.rename(path)
 
 
-# Compatibility import; every model uses the same implementation.
-save_gru = save_model
-
-
 def load_model(path: Path) -> PyTorchModel:
-    """Loads a registered v2 model or an original v1 GRU artifact."""
+    """Loads the current format and its fixed external feature schema."""
     path = Path(path).resolve()
     if not (path / "metadata.yaml").exists():
-        return _load_legacy_gru(path)
+        raise ValueError("unsupported artifact layout: metadata.yaml is required")
     metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
     if (
         not isinstance(metadata, dict)
-        or metadata.get("format_version") != 2
-        or metadata.get("feature_columns") != FEATURE_COLUMNS
+        or metadata.get("format_version") != 3
         or metadata.get("target_columns") != list(TARGET_COLUMNS)
         or metadata.get("weights") != "weights.pt"
     ):
         raise ValueError("unsupported or incompatible artifact metadata")
+    schema = metadata.get("input_schema")
+    if not isinstance(schema, dict) or set(schema) != {"input_size", "feature_columns"}:
+        raise ValueError("invalid feature input schema")
+    width, columns = schema["input_size"], schema["feature_columns"]
+    if (
+        type(width) is not int
+        or width <= 0
+        or (
+            columns is not None
+            and (
+                not isinstance(columns, list)
+                or len(columns) != width
+                or any(not isinstance(name, str) or not name for name in columns)
+                or len(set(columns)) != len(columns)
+            )
+        )
+    ):
+        raise ValueError("invalid feature input schema")
     model_type = PyTorchModel.registry.get(metadata.get("kind"))
     if model_type is None:
         raise ValueError("unknown model kind; import its registered model class before loading")
@@ -107,6 +125,8 @@ def load_model(path: Path) -> PyTorchModel:
         raise ValueError("weights path escapes artifact directory")
     try:
         model = model_type(**metadata["architecture"])
+        model.validate_input_schema(width, columns)
+        model.feature_columns = tuple(columns) if columns is not None else None
         weights = torch.load(path / "weights.pt", map_location="cpu", weights_only=True)
         if (
             not isinstance(weights, Mapping)
@@ -131,7 +151,7 @@ def load_model(path: Path) -> PyTorchModel:
         if (state.best_epoch is None) != (best is None):
             raise ValueError("best weights must match best validation state")
         if best is not None:
-            _validate_best_weights(model, best)
+            validate_best_weights(model, best)
         model._resume_state = state
         model._resume_best_weights = best
         model._checkpoint_origin = path
@@ -139,7 +159,7 @@ def load_model(path: Path) -> PyTorchModel:
     return model
 
 
-def _validate_best_weights(model, weights: Mapping[str, torch.Tensor]) -> None:
+def validate_best_weights(model, weights: Mapping[str, torch.Tensor]) -> None:
     candidate = deepcopy(model.network).cpu()
     try:
         candidate.load_state_dict(weights)
@@ -147,70 +167,3 @@ def _validate_best_weights(model, weights: Mapping[str, torch.Tensor]) -> None:
             raise ValueError("nonfinite best model weights")
     except (RuntimeError, TypeError, KeyError, AttributeError) as error:
         raise ValueError("incompatible best model weights") from error
-
-
-def _load_legacy_gru(path: Path):
-    """Loads legacy inference artifacts and attaches continuation state when present."""
-    from .gru import GRUModel
-    from .training import EpochRecord
-
-    path = Path(path).resolve()
-    manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
-    if (
-        manifest.get("format_version") != 1
-        or manifest.get("kind") != "gru"
-        or manifest.get("feature_columns") != FEATURE_COLUMNS
-        or manifest.get("target_columns") != list(TARGET_COLUMNS)
-    ):
-        raise ValueError("unsupported or incompatible artifact manifest")
-    if manifest.get("weights") != "model.pt":
-        raise ValueError("invalid artifact weights filename")
-    weights_path = (path / "model.pt").resolve()
-    if weights_path.parent != path:
-        raise ValueError("weights path escapes artifact directory")
-    try:
-        model = GRUModel(**manifest["architecture"])
-        model.network.load_state_dict(
-            torch.load(weights_path, map_location="cpu", weights_only=True)
-        )
-    except (KeyError, TypeError, RuntimeError) as error:
-        raise ValueError("incompatible model architecture or weights") from error
-    model.network.eval()
-    model.fitted = True
-    model.selected_epoch = manifest.get("selected_epoch")
-    model.history = [EpochRecord(**v) for v in manifest.get("history", [])]
-    model.resolved_config = OmegaConf.to_container(
-        OmegaConf.load(path / "resolved_config.yaml"), resolve=True
-    )
-    model._resume_state = None
-    model._resume_best_weights = None
-    model._checkpoint_origin = None
-    model._resume_architecture = None
-    state_path = path / "training_state.json"
-    state_name = manifest.get("training_state")
-    if state_name is not None and state_name != "training_state.json":
-        raise ValueError("invalid training state filename")
-    if state_name is not None or state_path.exists():
-        if state_path.resolve().parent != path:
-            raise ValueError("training state path escapes artifact directory")
-        try:
-            state = training.TrainingState.from_dict(
-                json.loads(state_path.read_text(encoding="utf-8")), legacy_recurrent=True
-            )
-        except OSError as error:
-            raise ValueError("missing checkpoint training state") from error
-        best = None
-        if state.best_epoch is not None:
-            best_path = (path / "best_model.pt").resolve()
-            if best_path.parent != path:
-                raise ValueError("best weights path escapes artifact directory")
-            try:
-                best = torch.load(best_path, map_location="cpu", weights_only=True)
-                _validate_best_weights(model, best)
-            except (OSError, EOFError, RuntimeError, pickle.UnpicklingError) as error:
-                raise ValueError("missing or invalid best weights") from error
-        model._resume_state = state
-        model._resume_best_weights = best
-        model._checkpoint_origin = path
-        model._resume_architecture = deepcopy(model.architecture)
-    return model

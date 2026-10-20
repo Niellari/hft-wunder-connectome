@@ -420,7 +420,7 @@ def fit_recurrent_batch(
                 _logger.debug(
                     "Recurrent chunk: epoch=%d seq_ix=%s start=%d stop=%d loss=%.6g grad_norm=%.6g",
                     epoch,
-                    [batch.seq_ix for batch in batches],
+                    batches[0].seq_ix if len(batches) == 1 else [batch.seq_ix for batch in batches],
                     start,
                     stop,
                     float(loss.detach()),
@@ -468,12 +468,19 @@ def fit(
     if iter(train_data) is train_data or (val_data is not None and iter(val_data) is val_data):
         raise ValueError("training and validation sources must be re-iterable")
     for source in (train_data, val_data):
+        if source is None:
+            continue
         if isinstance(source, SequenceDataset):
-            model.validate_input_schema(len(source.feature_columns), source.feature_columns)
-    if isinstance(train_data, SequenceDataset) and model.feature_columns is None:
-        model.feature_columns = train_data.feature_columns
-        if isinstance(val_data, SequenceDataset):
-            model.validate_input_schema(len(val_data.feature_columns), val_data.feature_columns)
+            width, columns = len(source.feature_columns), source.feature_columns
+        else:
+            first = next(iter(source), None)
+            if first is None:
+                continue
+            first.validate()
+            width, columns = first.features.shape[1], first.feature_columns
+        model.validate_input_schema(width, columns)
+        if source is train_data and model.feature_columns is None and columns is not None:
+            model.feature_columns = tuple(columns)
     resume = model._resume_state
     monitoring = training.validation_every_batches > 0
     if monitoring and (not isinstance(val_data, SequenceDataset) or checkpoint_dir is None):
@@ -622,6 +629,8 @@ def fit(
             for batches in groups:
                 for batch in batches:
                     model.validate_batch(batch)
+                    if model.feature_columns is None and batch.feature_columns is not None:
+                        model.feature_columns = tuple(batch.feature_columns)
                     if batch.seq_ix in seen:
                         raise ValueError("duplicate training sequence ID")
                     seen.add(batch.seq_ix)

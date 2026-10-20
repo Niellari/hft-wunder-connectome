@@ -1,6 +1,27 @@
 import numpy as np
 
 
+def test_shared_predict_checks_named_schema(write_sequences):
+    # Arrange
+    from dataclasses import replace
+
+    import pytest
+    from test_training_monitoring import full_batch_model_type
+
+    from hft.data import SequenceDataset
+    from hft.utils import FEATURE_COLUMNS
+
+    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
+    batch = replace(batch, feature_columns=tuple(reversed(FEATURE_COLUMNS)))
+    model = full_batch_model_type()()
+    model.fitted = True
+    model.feature_columns = tuple(FEATURE_COLUMNS)
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="feature"):
+        next(model.predict([batch]))
+
+
 def test_sequence_resets_and_warmup_processed(write_sequences):
     from hft.data.datasets import SequenceDataset
     from hft.models.base import BaseModel, BasePredictor

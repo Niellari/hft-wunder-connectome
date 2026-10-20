@@ -16,7 +16,7 @@ from omegaconf import DictConfig, OmegaConf
 from hft.configuration import resolve_path
 from hft.data import SequenceDataset
 from hft.evaluation import evaluate
-from hft.models import BaseModel, TrainingConfig, load_model
+from hft.models import BaseModel, PyTorchModel, TrainingConfig, load_model
 
 
 def write_report(path: Path, report: dict):
@@ -27,7 +27,10 @@ def write_report(path: Path, report: dict):
         temporary = Path(file.name)
     try:
         temporary.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
-        os.link(temporary, path)  # Publish complete contents without replacing an existing file.
+        if os.name == "nt":
+            temporary.rename(path)  # Windows rename preserves existing destinations.
+        else:
+            os.link(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -39,6 +42,7 @@ def _dataset(cfg, split):
         resolve_path(root, cfg.data[split]),
         mask_path=resolve_path(root, mask) if mask else None,
         max_sequences=cfg.data.max_sequences,
+        feature_columns=cfg.data.get("feature_columns"),
     )
 
 
@@ -48,6 +52,7 @@ def train_from_config(cfg: DictConfig) -> Path:
     if artifact.exists() and (not artifact.is_dir() or any(artifact.iterdir())):
         raise FileExistsError(f"artifact already exists: {artifact}")
     model_config = OmegaConf.create(OmegaConf.to_container(cfg.model, resolve=True))
+    train_data = _dataset(cfg, "train")
     target = get_object(model_config["_target_"])
     owner = getattr(target, "__self__", None)
     is_model_loader = (
@@ -59,6 +64,12 @@ def train_from_config(cfg: DictConfig) -> Path:
         if not model_config.get("path"):
             raise ValueError("model.path is required for artifact loading")
         model_config.path = str(resolve_path(root, model_config.path))
+    elif isinstance(target, type) and issubclass(target, PyTorchModel):
+        width = len(train_data.feature_columns)
+        configured = model_config.get("input_size")
+        if configured is not None and configured != width:
+            raise ValueError("model input_size does not match data feature columns")
+        model_config.input_size = width
     model = instantiate(model_config)
     model.resolved_config = {**model.resolved_config, **OmegaConf.to_container(cfg, resolve=True)}
     validation_enabled = cfg.data.get("valid") is not None and cfg.data.get(
@@ -66,7 +77,7 @@ def train_from_config(cfg: DictConfig) -> Path:
     )
     checkpoint_path = cfg.outputs.get("checkpoints")
     model.fit(
-        _dataset(cfg, "train"),
+        train_data,
         val_data=_dataset(cfg, "valid") if validation_enabled else None,
         training=TrainingConfig.from_config(cfg.training),
         checkpoint_dir=resolve_path(root, checkpoint_path) if checkpoint_path else None,

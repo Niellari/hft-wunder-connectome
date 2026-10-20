@@ -4,3 +4,4 @@ valid_mask: null
 split: valid
 scoring_policy: official
 max_sequences: null
+feature_columns: null

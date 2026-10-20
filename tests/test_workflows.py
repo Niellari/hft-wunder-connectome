@@ -7,6 +7,32 @@ from pathlib import Path
 import pytest
 
 
+def test_workflow_derives_input_width(write_sequences, tmp_path):
+    # Arrange
+    from hft.configuration import compose_notebook_config
+    from hft.models import load_model
+    from hft.scripts.workflows import train_from_config
+    from hft.utils import FEATURE_COLUMNS
+
+    root = Path(__file__).resolve().parents[1]
+    data = write_sequences(ids=(11,))
+    cfg = compose_notebook_config(root / "src/hft/configs", "workflow", project_root=tmp_path)
+    cfg.data.train, cfg.data.valid = data.name, None
+    cfg.data.feature_columns = FEATURE_COLUMNS[:7]
+    cfg.model.input_size = None
+    cfg.model.hidden_size, cfg.model.num_layers = 2, 1
+    cfg.training.chunk_length = 10000
+    cfg.outputs.artifact = "custom_width"
+
+    # Act
+    path = train_from_config(cfg)
+
+    # Assert
+    model = load_model(path)
+    assert model.input_size == 7
+    assert model.feature_columns == tuple(FEATURE_COLUMNS[:7])
+
+
 def test_train_validate_evaluate_commands(write_sequences, tmp_path):
     train = write_sequences("train.parquet", ids=(11,), scored=False)
     valid = write_sequences("valid.parquet", ids=(22,))
