@@ -29,6 +29,44 @@ def test_unfitted_model_rejects_prediction():
         GRUModel().create_predictor()
 
 
+@pytest.mark.parametrize("width", [3, 7])
+def test_variable_feature_width(width):
+    # Arrange
+    from hft.models.gru import GRUModel
+
+    model = GRUModel(hidden_size=2, num_layers=1, input_size=width)
+    model.fitted = True
+    features = np.arange(width, dtype=np.float32)
+
+    # Act
+    prediction = model.create_predictor().predict_step(features)
+
+    # Assert
+    assert prediction.shape == (2,)
+    assert np.isfinite(prediction).all()
+    with pytest.raises(ValueError):
+        model.create_predictor().predict_step(np.zeros(width + 1))
+
+
+def test_recurrent_state_hooks_keep_values_and_detach():
+    # Arrange
+    from hft.models.gru import GRUNetwork
+
+    network = GRUNetwork(hidden_size=2, num_layers=1, input_size=3).double()
+    initial = network.initial_state(2)
+    _, state = network(torch.ones(2, 4, 3, dtype=torch.float64), initial)
+
+    # Act
+    detached = network.detach_state(state)
+
+    # Assert
+    assert initial.shape == (1, 2, 2)
+    assert initial.dtype == torch.float64
+    assert torch.count_nonzero(initial) == 0
+    torch.testing.assert_close(detached, state)
+    assert detached.grad_fn is None
+
+
 def test_suspended_prediction_iterator_preserves_caller_autograd(write_sequences):
     from hft.data import SequenceDataset
     from hft.models import GRUModel, TrainingConfig

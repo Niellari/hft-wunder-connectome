@@ -80,6 +80,13 @@ def lstm_model_type():
             self.lstm = torch.nn.LSTM(112, hidden_size, batch_first=True)
             self.head = torch.nn.Linear(hidden_size, 2)
 
+        def initial_state(self, batch_size):
+            zeros = next(self.parameters()).new_zeros(1, batch_size, self.lstm.hidden_size)
+            return zeros, zeros.clone()
+
+        def detach_state(self, state):
+            return tuple(value.detach() for value in state)
+
         def forward(self, features, state):
             output, state = self.lstm(features, state)
             return self.head(output), state
@@ -112,15 +119,11 @@ def lstm_model_type():
             return Predictor(self.network)
 
         def fit_batch(self, batch, *, optimizer, training, collect_predictions=True, epoch=0):
-            zeros = next(self.network.parameters()).new_zeros(
-                1, 1, self.architecture["hidden_size"]
-            )
             return training_module.fit_recurrent_batch(
                 self.network,
                 batch,
                 optimizer=optimizer,
                 training=training,
-                initial_state=(zeros, zeros.clone()),
                 collect_predictions=collect_predictions,
                 epoch=epoch,
             )

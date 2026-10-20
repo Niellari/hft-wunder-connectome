@@ -4,6 +4,43 @@ import pyarrow.parquet as pq
 import pytest
 
 
+def test_selected_view_preserves_feature_schema(write_sequences):
+    # Arrange
+    from hft.data import SequenceDataset
+
+    from hft.utils import FEATURE_COLUMNS
+
+    columns = tuple(FEATURE_COLUMNS[:3])
+    data = SequenceDataset(write_sequences(), feature_columns=columns)
+
+    # Act
+    selected = data.select([22])
+    batch = next(iter(selected))
+
+    # Assert
+    assert selected.feature_columns == columns
+    assert batch.feature_columns == columns
+    assert batch.features.shape == (20000, 3)
+    assert data.describe()["feature_columns"] == list(columns)
+
+
+def test_feature_column_order_is_checked(write_sequences):
+    # Arrange
+    from hft.data import SequenceDataset
+    from hft.models import GRUModel
+
+    model = GRUModel(hidden_size=2, num_layers=1, input_size=3)
+    from hft.utils import FEATURE_COLUMNS
+
+    model.feature_columns = tuple(FEATURE_COLUMNS[:3])
+    columns = (FEATURE_COLUMNS[1], FEATURE_COLUMNS[0], FEATURE_COLUMNS[2])
+    batch = next(iter(SequenceDataset(write_sequences(), feature_columns=columns)))
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="feature"):
+        model.validate_batch(batch)
+
+
 def test_named_feature_order_and_reiteration(write_sequences):
     from hft.data.datasets import SequenceDataset
 

@@ -8,6 +8,7 @@ import numpy as np
 import torch
 
 from hft.data.datasets import SequenceBatch
+from hft.utils import FEATURE_COLUMNS
 
 if TYPE_CHECKING:
     from .training import BatchTrainingResult, TrainingConfig
@@ -91,6 +92,8 @@ class PyTorchModel(BaseModel):
     def __init__(self, network: torch.nn.Module, architecture: dict):
         self.network = network
         self.architecture = dict(architecture)
+        self.input_size = self.architecture.get("input_size", len(FEATURE_COLUMNS))
+        self.feature_columns = None
         self.fitted = False
         self.history = []
         self.selected_epoch = None
@@ -100,6 +103,19 @@ class PyTorchModel(BaseModel):
         self._resume_best_weights = None
         self._checkpoint_origin = None
         self._resume_architecture = None
+
+    def validate_input_schema(self, input_size: int, feature_columns=None) -> None:
+        """Rejects incompatible external inputs before changing model weights."""
+        if input_size != self.input_size:
+            raise ValueError(f"expected {self.input_size} input features, received {input_size}")
+        if self.feature_columns is not None and feature_columns is not None:
+            if tuple(feature_columns) != self.feature_columns:
+                raise ValueError("feature column order differs from the model schema")
+
+    def validate_batch(self, batch: SequenceBatch) -> None:
+        """Checks finite values, input width and available column names."""
+        batch.validate()
+        self.validate_input_schema(batch.features.shape[1], batch.feature_columns)
 
     def reset_parameters(self, seed: int) -> None:
         """Resets standard layers without replacing the network or parameter objects.

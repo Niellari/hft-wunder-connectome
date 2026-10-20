@@ -359,11 +359,10 @@ def fit_recurrent_batch(
     *,
     optimizer: torch.optim.Optimizer,
     training: TrainingConfig,
-    initial_state: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
     collect_predictions: bool = True,
     epoch: int = 0,
 ) -> BatchTrainingResult:
-    """Trains causal nonoverlapping chunks, detaching tensor or LSTM-pair state."""
+    """Trains causal chunks using the network's state lifecycle methods."""
     from .progress import TrainingStatistics
 
     batch.validate()
@@ -372,7 +371,7 @@ def fit_recurrent_batch(
     device = next(network.parameters()).device
     predictions = np.empty(batch.targets.shape, np.float32) if collect_predictions else None
     statistics = TrainingStatistics()
-    hidden = initial_state
+    hidden = network.initial_state(1)
     for start in range(0, len(batch.steps), training.chunk_length):
         stop = min(start + training.chunk_length, len(batch.steps))
         x = torch.from_numpy(batch.features[start:stop].copy())[None].to(device)
@@ -405,11 +404,7 @@ def fit_recurrent_batch(
                 float(gradient_norm),
                 training.gradient_clip,
             )
-        hidden = (
-            tuple(value.detach() for value in hidden)
-            if isinstance(hidden, tuple)
-            else hidden.detach()
-        )
+        hidden = network.detach_state(hidden)
     return BatchTrainingResult(predictions, statistics)
 
 
@@ -443,6 +438,13 @@ def fit(
 
     if iter(train_data) is train_data or (val_data is not None and iter(val_data) is val_data):
         raise ValueError("training and validation sources must be re-iterable")
+    for source in (train_data, val_data):
+        if isinstance(source, SequenceDataset):
+            model.validate_input_schema(len(source.feature_columns), source.feature_columns)
+    if isinstance(train_data, SequenceDataset) and model.feature_columns is None:
+        model.feature_columns = train_data.feature_columns
+        if isinstance(val_data, SequenceDataset):
+            model.validate_input_schema(len(val_data.feature_columns), val_data.feature_columns)
     resume = model._resume_state
     monitoring = training.validation_every_batches > 0
     if monitoring and (not isinstance(val_data, SequenceDataset) or checkpoint_dir is None):
@@ -476,7 +478,9 @@ def fit(
         )
     monitor = None
     if monitoring:
-        source = SequenceDataset(val_data.path, mask_path=val_data.mask_path)
+        source = SequenceDataset(
+            val_data.path, mask_path=val_data.mask_path, feature_columns=val_data.feature_columns
+        )
         monitor = (
             source.select(resume.validation_seq_ids)
             if resume is not None
@@ -580,7 +584,7 @@ def fit(
             pending_mini = None
             epoch_data = train_data.iter_from(start_batch) if start_batch else train_data
             for batch_index, batch in enumerate(epoch_data, start=start_batch):
-                batch.validate()
+                model.validate_batch(batch)
                 if batch.seq_ix in seen:
                     raise ValueError("duplicate training sequence ID")
                 seen.add(batch.seq_ix)

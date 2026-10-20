@@ -23,12 +23,24 @@ class SequenceBatch:
     targets: np.ndarray | None
     need_prediction: np.ndarray
     is_scored: np.ndarray | None
+    feature_columns: tuple[str, ...] | None = None
 
     def validate(self):
         if not np.array_equal(self.steps, np.arange(SEQUENCE_LENGTH)):
             raise ValueError("sequence must contain ordered steps 0..19999")
-        if self.features.shape != (SEQUENCE_LENGTH, 112) or not np.isfinite(self.features).all():
-            raise ValueError("expected 20000 rows of 112 finite features")
+        if (
+            self.features.ndim != 2
+            or self.features.shape[0] != SEQUENCE_LENGTH
+            or self.features.shape[1] == 0
+            or not np.isfinite(self.features).all()
+        ):
+            raise ValueError("expected 20000 rows of finite features")
+        if self.feature_columns is not None and (
+            len(self.feature_columns) != self.features.shape[1]
+            or any(not isinstance(name, str) or not name for name in self.feature_columns)
+            or len(set(self.feature_columns)) != len(self.feature_columns)
+        ):
+            raise ValueError("invalid feature column schema")
         if self.need_prediction.dtype != np.bool_ or not np.array_equal(
             self.need_prediction, self.steps >= WARMUP
         ):
@@ -55,7 +67,18 @@ class SequenceDataset:
         mask_path: Path | None = None,
         max_sequences: int | None = None,
         seq_ids: Sequence[int] | None = None,
+        feature_columns: Sequence[str] | None = None,
     ):
+        self.feature_columns = tuple(
+            FEATURE_COLUMNS if feature_columns is None else feature_columns
+        )
+        if (
+            isinstance(feature_columns, str)
+            or not self.feature_columns
+            or any(not isinstance(name, str) or not name for name in self.feature_columns)
+            or len(set(self.feature_columns)) != len(self.feature_columns)
+        ):
+            raise ValueError("invalid feature columns")
         if max_sequences is not None and (type(max_sequences) is not int or max_sequences <= 0):
             raise ValueError("max_sequences must be a positive integer or None")
         self.path = Path(path)
@@ -74,7 +97,7 @@ class SequenceDataset:
         self._index = None
         self._index_stamp = None
 
-    def _groups(self) -> dict[int, int]:
+    def groups(self) -> dict[int, int]:
         stat = self.path.stat()
         stamp = (stat.st_size, stat.st_mtime_ns)
         if self._index is not None and self._index_stamp == stamp:
@@ -114,7 +137,7 @@ class SequenceDataset:
     @property
     def sequence_ids(self) -> tuple[int, ...]:
         """Returns selected IDs in source order, after applying the batch limit."""
-        groups = self._groups()
+        groups = self.groups()
         if self._selection is not None and not set(self._selection).issubset(groups):
             raise ValueError("selected sequence ID is absent from dataset")
         ids = tuple(seq for seq in groups if self._selection is None or seq in self._selection)
@@ -130,9 +153,13 @@ class SequenceDataset:
             A re-iterable dataset view; features are read only during traversal.
         """
         selected = SequenceDataset(
-            self.path, mask_path=self.mask_path, max_sequences=self.max_sequences, seq_ids=seq_ids
+            self.path,
+            mask_path=self.mask_path,
+            max_sequences=self.max_sequences,
+            seq_ids=seq_ids,
+            feature_columns=self.feature_columns,
         )
-        selected._index, selected._index_stamp = self._groups(), self._index_stamp
+        selected._index, selected._index_stamp = self.groups(), self._index_stamp
         selected.sequence_ids  # Validate requested IDs before reading features.
         return selected
 
@@ -156,9 +183,10 @@ class SequenceDataset:
             mtime_ns=stat.st_mtime_ns,
             schema=str(pq.ParquetFile(self.path).schema_arrow),
             index_digest=hashlib.sha256(
-                json.dumps(list(self._groups().items())).encode()
+                json.dumps(list(self.groups().items())).encode()
             ).hexdigest(),
             sequence_ids=list(ids),
+            feature_columns=list(self.feature_columns),
             max_sequences=self.max_sequences,
             mask=MaskSource(self.mask_path).describe() if self.mask_path is not None else None,
         )
@@ -173,7 +201,7 @@ class SequenceDataset:
             raise ValueError("start_batch is outside dataset")
         parquet = pq.ParquetFile(self.path)
         names = parquet.schema_arrow.names
-        required = ["seq_ix", "step_in_seq", "need_prediction", *FEATURE_COLUMNS]
+        required = ["seq_ix", "step_in_seq", "need_prediction", *self.feature_columns]
         if not set(required).issubset(names):
             raise ValueError(f"missing required columns: {sorted(set(required) - set(names))}")
         present_targets = set(TARGET_COLUMNS).intersection(names)
@@ -190,7 +218,7 @@ class SequenceDataset:
                 if set(masks.groups) != set(ids_to_read):
                     raise ValueError("external mask sequence keys do not match dataset")
         for selected_id in ids_to_read[start_batch:]:
-            group = self._groups()[selected_id]
+            group = self.groups()[selected_id]
             table = parquet.read_row_group(group, columns=columns, use_threads=True)
             ids = table["seq_ix"].to_numpy()
             if len(ids) != SEQUENCE_LENGTH or not np.all(ids == ids[0]):
@@ -198,7 +226,7 @@ class SequenceDataset:
             seq = int(ids[0])
             if seq != selected_id:
                 raise ValueError("sequence index does not match file contents")
-            features = np.column_stack([table[c].to_numpy() for c in FEATURE_COLUMNS])
+            features = np.column_stack([table[c].to_numpy() for c in self.feature_columns])
             targets = (
                 np.column_stack([table[c].to_numpy() for c in TARGET_COLUMNS])
                 if present_targets
@@ -217,6 +245,7 @@ class SequenceDataset:
                 targets.astype(np.float32) if targets is not None else None,
                 table["need_prediction"].to_numpy(),
                 scored,
+                self.feature_columns,
             )
             batch.validate()
             yield batch
