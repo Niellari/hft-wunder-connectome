@@ -10,11 +10,19 @@
 
 **Spec:** [Пересмотренная спецификация](../specs/2026-10-11-gru-validation-checkpoints-design.md), редакция 2026-10-14 по замечаниям пользователя.
 
+Текущая редакция: дополнение спецификации от 2026-10-20 одобрено пользователем.
+Для новой реализации использовать Tasks 7–9 в конце этого плана. Они заменяют
+прежние требования об одиночном fit_batch, initial_state в helper и legacy.
+Метод исполнения сохраняется: Native в этой ветке и PR #8.
+
 Статус: задачи 1–6 реализованы, проверены и опубликованы в PR #8 (2026-10-15); merge не выполнялся.
 Ветка: `feat/gru-validation-checkpoints`, worktree `wunder-connectome-gru-validation`.
 Точечное `use_threads=True` уже применено по отдельному запросу: 13 dataset tests прошли.
 
 ## Global Constraints
+
+Ниже исходные ограничения; изменения от 2026-10-20 перечислены перед Task 7
+и имеют приоритет при конфликте с историческими этапами.
 
 - Батч — один seq_ix до 20 000 строк; чанк — часть длиной chunk_length. TBPTT и train loss не менять.
 - Mini-validation: 0 до первого update, затем глобальные 1000, 2000, … через границы эпох.
@@ -504,3 +512,175 @@ uv lock --check --offline и git diff --check прошли. Большое об�
 - Final: Ruling: validation event and epoch summary may repeat metric values — they report different events and each is emitted once — cost: some textual repetition.
 - Final: Ruling: active notebook and unrelated baseline lint remain untouched — preserve running user work and task scope — cost: notebook migration and baseline cleanup remain separate.
 - Final: Ruling: retain the worktree while PR review is active and the user-owned plan edit is unstaged — avoid discarding user work — cost: checkout disk usage.
+
+## План дополнения от 2026-10-20
+
+Статус: подготовлен для ревью. Спецификация одобрена; Tasks 7–9 ещё не выполнялись.
+Прежние задачи и результаты выше сохраняются как история выполненной работы.
+
+### Global Constraints дополнения
+
+- Вход модели: внешний F, внутренний K может отличаться; производные признаки
+  вычисляются внутри forward и экспортируются вместе с сетью. Новые индикаторы
+  и автоматический отбор признаков не добавляются.
+- data.feature_columns: null использует FEATURE_COLUMNS; явный список задаёт
+  порядок чтения. model.input_size: null выводится из датасета в CLI.
+- Батч сохраняет значение из Termins.md. training.batch_size=1 по умолчанию,
+  положительное целое задаёт максимальное число батчей в группе.
+- Группа — tuple[SequenceBatch, ...]; fit_batch получает группу, helper сам
+  вызывает initial_state(B)/detach_state(state) у сети.
+- Один backward/AdamW на групповой чанк с целевыми строками. Маска train loss —
+  need_prediction; официальный WP — need_prediction & is_scored.
+- Validation на точных глобальных 0/1000/2000, для этого группа может сократиться.
+  Для логирования группы не дробятся. Checkpoint публикуется после validation.
+- Metadata format_version=3; TrainingState format_version=2; deployment version=2.
+  Чтение прежних форматов, _load_legacy_gru и save_gru удаляется.
+- Состояние оптимизатора/RNG/hidden не сохраняется. Resume с прежним batch_size
+  начинает следующую группу с новым AdamW, использует те же validation ID.
+- Только существующие src/hft модули, Google/AAA, без новых зависимостей.
+  Не менять действующий notebook/основное окружение и пользовательскую «В» в плане.
+
+### Review Focus дополнения
+
+1. Одинаковый F при переставленных именованных колонках должен дать ошибку — Task 7.
+2. Чанк без целевых строк передаёт состояние без обновления весов — Task 8.
+3. interval=1000, batch_size=32, log_every_sequences=5 сохраняют точную validation
+   и группы больше пяти батчей — Task 8.
+4. Прерывание на validation после укороченной группы восстанавливает cursor,
+   partial window и actual optimizer_steps без повторной нулевой проверки — Tasks 8–9.
+5. Преобразование F != K присутствует и в обучении, и в ONNX/submission — Tasks 7, 9.
+
+Команды ниже выполняются в этом worktree через uv без синхронизации borrowed env.
+Если uv недоступен из-за sandbox cache, использовать тот же Python напрямую
+с уже имеющимся Loguru overlay; записать точную команду и причину в ledger.
+Во всех прогонах PYTHONPATH=src, OMP_NUM_THREADS=1, MKL_NUM_THREADS=1;
+pytest -p no:cacheprovider. Новые тесты добавлять в существующие тестовые модули.
+
+### Task 7: Схема входа и методы recurrent-состояния
+
+**Files:** src/hft/data/datasets.py, models/base.py, models/gru.py,
+models/training.py; tests/test_datasets.py, test_sequence_selection.py,
+test_gru.py, test_model_contract.py, test_training.py.
+
+**Interfaces:**
+- SequenceBatch.feature_columns: tuple[str, ...] | None = None — последнее поле,
+  сохраняет прежние позиционные вызовы конструктора.
+- SequenceDataset(..., feature_columns: Sequence[str] | None = None) хранит
+  неизменяемый порядок, передаёт его в batch/select/sample/describe.
+- PyTorchModel хранит input_size и feature_columns; validate_batch(batch)
+  проверяет размер и порядок. Схема свежей модели привязывается до reset/update;
+  позиционные массивы без имён проверяются по F.
+- GRUNetwork(..., input_size: int | None = None) и GRUModel(input_size=None, ...)
+  используют len(FEATURE_COLUMNS) по умолчанию. Для F проверять type int и F>0.
+- network.initial_state(batch_size: int) -> state; network.detach_state(state)
+  -> state. forward(features, state) остаётся общей точкой вычисления признаков.
+- fit_recurrent_batch временно принимает один SequenceBatch как прежде,
+  но без initial_state; в Task 8 его вход заменяется группой.
+
+- [ ] **RED:** добавить test_variable_feature_width, test_feature_column_order,
+  test_selected_view_preserves_feature_schema, test_recurrent_state_is_carried,
+  test_lstm_state_hooks. Проверить F=3/7 и несовпадение ширины; перестановку имён;
+  zeros только в начале батча, равенство входящего state предыдущему выходящему,
+  отсутствие grad_fn после detach. LSTM-пара проверяется тестовой сетью.
+- [ ] **Run RED:** uv run --no-sync pytest tests/test_datasets.py
+  tests/test_sequence_selection.py tests/test_gru.py tests/test_model_contract.py
+  tests/test_training.py -q -p no:cacheprovider.
+  Expected: новые проверки падают на фиксированной ширине/отсутствующих hooks.
+- [ ] **Code:** развить указанные классы и helper; predictor.reset использует
+  network.initial_state(1). Убрать tensor/tuple ветвление общего training.
+  Synthetic модели и тесты привести к новому контракту без новых core-модулей.
+- [ ] **GREEN:** та же команда, Expected: все тесты проходят.
+- [ ] **Commit:** feat: support model feature schemas and recurrent state hooks.
+
+### Task 8: Групповой TBPTT, счётчики и расписание
+
+**Files:** models/base.py, models/gru.py, models/training.py, models/progress.py;
+tests/test_training.py, test_training_progress.py, test_checkpoint_state.py,
+test_training_monitoring.py, test_training_resume.py, test_model_contract.py.
+
+**Interfaces:**
+- TrainingConfig.batch_size: int = 1, positive. fit_batch(batches: tuple,
+  *, optimizer, training, collect_predictions=True, epoch=0) -> BatchTrainingResult.
+- BatchTrainingResult.predictions: tuple[np.ndarray, ...] | None;
+  statistics — одна сумма фактических обновлений группы.
+- fit_recurrent_batch(network, batches: tuple[SequenceBatch, ...], *, optimizer,
+  training, collect_predictions=True, epoch=0) -> BatchTrainingResult.
+- TrainingProgress.add_batch(batches, result) добавляет шаговые суммы один раз,
+  метрику каждого батча отдельно. next_log_batch хранит следующий порог;
+  после вывода он равен ближайшему большему кратному log_every_sequences.
+- TrainingState format_version=2 хранит next_log_batch через progress;
+  history.optimizer_steps — обязательный фактический накопленный счётчик.
+  Убрать legacy_recurrent и вывод числа шагов из формулы GRU.
+
+- [ ] **RED:** test_grouped_recurrent_training[1,2,16,32] проверяет формы [B,C,F],
+  независимый state каждого слота и updates=2 для chunk_length=10000.
+  test_group_gradient_matches_mean проверяет градиенты при равных масках и
+  неизменённых весах. test_warmup_chunk_carries_state проверяет отсутствие update
+  на прогреве. test_group_tail_uses_actual_size проверяет последнюю малую группу.
+- [ ] **RED:** test_group_stops_at_validation_boundary использует дешёвую
+  synthetic модель с 1001 батчем и batch_size=16/32; ровно 1000 до validation,
+  последний до неё размер 8. test_group_logging_keeps_group_size проверяет
+  log_every_sequences=5: вывод после 16/32, общая статистика не дублируется.
+  test_group_checkpoint_resume проверяет shortened boundary, next cursor,
+  best/ID/window/counters и отказ при изменённом batch_size.
+- [ ] **Run RED:** uv run --no-sync pytest tests/test_training.py
+  tests/test_training_progress.py tests/test_checkpoint_state.py
+  tests/test_training_monitoring.py tests/test_training_resume.py
+  tests/test_model_contract.py -q -p no:cacheprovider.
+  Expected: новые тесты падают на batch_size/одиночном fit_batch/старых counters.
+- [ ] **Code:** собирать группы в training.fit с ограничением до следующей
+  validation и конца эпохи; коллировать очередной чанк, сохранять state по слотам.
+  Обновить progress/state в соответствии с фактическими steps и порогами вывода.
+  Validation/predict сохраняют публичную выдачу отдельных PredictionBatch.
+- [ ] **GREEN:** та же команда, Expected: все тесты проходят; сравнить прежние
+  batch_size=1 cases. Удалить только legacy-проверки, противоречащие новой версии.
+- [ ] **Commit:** feat: train recurrent models on groups of full batches.
+
+### Task 9: Сохранение, workflow, экспорт и документация
+
+**Files:** models/artifacts.py, scripts/workflows.py; submission/export.py,
+builder.py, runtime.py; configs/data/connectome.yaml, configs/models/base.yaml,
+configs/training/default.yaml; действующие participant training defaults;
+AGENTS.md, Termins.md, docs/model_workflows.md, participant README/CHANGELOG;
+tests/test_artifacts.py, test_checkpoints.py, test_workflows.py, test_configuration.py,
+test_export.py, test_submission.py, test_end_to_end.py.
+
+**Interfaces:**
+- metadata.yaml format_version=3 содержит input_schema={input_size: F,
+  feature_columns: list[str] | None}, architecture и прежние отчёты/веса/state.
+  load_model проверяет схему против построенной сети. save_model/load_model
+  остаются общими, validate_best_weights получает публичное имя по PR-комментарию.
+- _dataset передаёт cfg.data.feature_columns. Свежий train_from_config получает
+  F до instantiate; null input_size заменяется F, явное несовпадение отклоняется.
+  Загрузка использует сохранённую схему. evaluate проверяет порядок колонок.
+- export_gru берёт F у модели; builder/runtime используют deployment version=2,
+  input_size=F и имена, когда они доступны. Runtime проверяет F и reshape(1,1,F).
+- Конфиги: data.feature_columns=null, model.input_size=null, training.batch_size=1.
+  Термин группы и новые методы описать в существующих документах.
+
+- [ ] **RED:** test_feature_schema_artifact_roundtrip и grouped checkpoint
+  проверяют current/best/state и два файла. test_old_artifact_is_rejected
+  проверяет отсутствие metadata/версии 1/2; прежние legacy success-тесты удалить.
+  test_workflow_derives_input_width проверяет null и явное противоречие.
+- [ ] **RED:** test_export_uses_external_input_width и
+  test_submission_with_internal_feature_transform проверяют F=7, внутренний K=9,
+  равенство PyTorch/ONNX и изолированный runtime. Synthetic трансформация
+  регистрируется в тестах, не добавляя пользовательский индикатор в продукт.
+- [ ] **Run RED:** uv run --no-sync pytest tests/test_artifacts.py
+  tests/test_checkpoints.py tests/test_workflows.py tests/test_configuration.py
+  tests/test_export.py tests/test_submission.py tests/test_end_to_end.py
+  -q -p no:cacheprovider. Expected: новый формат/ширина/export ещё не поддержаны.
+- [ ] **Code:** реализовать указанные интерфейсы, удалить legacy reader/alias
+  и неактуальные инструкции. Удалить numeric112 из общих проверок/export;
+  исходная схема соревнования в hft.utils сохраняется. Разрешить оставшиеся
+  PR-комментарии только после проверки фактически сделанных исправлений;
+  неоднозначные пожелания не подменять необоснованными изменениями контрактов.
+- [ ] **GREEN:** targeted команда выше и uv run --no-sync pytest -q
+  -p no:cacheprovider. Expected: полный набор проходит. Ruff check и format
+  --check только затронутых Python-файлов; git diff --check без ошибок.
+- [ ] **Commit/review:** один свежий независимый обзор Tasks 7–9 и затронутых
+  контрактов, один проход исправления Important/Critical с RED→GREEN; записать
+  результаты в существующий план, сохранить пользовательскую «В» вне индекса.
+- [ ] **Push:** проверить отправляемые commits/ветку и обновить тот же PR #8;
+  merge не выполнять. Итог отдельно указывает, что ускорение на реальных данных
+  и GPU не измерялось.
