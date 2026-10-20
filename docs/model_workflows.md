@@ -1,8 +1,5 @@
 # Обучение, оценка и submission
 
-GRU использует `torch.nn.GRU` и выходную голову `Linear(hidden_size, 2)`.
-Два слоя и 128 скрытых компонент — параметры v1; v2 использует 64 компоненты.
-
 ## Общий контракт
 
 `BaseModel.fit(train_data, val_data=None, training=..., checkpoint_dir=None)` обучает модель и
@@ -15,7 +12,7 @@ GRU использует `torch.nn.GRU` и выходную голову `Linear
 Собирать все предсказания большого датасета в один массив не требуется.
 
 `model.create_predictor()` создаёт независимый снимок весов и памяти.
-`predictor.predict_step(features)` принимает `(F,)` и возвращает `(2,)`;
+`predictor.predict_step(features)` принимает `(num_features,)` и возвращает `(2,)`;
 `predictor.reset()` начинает новый батч. Изменение исходной
 модели через fit не изменяет уже созданный предиктор.
 
@@ -28,7 +25,7 @@ GRU использует `torch.nn.GRU` и выходную голову `Linear
 статистикой и checkpoint. Конкретная модель создаёт сеть в `__init__`,
 описывает `forward` и реализует `fit_batch` для группы батчей.
 Recurrent-сеть определяет `initial_state(batch_size)` и `detach_state(state)`.
-Общий `fit_recurrent_batch` создаёт состояние один раз в начале группы,
+Общий `fit_recurrent_batch` создаёт состояние один раз в начале группы батчей,
 передаёт его следующему чанку и отделяет от графа градиентов. Формат состояния
 определяет сеть: например, GRU использует hidden, LSTM — hidden/cell.
 
@@ -51,28 +48,74 @@ Python, NumPy и PyTorch, включая уже инициализированн
 
 ## Признаки и группы батчей
 
-`data.feature_columns` задаёт порядок исходных колонок; `null` использует
-схему соревнования. При `model.input_size: null` CLI определяет ширину F
-из данных. Для прямого создания можно передать `GRUModel(input_size=F)`.
-Артефакт хранит ширину и доступные имена колонок в `input_schema`.
+`SequenceDataset(..., feature_columns=columns)` выбирает признаки в порядке
+списка `columns`. В notebook этот список можно подбирать обычным Python-кодом;
+у каждого эксперимента свой датасет и отдельный экземпляр модели. Train и
+validation одного эксперимента используют одинаковый список и порядок.
+
+`data.feature_columns` — необязательная настройка для CLI: `null` использует
+схему соревнования. `model.input_size` задаёт число входных признаков
+`num_features`; при `null` CLI определяет его из данных.
+Артефакт хранит число входных признаков и доступные имена колонок в `input_schema`.
 Модель проверяет их при обучении и предсказаниях.
+
+Например, в одном notebook можно сравнить 112 и 80 признаков:
+
+```python
+# columns_112 и columns_80 — подобранные в notebook списки в нужном порядке.
+train1 = SequenceDataset(train_path, feature_columns=columns_112)
+valid1 = SequenceDataset(valid_path, feature_columns=columns_112)
+train2 = SequenceDataset(train_path, feature_columns=columns_80)
+valid2 = SequenceDataset(valid_path, feature_columns=columns_80)
+
+model1 = instantiate(model_config1, input_size=len(train1.feature_columns))
+model2 = instantiate(model_config2, input_size=len(train2.feature_columns))
+model1.fit(train1, val_data=valid1, training=training)
+model2.fit(train2, val_data=valid2, training=training)
+```
+
+Оба датасета читают один train-файл, каждый — свои признаки. Изменение состава
+одного эксперимента не меняет другой. Удачные списки и настройки модели можно
+сохранить в отдельных YAML. В самостоятельном конфиге notebook список может
+лежать, например, в `features.columns`:
+
+```python
+cfg1 = OmegaConf.load("experiments/cnn_112.yaml")
+cfg2 = OmegaConf.load("experiments/cnn_80.yaml")
+train1 = SequenceDataset(train_path, feature_columns=cfg1.features.columns)
+train2 = SequenceDataset(train_path, feature_columns=cfg2.features.columns)
+```
+
+`OmegaConf.load` читает самостоятельный YAML. Для конфигов с Hydra defaults
+используйте `compose_notebook_config`, как в примере ниже. В CLI список передаётся
+через `data.feature_columns`. Отдельные файлы с данными для каждого списка
+создавать не требуется.
 
 Вычисление производных признаков размещается внутри `forward` сети и входит
 в ONNX. Например, сеть может принять 7 признаков, вычислить ещё 2 и подать
-в GRU 9; внешний вход predictor и submission остаётся ширины 7. Конкретные
+во внутренний слой 9; predictor и submission принимают вектор из 7 признаков. Конкретные
 преобразования определяет архитектура модели. Обученная модель принимает
 зафиксированную при обучении схему входа.
 
 `training.batch_size: 16` объединяет до 16 батчей для совместного обучения.
-При `chunk_length: 512` вход сети имеет форму `[16, 512, F]`; у каждого батча
-своё состояние. Один групповой чанк даёт один шаг оптимизатора. Чанк прогрева
-без обучаемых строк только обновляет состояние. Последняя группа может быть
-меньше. Значение `batch_size: 1` сохраняет обработку по одному батчу.
+При `chunk_length: 512` вход сети имеет форму `[16, 512, num_features]`; у каждого
+батча своё состояние. Совместная обработка чанков группы батчей даёт один шаг
+оптимизатора. Чанк прогрева без обучаемых строк только обновляет состояние.
+Последняя группа батчей может быть меньше заданного `batch_size`.
+Значение `batch_size: 1` сохраняет обработку по одному батчу.
 
-`log_every_sequences` задаёт порог вывода в батчах. Сообщение появляется после
-завершения группы: при группе 16 и интервале 5 — после 16, 32, 48 батчей.
-Loss и WP накапливаются по всей группе; clipping учитывается по шагам
-оптимизатора. Скорость группового обучения зависит от устройства и размера сети.
+`log_every_sequences` задаёт частоту вывода loss, WP по каждой цели, общего WP
+и диагностики градиентов. Счётчик измеряется в батчах. Сообщение появляется
+после завершения группы батчей, когда пройдено очередное кратное заданного
+значения. Статистика накапливается с предыдущего сообщения.
+
+Например, при `batch_size: 16` и `log_every_sequences: 5` вывод появляется
+после 16, 32, 48 батчей: каждая законченная группа батчей пересекает очередную
+отметку вывода. При `log_every_sequences: 80` сообщение появляется после
+каждых пяти групп батчей: на 80, 160, 240 батчах.
+
+Loss и WP объединяются по обработанным данным; clipping учитывается по шагам
+оптимизатора. Скорость обучения группами батчей зависит от устройства и размера сети.
 
 ## Validation внутри эпохи
 
@@ -92,12 +135,12 @@ outputs:
 `training.validation_every_batches` задаёт частоту **проверки качества**.
 Значение `0` отключает mini-validation, включая проверку
 перед обучением. Обычная validation в конце эпохи остаётся при переданном
-val_data. Например, при 2500 train-батчах и интервале 1000 mini-validation
+val_data. Например, при 2500 train-батчах и `validation_every_batches: 1000` mini-validation
 выполняется на счётчиках 0, 1000, 2000, а в конце эпохи — обычная validation.
 
-При chunk_length=512 группа из батчей по 20 000 строк даёт 40 шагов AdamW.
-Группа заканчивается точно на границе validation: при batch_size=16 после
-992 батчей следующая группа содержит 8, после неё выполняется проверка на 1000.
+При chunk_length=512 группа батчей по 20 000 строк даёт 40 шагов AdamW.
+Группа батчей заканчивается точно на границе validation: при batch_size=16 после
+992 батчей следующая группа батчей содержит 8, после неё выполняется проверка на 1000.
 
 В общем `hft/configs/training/default.yaml` mini-validation выключена (`0`),
 а `outputs.checkpoints=null`.
@@ -181,7 +224,7 @@ mini-validation.
 в `metadata.yaml` при сохранении checkpoint. В нём находятся позиция следующего
 батча, счётчики, конфигурация, ID validation и накопленная статистика.
 В обычном артефакте для предсказаний это поле равно `null`.
-Продолжение требует прежнего `batch_size` и начинает новую группу с нулевого
+Продолжение требует прежнего `batch_size` и начинает новую группу батчей с нулевого
 состояния. Состояние GRU между чанками не требуется хранить в checkpoint.
 
 Для вызова load через существующий Hydra workflow можно заменить cfg.model:
@@ -202,23 +245,6 @@ Workflow разрешает path относительно project_root. Архи
 hidden_size/num_layers здесь не нужны. Относительный path поддерживается для
 `load` любого подкласса BaseModel и общего `hft.models.load_model`.
 Отдельного resume_from и подготовительного helper нет.
-
-В новых YAML отсутствует validation_during_fit: путь data.valid включает
-validation, null выключает её. Положительный mini-интервал без val_data —
-ошибка. Для прямого fit передавайте val_data=None и интервал 0.
-Старый явно переданный конфиг с validation_during_fit=false workflow понимает,
-но для новых запусков используйте data.valid=null.
-
-Прежний `data.validation_during_fit` был переключателем: передавать ли
-validation в fit при сохранённом пути data.valid. Он позволял временно
-обучать без validation и затем отдельно оценить модель на этом же файле.
-Он удалён из новых YAML по согласованному упрощению: теперь
-`data.valid: data/valid.parquet` включает validation, `data.valid: null`
-выключает. Для отдельной оценки после этого нужно снова задать путь valid.
-
-Если старая notebook-ячейка обращается к cfg.data.validation_during_fit,
-при следующем запуске замените условие на проверку cfg.data.valid или передайте
-val_data явно. Действующий notebook эта задача не меняет и не перезапускает.
 
 `hft.scripts.workflows` соединяет эти операции с CLI и конфигом: разрешает
 пути относительно project_root, создаёт SequenceDataset, вызывает
@@ -262,6 +288,10 @@ uv run python -m hft.scripts.train.train --cfg job
 
 ## Пример ноутбука
 
+Это короткая проверка на одном train-батче и одном validation-батче:
+`data.max_sequences=1` ограничивает чтение для быстрой проверки запуска.
+Для обучения на всех батчах задайте `data.max_sequences=null`.
+
 ```python
 from pathlib import Path
 from hydra.utils import instantiate
@@ -285,10 +315,16 @@ cfg = compose_notebook_config(
         "training.validation_every_batches=0",
     ],
 )
-train = SequenceDataset(resolve_path(project_root, cfg.data.train), max_sequences=1,
-                        feature_columns=cfg.data.feature_columns)
-valid = SequenceDataset(resolve_path(project_root, cfg.data.valid), max_sequences=1,
-                        feature_columns=cfg.data.feature_columns)
+train = SequenceDataset(
+    resolve_path(project_root, cfg.data.train),
+    max_sequences=cfg.data.max_sequences,
+    feature_columns=cfg.data.feature_columns,
+)
+valid = SequenceDataset(
+    resolve_path(project_root, cfg.data.valid),
+    max_sequences=cfg.data.max_sequences,
+    feature_columns=cfg.data.feature_columns,
+)
 model = instantiate(cfg.model, input_size=len(train.feature_columns))
 model.fit(train, val_data=valid, training=TrainingConfig.from_config(cfg.training))
 model.save(resolve_path(project_root, cfg.outputs.artifact))
@@ -298,15 +334,15 @@ loaded = load_model(resolve_path(project_root, cfg.outputs.artifact))
 batch = next(loaded.predict(valid))
 predictions = batch.predictions
 targets = batch.sequence.targets
-report = evaluate(loaded, valid, split="valid", max_sequences=1)
+report = evaluate(loaded, valid, split="valid", max_sequences=cfg.data.max_sequences)
 report
 ```
 
 При повторном эксперименте задавайте новый `outputs.artifact`: существующий
 непустой артефакт не перезаписывается. Предсказания не обрезаются; обрезка
 до `[-2, 2]` применяется только внутри официальной метрики.
-В коротком примере mini-validation явно отключена. Для мониторинга используйте
-participant defaults и передайте `checkpoint_dir`, как в примере продолжения выше.
+В коротком примере mini-validation явно отключена. Для мониторинга задайте
+`validation_every_batches` и передайте `checkpoint_dir`, как в примере продолжения выше.
 
 ## Обучение и метрика
 
@@ -319,14 +355,12 @@ participant defaults и передайте `checkpoint_dir`, как в прим�
 
 Если validation включён, после каждой эпохи рассчитывается глобальная метрика
 и восстанавливаются веса лучшей эпохи. Без validation сохраняется последняя.
-Артефакт предназначен для инференса: продолжение состояния оптимизатора
-и early stopping пока не реализованы.
 
 ### Прогресс обучения PyTorch
 
-`training.log_every_sequences=5` выводит строку после каждых пяти полных
-батчей: один батч — одна полная последовательность `seq_ix` из 20 000 строк.
-Последний неполный интервал тоже выводится. Значение `0`
+При `batch_size=1` значение `training.log_every_sequences=5` выводит статистику
+после каждых пяти батчей. При совместном обучении вывод ждёт завершения группы
+батчей, как в примерах выше. В конце эпохи выводится оставшаяся статистика. Значение `0`
 отключает train-прогресс; validation продолжает выводиться. Настройка работает
 и в ноутбуке, и в CLI. Статистика отправляется через Loguru в стандартный
 stderr; настраивать logger для обычного запуска не требуется. Собственные
@@ -338,17 +372,15 @@ Loguru sinks можно подключить для записи в файл б�
 epoch=1/5 seq=15 | loss=0.842 wp_t0=0.091000 wp_t1=0.063000 weighted_pearson=0.077000 | grad_norm_max=8.4 clipped=30.0% | elapsed=02:15:30
 ```
 
-- `seq` — количество обработанных батчей в текущей эпохе,
-  а не идентификатор `seq_ix`.
-- `loss` — MSE по исходным таргетам за интервал с учётом числа выбранных строк.
+- `seq` — количество обработанных батчей в текущей эпохе.
+- `loss` — MSE по исходным таргетам с предыдущего сообщения с учётом числа выбранных строк.
 - `wp_t0`, `wp_t1`, `weighted_pearson` — метрика с обрезкой до `[-2, 2]`
-  по всем строкам `need_prediction` интервала. Корреляции отдельных
-  последовательностей не усредняются. Train-статистика использует прогнозы
-  из обучения, когда веса меняются, поэтому это диагностика, а не оценка
-  одной фиксированной версии модели. Маска `is_scored` применяется к validation.
-- `grad_norm_max` — максимальная общая норма градиентов до clipping за интервал.
+  по всем строкам `need_prediction`, обработанным с предыдущего сообщения.
+  Метрика накапливается совместно по батчам. Train-статистика использует прогнозы
+  из обучения, когда веса меняются. Маска `is_scored` применяется к validation.
+- `grad_norm_max` — максимальная общая норма градиентов до clipping с предыдущего сообщения.
 - `clipped` — процент обновлений весов, на которых градиенты были уменьшены;
-  это частота срабатывания clipping, а не величина уменьшения.
+  показывает частоту срабатывания clipping.
 - `elapsed` — активное время обучения в формате `HH:MM:SS`, включая
   завершённую валидацию. Оно не сбрасывается между эпохами; продолжение
   восстанавливает накопленное время без простоя после остановки.
@@ -357,8 +389,8 @@ epoch=1/5 seq=15 | loss=0.842 wp_t0=0.091000 wp_t1=0.063000 weighted_pearson=0.0
 а также статистику градиентов за эпоху,
 валидационные `valid_wp_t0`, `valid_wp_t1`, `valid_weighted_pearson`, если
 validation передан, и `best_epoch`. Для train не требуется дополнительный
-проход по данным: хранятся прогнозы только текущей последовательности
-и взвешенные моменты интервала и эпохи.
+проход по данным: хранятся прогнозы только текущей группы батчей
+и взвешенные моменты с предыдущего сообщения и начала эпохи.
 
 Для поиска всплесков градиентов можно дополнительно включить DEBUG у logger
 `hft.models.training`: сообщения содержат `seq_ix`, границы фрагмента, loss и норму
