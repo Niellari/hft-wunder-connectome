@@ -11,7 +11,7 @@
 **Spec:** [Пересмотренная спецификация](../specs/2026-10-11-gru-validation-checkpoints-design.md), редакция 2026-10-14 по замечаниям пользователя.
 
 Текущая редакция: дополнение спецификации от 2026-10-20 одобрено пользователем.
-Для новой реализации использовать Tasks 7–9 в конце этого плана. Они заменяют
+Tasks 7–9 реализованы; результаты и принятые решения находятся в конце плана. Они заменяют
 прежние требования об одиночном fit_batch, initial_state в helper и legacy.
 Метод исполнения сохраняется: Native в этой ветке и PR #8.
 
@@ -516,7 +516,7 @@ uv lock --check --offline и git diff --check прошли. Большое об�
 ## План дополнения от 2026-10-20
 
 Статус: спецификация и план одобрены пользователем 2026-10-20; Tasks 7–8
-завершены; Task 9 реализован и проверен, подготовлена отправка в PR #8. Исполнение Native.
+завершены; Task 9 реализован, проверен и опубликован в PR #8. Исполнение Native.
 Прежние задачи и результаты выше сохраняются как история выполненной работы.
 
 ### Global Constraints дополнения
@@ -682,7 +682,7 @@ test_export.py, test_submission.py, test_end_to_end.py.
 - [x] **Commit/review:** один свежий независимый обзор Tasks 7–9 и затронутых
   контрактов, один проход исправления Important/Critical с RED→GREEN; записать
   результаты в существующий план, сохранить пользовательскую «В» вне индекса.
-- [ ] **Push:** проверить отправляемые commits/ветку и обновить тот же PR #8;
+- [x] **Push:** проверить отправляемые commits/ветку и обновить тот же PR #8;
   merge не выполнять. Итог отдельно указывает, что ускорение на реальных данных
   и GPU не измерялось.
 
@@ -734,3 +734,13 @@ Minor нет. Другой сбой первого полного прогона
 - Final Ruling: later streaming errors are checked per group without exhaustive preload — bounded-memory processing — cost: earlier updates may already have occurred.
 - Final Ruling: product LSTM/export generalization/new indicators are outside scope — only opaque-state support and forward export added — cost: future architectures need adapters.
 - Final Ruling: active notebook, baseline style and user plan edit stay outside changes — preserve user work — cost: separate notebook migration and baseline cleanup.
+
+
+### Публикация дополнения
+
+Код отправлен в тот же PR #8: 4a268a7 (схема/state hooks), c685ce0
+(группы), 04b63c1 (артефакты/export и исправления ревью). GitHub подтвердил
+новый head и 54 resolved/0 unresolved; в этой редакции закрыты 30 новых
+обсуждений. Merge не выполнялся. Пользовательская «В» в исходной Task 6
+остаётся только в рабочем дереве. Scratch этой задачи удаляется после
+переноса записей проверки и решений в этот план; worktree сохранён для ревью PR.
