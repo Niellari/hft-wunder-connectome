@@ -1,19 +1,110 @@
-# Wave 6 landscape dynamics and Stage C
+# Wave 6 — динамика landscape и Stage C
 
-This compact publication is transcribed from the independently rescored Wave 6
-closure at commit `7f109b3094c69aaa3314d467e14539fad8bc9963`. The eight
-pre-registered hypothesis/control pairs are G1/G2 (profile dynamics), K1/K2
-(local regression dynamics), C1/C2 (collective/correlation organization), and
-P1/P2 (directional/trend-phase properties).
+## Проверенные запуски
 
-G1 was nominally positive against its matched control (paired 95% CI
-[+0.001466, +0.012466]); P1 had a favourable point estimate but a CI crossing
-zero. The other matched comparisons were negative or inconclusive. This is
-exploratory evidence from the reused 32-sequence dev set, not a confirmation.
+Все строки ниже завершились, имеют independent rescore с совпадением метрики и
+используют фиксированный F2-B protocol. Δ F2-B считается от 0.364161940373143.
 
-Stage C locked five F2-B combinations before fitting. The point-best
-S02+E04+P1 (0.371388) was not statistically persuasive against S02+E04;
-neither G1 nor P1 established incremental value. No reserve or protected
-holdout rows were accessed. The canonical machine-readable rows are in
-[`registry/runs.jsonl`](../../../registry/runs.jsonl); models and predictions
-remain local ignored artifacts.
+| Конфигурация | Global WP | Δ F2-B | Статус |
+| --- | ---: | ---: | --- |
+| G1 | 0.368574629156641 | +0.004412688783498 | завершён; независимый rescore совпал |
+| G1_CONTROL | 0.362301122837988 | -0.001860817535156 | завершён; независимый rescore совпал |
+| K1 | 0.358721607127891 | -0.005440333245252 | завершён; независимый rescore совпал |
+| K1_CONTROL | 0.368341633022219 | +0.004179692649076 | завершён; независимый rescore совпал |
+| C1 | 0.366636794046826 | +0.002474853673683 | завершён; независимый rescore совпал |
+| C1_CONTROL | 0.365100450066989 | +0.000938509693845 | завершён; независимый rescore совпал |
+| P1 | 0.368923446663489 | +0.004761506290346 | завершён; независимый rescore совпал |
+| P1_CONTROL | 0.361777396180511 | -0.002384544192633 | завершён; независимый rescore совпал |
+| G2 | 0.357917651926753 | -0.006244288446391 | завершён; независимый rescore совпал |
+| G2_CONTROL | 0.363676010763672 | -0.000485929609471 | завершён; независимый rescore совпал |
+| K2 | 0.365780824086270 | +0.001618883713126 | завершён; независимый rescore совпал |
+| K2_CONTROL | 0.365319781086763 | +0.001157840713620 | завершён; независимый rescore совпал |
+| C2 | 0.364378514554267 | +0.000216574181123 | завершён; независимый rescore совпал |
+| C2_CONTROL | 0.366916644566103 | +0.002754704192960 | завершён; независимый rescore совпал |
+| P2 | 0.364893945518599 | +0.000732005145456 | завершён; независимый rescore совпал |
+| P2_CONTROL | 0.365339772901264 | +0.001177832528121 | завершён; независимый rescore совпал |
+
+G1 выше matched mean/dispersion control на +0.006273506318653. Для
+содержательного вывода требовался парный bootstrap; ни одно направление не
+интерпретировалось до завершения его matched control.
+
+## Парный sequence-cluster bootstrap
+
+1 000 resample неизменяемых 32 `seq_ix`-кластеров; Δ = main − control.
+
+| Гипотеза | Δ WP | 95% CI | P(Δ > 0) |
+| --- | ---: | --- | ---: |
+| G1 | +0.006259 | [+0.001466, +0.012466] | 0.995 |
+| G2 | -0.005831 | [-0.013735, +0.001597] | 0.059 |
+| K1 | -0.009731 | [-0.019723, -0.001488] | 0.005 |
+| K2 | +0.000574 | [-0.002157, +0.003640] | 0.651 |
+| C1 | +0.001481 | [-0.003182, +0.006222] | 0.740 |
+| C2 | -0.002600 | [-0.005886, +0.000924] | 0.079 |
+| P1 | +0.007015 | [-0.000526, +0.015632] | 0.967 |
+| P2 | -0.000276 | [-0.006636, +0.004660] | 0.496 |
+
+Только G1 имеет номинальный интервал выше нуля. Восемь одновременных гипотез и
+выбор на том же dev делают его exploratory, не confirmatory. В Stage C были
+предварительно выбраны G1 и P1; reserve до него не читался.
+
+## Stage C — заранее зафиксированные комбинации
+
+До первого Stage C fit `stagec_manifest.json` зафиксировал пять комбинаций F2-B,
+исходные реализации S02/E04 activity, 512×1 024 train-строки, неизменяемые 32
+dev-последовательности и неизменный CatBoost budget. Все пять fit завершились
+с кодом 0; у каждого есть обе модели, feature и fitted-parameter manifests,
+aligned predictions и metrics; каждый prediction file independently rescored
+через `GlobalAccumulator`.
+
+| Конфигурация | Global WP | Δ F2-B |
+| --- | ---: | ---: |
+| F2-B | 0.364162 | — |
+| G1 (отдельно) | 0.368575 | +0.004413 |
+| P1 (отдельно) | 0.368923 | +0.004762 |
+| S02 (отдельно) | 0.370373 | +0.006211 |
+| E04 activity (отдельно) | 0.370756 | +0.006594 |
+| F2-B + G1 + P1 | 0.363966 | -0.000196 |
+| F2-B + S02 + E04 activity | 0.370092 | +0.005930 |
+| + G1 | 0.367545 | +0.003383 |
+| + P1 | 0.371388 | +0.007226 |
+| + G1 + P1 | 0.369750 | +0.005588 |
+
+Таблица описательная: строки не выбирались и не менялись после первого fit.
+Точечно лучшая Stage C модель — S02+E04 activity+P1, однако её incremental
+сравнение статистически неубедительно.
+
+### Парный вывод и множественность
+
+Все Δ ниже — candidate − control, 1 000 парных resample тех же 32 sequence
+clusters с точными sufficient moments `GlobalAccumulator`. Первые пять строк —
+pre-registered family Stage C; Holm применяется по ним.
+
+| Сравнение | Δ WP | 95% CI | P(Δ > 0) | Holm p |
+| --- | ---: | --- | ---: | ---: |
+| G1+P1 vs F2-B | -0.000151 | [-0.004297, +0.003334] | 0.498 | 1.000 |
+| S02+E04 vs F2-B | +0.005732 | [-0.003167, +0.017055] | 0.867 | 1.000 |
+| G1 increment over S02+E04 | -0.002569 | [-0.005598, +0.000303] | 0.042 | 0.420 |
+| P1 increment over S02+E04 | +0.001303 | [-0.003554, +0.008052] | 0.613 | 1.000 |
+| G1+P1 increment over S02+E04 | -0.000434 | [-0.006455, +0.007925] | 0.434 | 1.000 |
+| G1+P1 vs G1 increment | +0.002135 | [-0.004524, +0.009339] | 0.706 | — |
+| G1+P1 vs P1 increment | -0.001737 | [-0.004169, +0.000754] | 0.080 | — |
+
+Следовательно, G1 и P1 не показали complementary information в
+pre-registered combination test. G1 направленно ухудшает результат при
+наличии S02/E04 activity; P1 имеет благоприятную точку, но его CI пересекает
+ноль. Модель только G1+P1 тоже не имеет свидетельства выигрыша над F2-B.
+Это ограничено одним фиксированным dev и не доказывает отсутствия информации.
+
+### Решение по Stage 0 reserve
+
+Аудит reserve просмотрел 32 сохранённых manifest/ledger и не нашёл пересечения
+reserve-ID. Однако строгая независимость не доказана: исходный Wave 1 manifest
+не содержит явного поля `stage0_reserve_read: false`. Отдельно pre-locked
+финальный кандидат S02+E04+G1+P1 не выполнил dev acceptance rule против S02+E04
+(99% lower bound > 0 и two-sided bootstrap p < 0.01). Поэтому reserve parquet
+строки, features, fitting и predictions не открывались; protected holdout также
+не открывался.
+
+Долговечный machine-readable closure:
+`outputs/hft_micro/wave6_stagec_v1/stagec_statistical_closure.json` (локальный
+ignored artifact). Сводные строки опубликованы в [RESULTS.md](../../../RESULTS.md).

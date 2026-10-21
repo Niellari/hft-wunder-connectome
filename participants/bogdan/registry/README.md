@@ -1,10 +1,11 @@
-# Machine registry
+# Машиночитаемый реестр
 
-`runs.jsonl` is the canonical participant record: one compact, independently
-rescored completed run per line. `series.json` and `../RESULTS.md` are generated
-views, never separate manually maintained score tables. `series_metadata.json`
-contains only series labels, report links and interpretation limits.
+`runs.jsonl` — каноническая запись участника: по одной компактной, независимо
+пересчитанной завершённой строке на запуск. `series.json` и `../RESULTS.md` —
+генерируемые представления, а не отдельные вручную поддерживаемые таблицы
+метрик. `series_metadata.json` содержит только названия серий, ссылки на отчёты
+и ограничения интерпретации.
 
-The original twelve cross-team records remain unchanged in
+Исходные двенадцать общекомандных записей без изменения остаются в
 [`research/experiment_registry/records.jsonl`](../../../research/experiment_registry/records.jsonl).
-They are a compatibility registry, not substitutes for these individual runs.
+Это compatibility-реестр, не замена индивидуальных запусков здесь.

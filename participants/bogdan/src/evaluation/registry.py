@@ -1,4 +1,4 @@
-"""Validate the canonical run registry and render the research history."""
+"""Проверяет канонический реестр запусков и строит историю исследований."""
 
 from __future__ import annotations
 
@@ -52,55 +52,55 @@ ORIGINAL_29 = (
     "L03",
 )
 
-# Presentation labels only: scores and provenance remain exclusively in runs.jsonl.
+# Это только подписи представления: метрики и provenance хранятся в runs.jsonl.
 DESCRIPTIONS = {
-    "F0": "Raw documented channels baseline",
-    "F1": "First causal feature family",
-    "F2": "Selected causal F2 feature family",
-    "F3": "Alternative causal feature family",
-    "F4": "Alternative causal feature family",
-    "P": "F2 decomposition: P component",
-    "PD": "F2 decomposition: P+PD component",
-    "VT": "F2 decomposition: VT component",
-    "B": "F2 scaling: 512 sequences × 1,024 rows",
-    "C": "F2 scaling: 2,048 × 256",
-    "D": "F2 scaling: 512 × 4,096",
-    "E": "F2 scaling: 2,048 × 1,024",
-    "S01": "Order-statistic distribution profiles across documented groups",
-    "S02": "Concentration, top-k share and rank-gap features",
-    "S04": "Train-only latent factor projections and residuals",
-    "S07": "Side-specific quantile/tail asymmetry profiles",
-    "E01": "Causal positive/negative change-flow aggregates",
-    "E02": "Age, run-length and update-burstiness statistics",
-    "E05": "Train-scaled surprise and coincident extremes",
-    "S03": "Train-only stable co-update matching",
-    "S03_CONTROL": "Random-matching control",
-    "S05": "Partial-correlation graph features",
-    "S05_CONTROL": "Shuffled-graph control",
-    "E03": "Causal shock depletion/recovery proxy",
-    "E04": "Activity/shape disagreement proxy",
-    "E04_CONTROL": "Activity-only control",
-    "E06": "Observed-update excitation states",
-    "T01_128": "128-row causal history summaries",
-    "T01_512": "512-row causal history summaries",
-    "T01_2048": "2,048-row causal history summaries",
-    "T01_NEAR": "Near-history control",
-    "T02_EVENT": "Event-indexed causal history",
-    "T02_ROW": "Row-history control",
-    "T03_CUSUM": "CUSUM change-point state",
-    "T03_LOCAL": "Local-innovation control",
-    "T05_HAAR": "Causal Haar contrasts and energies",
-    "T05_STATS": "Rolling-statistics control",
-    "T09_RECURRENCE": "Ordinal/recurrence representation",
-    "T09_SHUFFLED_STATE": "Shuffled-state control",
-    "T06": "Bounded nonlinear causal window statistics",
-    "T04_SIGNATURE": "Depth-2 ordered signatures",
-    "T04_LEADLAG": "Lead-lag ordered cross terms",
-    "T04_CONTROL": "First-order control",
-    "T07_KERNELS": "Fixed causal dilated kernel pooling",
-    "T07_CONTROL": "Projection control",
-    "T08_MOTIFS": "Train-derived temporal motifs",
-    "T08_SHUFFLED": "Shuffled-motif control",
+    "F0": "Базовый набор документированных каналов",
+    "F1": "Первая семья причинных признаков",
+    "F2": "Выбранная семья причинных признаков F2",
+    "F3": "Альтернативная семья причинных признаков",
+    "F4": "Альтернативная семья причинных признаков",
+    "P": "Декомпозиция F2: компонент P",
+    "PD": "Декомпозиция F2: компонент P+PD",
+    "VT": "Декомпозиция F2: компонент VT",
+    "B": "Масштабирование F2: 512 последовательностей × 1 024 строки",
+    "C": "Масштабирование F2: 2 048 × 256",
+    "D": "Масштабирование F2: 512 × 4 096",
+    "E": "Масштабирование F2: 2 048 × 1 024",
+    "S01": "Профили порядковых статистик по документированным группам",
+    "S02": "Концентрация, доля top-k и ранговые разрывы",
+    "S04": "Латентные факторы, обученные только на train, и ошибки реконструкции",
+    "S07": "Квантильные и хвостовые асимметрии сторон",
+    "E01": "Причинные агрегаты положительного и отрицательного change-flow",
+    "E02": "Возраст изменений, длина серий и burstiness обновлений",
+    "E05": "Шок относительно train-масштаба и совпадающие экстремумы",
+    "S03": "Устойчивое сопоставление совместно изменяющихся каналов, обученное на train",
+    "S03_CONTROL": "Контроль со случайным сопоставлением",
+    "S05": "Признаки графа частичных корреляций",
+    "S05_CONTROL": "Контроль с перемешанным графом",
+    "E03": "Причинный proxy истощения и восстановления после шока",
+    "E04": "Proxy расхождения активности и формы состояния",
+    "E04_CONTROL": "Контроль только с активностью",
+    "E06": "Состояния затухающего возбуждения наблюдаемых обновлений",
+    "T01_128": "Причинные сводки истории длиной 128 строк",
+    "T01_512": "Причинные сводки истории длиной 512 строк",
+    "T01_2048": "Причинные сводки истории длиной 2 048 строк",
+    "T01_NEAR": "Контроль ближней истории",
+    "T02_EVENT": "История, индексированная событиями",
+    "T02_ROW": "Контроль с обычной построчной историей",
+    "T03_CUSUM": "Состояние смены режима CUSUM",
+    "T03_LOCAL": "Контроль локальной инновации",
+    "T05_HAAR": "Причинные контрасты и энергии Haar",
+    "T05_STATS": "Контроль с rolling-статистиками",
+    "T09_RECURRENCE": "Ординальное/recurrence-представление",
+    "T09_SHUFFLED_STATE": "Контроль с перемешанным состоянием",
+    "T06": "Ограниченная библиотека нелинейных причинных оконных статистик",
+    "T04_SIGNATURE": "Упорядоченные подписи второго порядка",
+    "T04_LEADLAG": "Упорядоченные cross-term lead-lag",
+    "T04_CONTROL": "Контроль первого порядка",
+    "T07_KERNELS": "Фиксированный причинный dilated kernel pooling",
+    "T07_CONTROL": "Проекционный контроль",
+    "T08_MOTIFS": "Временные мотивы, извлечённые из train",
+    "T08_SHUFFLED": "Контроль с перемешанными мотивами",
 }
 CONTROL_IDS = {
     "S03": "S03_CONTROL",
@@ -125,23 +125,23 @@ def load_runs(path: Path) -> list[dict]:
 def validate_runs(runs: list[dict]) -> None:
     ids = [run.get("experiment_id") for run in runs]
     if not runs or len(ids) != len(set(ids)):
-        raise ValueError("runs must be nonempty and use unique experiment_id values")
+        raise ValueError("реестр не должен быть пустым, а experiment_id должны быть уникальны")
     for run in runs:
         missing = REQUIRED - set(run)
         if missing:
             raise ValueError(f"{run.get('experiment_id')}: missing {sorted(missing)}")
         scores = run["scores"]
         if not isinstance(scores, dict) or not isinstance(scores.get("global_wp"), (int, float)):
-            raise ValueError(f"{run['experiment_id']}: missing Global WP")
+            raise ValueError(f"{run['experiment_id']}: отсутствует Global WP")
         for target in ("t0_wp", "t1_wp"):
             if (
                 target in scores
                 and scores[target] is not None
                 and not isinstance(scores[target], (int, float))
             ):
-                raise ValueError(f"{run['experiment_id']}: invalid {target}")
+                raise ValueError(f"{run['experiment_id']}: некорректный {target}")
         if run["status"] not in FINISHED:
-            raise ValueError(f"{run['experiment_id']}: unsupported finished status")
+            raise ValueError(f"{run['experiment_id']}: неподдерживаемый конечный status")
 
 
 def build_series(runs: list[dict], metadata: dict[str, dict]) -> list[dict]:
@@ -165,8 +165,8 @@ def build_series(runs: list[dict], metadata: dict[str, dict]) -> list[dict]:
                 "superseded_runs": len(series_runs) - len(verified),
                 "best_run": best["experiment_id"] if best else None,
                 "best_global_wp": best["scores"]["global_wp"] if best else None,
-                "conclusion": meta.get("conclusion", "See report."),
-                "limitations": meta.get("limitations", "Local protocol only."),
+                "conclusion": meta.get("conclusion", "См. отчёт."),
+                "limitations": meta.get("limitations", "Только локальный протокол."),
             }
         )
     return result
@@ -210,20 +210,25 @@ def _control(run: dict, by_hypothesis: dict[str, dict]) -> str:
 
 def _row(run: dict, by_id: dict[str, dict], by_hypothesis: dict[str, dict]) -> str:
     status = (
-        "historical; excluded"
+        "исторический; исключён"
         if run["status"] == "superseded"
-        else run.get("result_status", "verified")
+        else run.get("result_status", "проверен")
     )
     uncertainty = run.get("uncertainty") or {}
     ci = uncertainty.get("ci95")
     if ci and ci[0] > 0:
-        default = "Positive local CI; still exploratory without multiplicity/holdout confirmation."
+        default = (
+            "Локальный CI положителен; без учёта множественных проверок и holdout "
+            "это лишь exploratory-результат."
+        )
     elif ci and ci[1] < 0:
-        default = "Negative local CI versus baseline; do not promote."
+        default = "Локальный CI отрицателен относительно baseline; вариант не следует продвигать."
     elif ci:
-        default = "Point comparison is inconclusive: local CI crosses zero."
+        default = "Точечное сравнение неубедительно: локальный CI пересекает ноль."
     else:
-        default = "No paired CI was restored; descriptive fixed-dev comparison only."
+        default = (
+            "Парный CI не восстановлен; это только описательное сравнение на фиксированном dev."
+        )
     conclusion = run.get("conclusion", default)
     return (
         "| "
@@ -252,54 +257,56 @@ def render_results(runs: list[dict], series: list[dict]) -> str:
     f2b = next(run for run in runs if run["experiment_id"] == "hft-micro-f2-scaling-v1-b")
     baseline_wp = f2b["scores"]["global_wp"]
     lines = [
-        "# Alfa Connectome — HFT MICRO research history\n",
-        "## Executive summary\n",
+        "# Alfa Connectome — история исследований HFT MICRO\n",
+        "## Краткое резюме\n",
         (
-            "The task is two-target causal forecasting scored by Global Weighted Pearson. "
-            "The main comparable local protocol is `f2-b-512x1024-dev32-seed42`: "
-            "seed 42, 512 train-role sequences × 1,024 post-warm-up rows, "
-            "immutable 32-sequence dev, train-only preprocessing, and sequence-local "
-            f"causal transforms. Its operational reference is F2-B ({baseline_wp:.6f}). "
-            "No official validation or protected holdout result is published here.\n\n"
+            "Задача — причинный прогноз двух таргетов, оцениваемый Global Weighted Pearson. "
+            "Главный сопоставимый локальный протокол `f2-b-512x1024-dev32-seed42`: "
+            "seed 42, 512 train-role последовательностей × 1 024 post-warm-up строк, "
+            "неизменяемый dev из 32 последовательностей, preprocessing только на train "
+            "и sequence-local причинные преобразования. Его reference F2-B равен "
+            f"{baseline_wp:.6f}. "
+            "Официальная валидация и protected holdout здесь не публикуются.\n\n"
         ),
         (
-            "The highest observed point in the common F2-B protocol is locked Stage C "
-            "`S02+E04+P1` (0.371388), followed by E04 activity-only (0.370756) and "
-            "S02 (0.370373). Its paired interval versus S02+E04 crosses zero, so it is "
-            "not a promoted model. All scores below are independently rescored saved dev "
-            "predictions when the source closure says so. They are exploratory fixed-dev "
-            "measurements, not rankable claims across protocol IDs or a generalization result.\n\n"
+            "Лучшая наблюдаемая точка в общем протоколе F2-B — зафиксированный Stage C "
+            "`S02+E04+P1` (0.371388), далее E04 только с activity (0.370756) и S02 (0.370373). "
+            "Его парный интервал относительно S02+E04 пересекает ноль, поэтому модель не "
+            "продвигается. Все приведённые оценки — сохранённые dev predictions, независимо "
+            "пересчитанные там, где это указано в closure. Это exploratory-измерения на одном "
+            "фиксированном dev, не рейтинг между protocol_id и не доказательство обобщения.\n\n"
         ),
         (
-            "## Protocol map and evidence\n\n"
-            "| Protocol | Purpose / reference | Scope and limitation |\n"
+            "## Протоколы и сила свидетельств\n\n"
+            "| Protocol | Назначение / reference | Область сравнения и ограничение |\n"
             "|---|---|---|\n"
-            "| `feature-matrix-dev32-seed42` | Feature Matrix, decomposition and data scaling "
-            "| Earlier dev32 protocol; compare only inside this block. |\n"
-            "| `f2-b-512x1024-dev32-seed42` | F2-B reference and Waves 1–6 "
-            "| One reused immutable 32-sequence dev set; no official/holdout confirmation. |\n\n"
+            "| `feature-matrix-dev32-seed42` | Feature Matrix, декомпозиция и scaling данных "
+            "| Ранний dev32; сравнение допустимо только внутри этого блока. |\n"
+            "| `f2-b-512x1024-dev32-seed42` | Reference F2-B и Waves 1–6 "
+            "| Один повторно использованный dev из 32 последовательностей; "
+            "нет official/holdout-подтверждения. |\n\n"
         ),
         (
-            "Table columns: **Δ baseline** is the recorded delta to that row's declared "
-            "baseline. **Control / Δ to it** is only a matched design comparison; it must "
-            "not be confused with a new baseline.\n\n"
+            "В таблицах **Δ baseline** — сохранённая разность с baseline строки. "
+            "**Контроль / Δ к нему** — только matched-сравнение дизайна, а не новый baseline.\n\n"
         ),
-        "## Coverage of the original 29 hypotheses\n\n",
+        "## Покрытие исходных 29 гипотез\n\n",
         (
-            "This index is generated from the same run registry as the detailed tables below. "
-            "A hypothesis may have several implemented variants and a matched control; none "
-            "is omitted merely because its result was negative.\n\n"
+            "Этот индекс строится из того же реестра, что и подробные таблицы ниже. У одной "
+            "гипотезы может быть несколько реализаций и matched-контроль; отрицательные "
+            "результаты не исключаются.\n\n"
         ),
-        "| Original hypothesis | Completed recorded variants | Where evaluated |\n|---|---|---|\n",
+        "| Исходная гипотеза | Завершённые сохранённые варианты | Где оценивалась |\n"
+        "|---|---|---|\n",
     ]
     for hypothesis_id in ORIGINAL_29:
         matches = [run for run in runs if _matches_original(run, hypothesis_id)]
-        variants = ", ".join(f"`{run['hypothesis_id']}`" for run in matches) or "not restored"
+        variants = ", ".join(f"`{run['hypothesis_id']}`" for run in matches) or "не восстановлено"
         reports = sorted(
             {run["source"].get("report") for run in matches if run["source"].get("report")}
         )
         source = (
-            f"[detailed rows]({reports[0]})"
+            f"[подробные строки]({reports[0]})"
             if reports
             else "[Stage 0](../../research/hft_micro/PREPROCESSING_STAGE0_REPORT.md)"
         )
@@ -323,11 +330,12 @@ def render_results(runs: list[dict], series: list[dict]) -> str:
             f"## {item['title']}\n\n",
             (
                 f"{item['conclusion']} **Scope:** {item['limitations']} "
-                f"[Detailed report]({item['report']}).\n\n"
+                f"[Подробный отчёт]({item['report']}).\n\n"
             ),
             (
-                "| ID | What was tested | Global WP | Δ baseline | Control / Δ to it "
-                "| Conclusion | Evidence status | Source |\n"
+                "| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему "
+                "| Вывод | Статус свидетельств "
+                "| Источник |\n"
             ),
             "|---|---|---:|---:|---|---|---|---|\n",
         ]
@@ -335,12 +343,13 @@ def render_results(runs: list[dict], series: list[dict]) -> str:
         if historical:
             lines += [
                 (
-                    "\nHistorical invalid/superseded attempts are retained for provenance "
-                    "and excluded from canonical comparisons.\n\n"
+                    "\nИсторические invalid/superseded попытки сохранены для provenance, "
+                    "но исключены из канонических сравнений.\n\n"
                 ),
                 (
-                    "| ID | What was tested | Global WP | Δ baseline | Control / Δ to it "
-                    "| Conclusion | Evidence status | Source |\n"
+                    "| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему "
+                    "| Вывод | Статус свидетельств "
+                    "| Источник |\n"
                 ),
                 "|---|---|---:|---:|---|---|---|---|\n",
             ]

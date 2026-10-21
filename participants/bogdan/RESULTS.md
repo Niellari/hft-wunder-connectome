@@ -1,167 +1,167 @@
-# Alfa Connectome — HFT MICRO research history
-## Executive summary
-The task is two-target causal forecasting scored by Global Weighted Pearson. The main comparable local protocol is `f2-b-512x1024-dev32-seed42`: seed 42, 512 train-role sequences × 1,024 post-warm-up rows, immutable 32-sequence dev, train-only preprocessing, and sequence-local causal transforms. Its operational reference is F2-B (0.364162). No official validation or protected holdout result is published here.
+# Alfa Connectome — история исследований HFT MICRO
+## Краткое резюме
+Задача — причинный прогноз двух таргетов, оцениваемый Global Weighted Pearson. Главный сопоставимый локальный протокол `f2-b-512x1024-dev32-seed42`: seed 42, 512 train-role последовательностей × 1 024 post-warm-up строк, неизменяемый dev из 32 последовательностей, preprocessing только на train и sequence-local причинные преобразования. Его reference F2-B равен 0.364162. Официальная валидация и protected holdout здесь не публикуются.
 
-The highest observed point in the common F2-B protocol is locked Stage C `S02+E04+P1` (0.371388), followed by E04 activity-only (0.370756) and S02 (0.370373). Its paired interval versus S02+E04 crosses zero, so it is not a promoted model. All scores below are independently rescored saved dev predictions when the source closure says so. They are exploratory fixed-dev measurements, not rankable claims across protocol IDs or a generalization result.
+Лучшая наблюдаемая точка в общем протоколе F2-B — зафиксированный Stage C `S02+E04+P1` (0.371388), далее E04 только с activity (0.370756) и S02 (0.370373). Его парный интервал относительно S02+E04 пересекает ноль, поэтому модель не продвигается. Все приведённые оценки — сохранённые dev predictions, независимо пересчитанные там, где это указано в closure. Это exploratory-измерения на одном фиксированном dev, не рейтинг между protocol_id и не доказательство обобщения.
 
-## Protocol map and evidence
+## Протоколы и сила свидетельств
 
-| Protocol | Purpose / reference | Scope and limitation |
+| Protocol | Назначение / reference | Область сравнения и ограничение |
 |---|---|---|
-| `feature-matrix-dev32-seed42` | Feature Matrix, decomposition and data scaling | Earlier dev32 protocol; compare only inside this block. |
-| `f2-b-512x1024-dev32-seed42` | F2-B reference and Waves 1–6 | One reused immutable 32-sequence dev set; no official/holdout confirmation. |
+| `feature-matrix-dev32-seed42` | Feature Matrix, декомпозиция и scaling данных | Ранний dev32; сравнение допустимо только внутри этого блока. |
+| `f2-b-512x1024-dev32-seed42` | Reference F2-B и Waves 1–6 | Один повторно использованный dev из 32 последовательностей; нет official/holdout-подтверждения. |
 
-Table columns: **Δ baseline** is the recorded delta to that row's declared baseline. **Control / Δ to it** is only a matched design comparison; it must not be confused with a new baseline.
+В таблицах **Δ baseline** — сохранённая разность с baseline строки. **Контроль / Δ к нему** — только matched-сравнение дизайна, а не новый baseline.
 
-## Coverage of the original 29 hypotheses
+## Покрытие исходных 29 гипотез
 
-This index is generated from the same run registry as the detailed tables below. A hypothesis may have several implemented variants and a matched control; none is omitted merely because its result was negative.
+Этот индекс строится из того же реестра, что и подробные таблицы ниже. У одной гипотезы может быть несколько реализаций и matched-контроль; отрицательные результаты не исключаются.
 
-| Original hypothesis | Completed recorded variants | Where evaluated |
+| Исходная гипотеза | Завершённые сохранённые варианты | Где оценивалась |
 |---|---|---|
-| `S01` | `S01` | [detailed rows](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `S02` | `S02` | [detailed rows](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `S03` | `S03`, `S03_CONTROL` | [detailed rows](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `S04` | `S04` | [detailed rows](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `S05` | `S05`, `S05_CONTROL` | [detailed rows](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `S06` | `S06`, `S06_PCA` | [detailed rows](experiments/03-learned-representations/wave5-v1/README.md) |
-| `S07` | `S07` | [detailed rows](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `E01` | `E01` | [detailed rows](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `E02` | `E02` | [detailed rows](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `E03` | `E03` | [detailed rows](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `E04` | `E04`, `E04_CONTROL` | [detailed rows](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `E05` | `E05` | [detailed rows](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `E06` | `E06` | [detailed rows](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `T01` | `T01_128`, `T01_2048`, `T01_512`, `T01_NEAR` | [detailed rows](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T02` | `T02_EVENT`, `T02_ROW` | [detailed rows](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T03` | `T03_CUSUM`, `T03_LOCAL` | [detailed rows](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T04` | `T04_CONTROL`, `T04_LEADLAG`, `T04_SIGNATURE` | [detailed rows](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T05` | `T05_HAAR`, `T05_STATS` | [detailed rows](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T06` | `T06`, `T06`, `T06` | [detailed rows](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T07` | `T07_CONTROL`, `T07_KERNELS` | [detailed rows](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T08` | `T08_MOTIFS`, `T08_SHUFFLED` | [detailed rows](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T09` | `T09_RECURRENCE`, `T09_SHUFFLED_STATE` | [detailed rows](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `X01` | `X01`, `X01_SCRAMBLED` | [detailed rows](experiments/03-learned-representations/wave5-v1/README.md) |
-| `X02` | `X02`, `X02_COMPONENTS` | [detailed rows](experiments/03-learned-representations/wave5-v1/README.md) |
-| `X03` | `X03`, `X03_PCA` | [detailed rows](experiments/03-learned-representations/wave5-v1/README.md) |
-| `X04` | `X04`, `X04_STATIC` | [detailed rows](experiments/03-learned-representations/wave5-v1/README.md) |
-| `L01` | `L01`, `L01_PCA` | [detailed rows](experiments/03-learned-representations/wave5-v1/README.md) |
-| `L02` | `L02`, `L02_RANDOM` | [detailed rows](experiments/03-learned-representations/wave5-v1/README.md) |
-| `L03` | `L03`, `L03_PCA` | [detailed rows](experiments/03-learned-representations/wave5-v1/README.md) |
+| `S01` | `S01` | [подробные строки](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `S02` | `S02` | [подробные строки](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `S03` | `S03`, `S03_CONTROL` | [подробные строки](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `S04` | `S04` | [подробные строки](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `S05` | `S05`, `S05_CONTROL` | [подробные строки](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `S06` | `S06`, `S06_PCA` | [подробные строки](experiments/03-learned-representations/wave5-v1/README.md) |
+| `S07` | `S07` | [подробные строки](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `E01` | `E01` | [подробные строки](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `E02` | `E02` | [подробные строки](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `E03` | `E03` | [подробные строки](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `E04` | `E04`, `E04_CONTROL` | [подробные строки](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `E05` | `E05` | [подробные строки](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `E06` | `E06` | [подробные строки](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `T01` | `T01_128`, `T01_2048`, `T01_512`, `T01_NEAR` | [подробные строки](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T02` | `T02_EVENT`, `T02_ROW` | [подробные строки](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T03` | `T03_CUSUM`, `T03_LOCAL` | [подробные строки](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T04` | `T04_CONTROL`, `T04_LEADLAG`, `T04_SIGNATURE` | [подробные строки](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T05` | `T05_HAAR`, `T05_STATS` | [подробные строки](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T06` | `T06`, `T06`, `T06` | [подробные строки](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T07` | `T07_CONTROL`, `T07_KERNELS` | [подробные строки](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T08` | `T08_MOTIFS`, `T08_SHUFFLED` | [подробные строки](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T09` | `T09_RECURRENCE`, `T09_SHUFFLED_STATE` | [подробные строки](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `X01` | `X01`, `X01_SCRAMBLED` | [подробные строки](experiments/03-learned-representations/wave5-v1/README.md) |
+| `X02` | `X02`, `X02_COMPONENTS` | [подробные строки](experiments/03-learned-representations/wave5-v1/README.md) |
+| `X03` | `X03`, `X03_PCA` | [подробные строки](experiments/03-learned-representations/wave5-v1/README.md) |
+| `X04` | `X04`, `X04_STATIC` | [подробные строки](experiments/03-learned-representations/wave5-v1/README.md) |
+| `L01` | `L01`, `L01_PCA` | [подробные строки](experiments/03-learned-representations/wave5-v1/README.md) |
+| `L02` | `L02`, `L02_RANDOM` | [подробные строки](experiments/03-learned-representations/wave5-v1/README.md) |
+| `L03` | `L03`, `L03_PCA` | [подробные строки](experiments/03-learned-representations/wave5-v1/README.md) |
 
-## F2 decomposition
+## Декомпозиция F2
 
-VT contributed most of the measured F2 uplift. **Scope:** Local dev only; one decomposition cycle. [Detailed report](experiments/01-feature-engineering/f2-decomposition-v1/README.md).
+Наибольший измеренный вклад в улучшение F2 дал VT. **Scope:** Только локальный dev; один цикл декомпозиции. [Подробный отчёт](experiments/01-feature-engineering/f2-decomposition-v1/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
-| `P` | F2 decomposition: P component | 0.294810 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [f2-decomposition-v1](experiments/01-feature-engineering/f2-decomposition-v1/README.md) |
-| `PD` | F2 decomposition: P+PD component | 0.269786 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [f2-decomposition-v1](experiments/01-feature-engineering/f2-decomposition-v1/README.md) |
-| `VT` | F2 decomposition: VT component | 0.303173 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [f2-decomposition-v1](experiments/01-feature-engineering/f2-decomposition-v1/README.md) |
+| `P` | Декомпозиция F2: компонент P | 0.294810 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [f2-decomposition-v1](experiments/01-feature-engineering/f2-decomposition-v1/README.md) |
+| `PD` | Декомпозиция F2: компонент P+PD | 0.269786 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [f2-decomposition-v1](experiments/01-feature-engineering/f2-decomposition-v1/README.md) |
+| `VT` | Декомпозиция F2: компонент VT | 0.303173 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [f2-decomposition-v1](experiments/01-feature-engineering/f2-decomposition-v1/README.md) |
 
-## F2 scaling
+## Масштабирование F2
 
-More diverse training sequences improved B over A; denser D-B gain was inconclusive. **Scope:** Nested data budgets and one dev partition. [Detailed report](experiments/01-feature-engineering/f2-scaling-v1/README.md).
+Более разнообразные train-последовательности улучшили B относительно A; выигрыш D-B неубедителен. **Scope:** Вложенные бюджеты данных и один dev-раздел. [Подробный отчёт](experiments/01-feature-engineering/f2-scaling-v1/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
-| `B` | F2 scaling: 512 sequences × 1,024 rows | 0.364162 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [f2-scaling-v1](experiments/01-feature-engineering/f2-scaling-v1/README.md) |
-| `C` | F2 scaling: 2,048 × 256 | 0.350313 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [f2-scaling-v1](experiments/01-feature-engineering/f2-scaling-v1/README.md) |
-| `D` | F2 scaling: 512 × 4,096 | 0.368923 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [f2-scaling-v1](experiments/01-feature-engineering/f2-scaling-v1/README.md) |
-| `E` | F2 scaling: 2,048 × 1,024 | 0.354625 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [f2-scaling-v1](experiments/01-feature-engineering/f2-scaling-v1/README.md) |
+| `B` | Масштабирование F2: 512 последовательностей × 1 024 строки | 0.364162 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [f2-scaling-v1](experiments/01-feature-engineering/f2-scaling-v1/README.md) |
+| `C` | Масштабирование F2: 2 048 × 256 | 0.350313 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [f2-scaling-v1](experiments/01-feature-engineering/f2-scaling-v1/README.md) |
+| `D` | Масштабирование F2: 512 × 4 096 | 0.368923 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [f2-scaling-v1](experiments/01-feature-engineering/f2-scaling-v1/README.md) |
+| `E` | Масштабирование F2: 2 048 × 1 024 | 0.354625 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [f2-scaling-v1](experiments/01-feature-engineering/f2-scaling-v1/README.md) |
 
-## Feature Matrix v2
+## Матрица признаков v2
 
-F2 was the useful causal feature family in this matrix. **Scope:** Small fixed dev protocol; CatBoost and MLP rows are architecture-specific. [Detailed report](experiments/01-feature-engineering/feature-matrix-v2/README.md).
+В этой матрице F2 оказалась полезной причинной семьёй признаков. **Scope:** Малый фиксированный dev; строки CatBoost и MLP зависят от архитектуры. [Подробный отчёт](experiments/01-feature-engineering/feature-matrix-v2/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
-| `F0` | Raw documented channels baseline | 0.268277 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
-| `F1` | First causal feature family | 0.261509 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
-| `F2` | Selected causal F2 feature family | 0.312812 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
-| `F3` | Alternative causal feature family | 0.267270 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
-| `F4` | Alternative causal feature family | 0.271234 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
-| `F0` | Raw documented channels baseline | 0.263251 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
-| `RESUME1` | hft-micro-feature-matrix-v2-mlp-f1-resume1 | 0.261360 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
-| `F2` | Selected causal F2 feature family | 0.280029 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
-| `F3` | Alternative causal feature family | 0.268228 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
-| `F4` | Alternative causal feature family | 0.251681 | — | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `F0` | Базовый набор документированных каналов | 0.268277 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `F1` | Первая семья причинных признаков | 0.261509 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `F2` | Выбранная семья причинных признаков F2 | 0.312812 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `F3` | Альтернативная семья причинных признаков | 0.267270 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `F4` | Альтернативная семья причинных признаков | 0.271234 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `F0` | Базовый набор документированных каналов | 0.263251 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `RESUME1` | hft-micro-feature-matrix-v2-mlp-f1-resume1 | 0.261360 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `F2` | Выбранная семья причинных признаков F2 | 0.280029 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `F3` | Альтернативная семья причинных признаков | 0.268228 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
+| `F4` | Альтернативная семья причинных признаков | 0.251681 | — | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [feature-matrix-v2](experiments/01-feature-engineering/feature-matrix-v2/README.md) |
 
-## Wave 1 event features
+## Wave 1: признаки событий
 
-Point gains were bootstrap-inconclusive. **Scope:** Exploratory fixed dev comparisons. [Detailed report](experiments/01-feature-engineering/wave1-v1/README.md).
+Точечные улучшения неубедительны по bootstrap. **Scope:** Exploratory-сравнения на фиксированном dev. [Подробный отчёт](experiments/01-feature-engineering/wave1-v1/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
-| `E01` | Causal positive/negative change-flow aggregates | 0.367976 | +0.003814 | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `E02` | Age, run-length and update-burstiness statistics | 0.357843 | -0.006319 | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `E05` | Train-scaled surprise and coincident extremes | 0.365555 | +0.001393 | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `S01` | Order-statistic distribution profiles across documented groups | 0.369355 | +0.005194 | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `S02` | Concentration, top-k share and rank-gap features | 0.370373 | +0.006211 | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `S04` | Train-only latent factor projections and residuals | 0.364312 | +0.000150 | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
-| `S07` | Side-specific quantile/tail asymmetry profiles | 0.361324 | -0.002838 | — | No paired CI was restored; descriptive fixed-dev comparison only. | verified | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `E01` | Причинные агрегаты положительного и отрицательного change-flow | 0.367976 | +0.003814 | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `E02` | Возраст изменений, длина серий и burstiness обновлений | 0.357843 | -0.006319 | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `E05` | Шок относительно train-масштаба и совпадающие экстремумы | 0.365555 | +0.001393 | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `S01` | Профили порядковых статистик по документированным группам | 0.369355 | +0.005194 | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `S02` | Концентрация, доля top-k и ранговые разрывы | 0.370373 | +0.006211 | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `S04` | Латентные факторы, обученные только на train, и ошибки реконструкции | 0.364312 | +0.000150 | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
+| `S07` | Квантильные и хвостовые асимметрии сторон | 0.361324 | -0.002838 | — | Парный CI не восстановлен; это только описательное сравнение на фиксированном dev. | проверен | [wave1-v1](experiments/01-feature-engineering/wave1-v1/README.md) |
 
-## Wave 2 structural/event controls
+## Wave 2: структурные и событийные контроли
 
-Controls prevent a causal feature claim. **Scope:** Fixed dev; multiple hypotheses. [Detailed report](experiments/01-feature-engineering/wave2-v1/README.md).
+Контроли не позволяют приписать улучшение заявленной причинной идее. **Scope:** Фиксированный dev; несколько гипотез. [Подробный отчёт](experiments/01-feature-engineering/wave2-v1/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
-| `E03` | Causal shock depletion/recovery proxy | 0.367387 | +0.003140 | — | Positive local CI; still exploratory without multiplicity/holdout confirmation. | verified | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `E04` | Activity/shape disagreement proxy | 0.366503 | +0.002279 | `E04_CONTROL` (-0.004253) | Point comparison is inconclusive: local CI crosses zero. | verified | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `E04_CONTROL` | Activity-only control | 0.370756 | +0.006511 | — | Positive local CI; still exploratory without multiplicity/holdout confirmation. | verified | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `E06` | Observed-update excitation states | 0.365888 | +0.001435 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `S03` | Train-only stable co-update matching | 0.364770 | +0.000597 | `S03_CONTROL` (-0.001085) | Point comparison is inconclusive: local CI crosses zero. | verified | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `S03_CONTROL` | Random-matching control | 0.365855 | +0.001629 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `S05` | Partial-correlation graph features | 0.367137 | +0.002961 | `S05_CONTROL` (-0.000590) | Positive local CI; still exploratory without multiplicity/holdout confirmation. | verified | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
-| `S05_CONTROL` | Shuffled-graph control | 0.367727 | +0.003625 | — | Positive local CI; still exploratory without multiplicity/holdout confirmation. | verified | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `E03` | Причинный proxy истощения и восстановления после шока | 0.367387 | +0.003140 | — | Локальный CI положителен; без учёта множественных проверок и holdout это лишь exploratory-результат. | проверен | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `E04` | Proxy расхождения активности и формы состояния | 0.366503 | +0.002279 | `E04_CONTROL` (-0.004253) | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `E04_CONTROL` | Контроль только с активностью | 0.370756 | +0.006511 | — | Локальный CI положителен; без учёта множественных проверок и holdout это лишь exploratory-результат. | проверен | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `E06` | Состояния затухающего возбуждения наблюдаемых обновлений | 0.365888 | +0.001435 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `S03` | Устойчивое сопоставление совместно изменяющихся каналов, обученное на train | 0.364770 | +0.000597 | `S03_CONTROL` (-0.001085) | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `S03_CONTROL` | Контроль со случайным сопоставлением | 0.365855 | +0.001629 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `S05` | Признаки графа частичных корреляций | 0.367137 | +0.002961 | `S05_CONTROL` (-0.000590) | Локальный CI положителен; без учёта множественных проверок и holdout это лишь exploratory-результат. | проверен | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
+| `S05_CONTROL` | Контроль с перемешанным графом | 0.367727 | +0.003625 | — | Локальный CI положителен; без учёта множественных проверок и holdout это лишь exploratory-результат. | проверен | [wave2-v1](experiments/01-feature-engineering/wave2-v1/README.md) |
 
-## Wave 3 temporal representations
+## Wave 3: временные представления
 
-Far-history proposals were not established. **Scope:** No confirmed improvement over F2-B. [Detailed report](experiments/02-temporal-representations/wave3-v1/README.md).
+Предложения по дальней истории не подтверждены. **Scope:** Нет подтверждённого улучшения F2-B. [Подробный отчёт](experiments/02-temporal-representations/wave3-v1/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
-| `T01_128` | 128-row causal history summaries | 0.365120 | +0.000891 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T01_2048` | 2,048-row causal history summaries | 0.357461 | -0.006540 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T01_512` | 512-row causal history summaries | 0.356990 | -0.007373 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T01_NEAR` | Near-history control | 0.357121 | -0.007059 | — | Negative local CI versus baseline; do not promote. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T02_EVENT` | Event-indexed causal history | 0.352160 | -0.012157 | `T02_ROW` (-0.014472) | Negative local CI versus baseline; do not promote. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T02_ROW` | Row-history control | 0.366632 | +0.002508 | — | Positive local CI; still exploratory without multiplicity/holdout confirmation. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T03_CUSUM` | CUSUM change-point state | 0.355220 | -0.009034 | `T03_LOCAL` (-0.010534) | Negative local CI versus baseline; do not promote. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T03_LOCAL` | Local-innovation control | 0.365754 | +0.001437 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T05_HAAR` | Causal Haar contrasts and energies | 0.366903 | +0.002611 | `T05_STATS` (+0.002753) | Point comparison is inconclusive: local CI crosses zero. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T05_STATS` | Rolling-statistics control | 0.364150 | -0.000049 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T09_RECURRENCE` | Ordinal/recurrence representation | 0.365520 | +0.001274 | `T09_SHUFFLED_STATE` (-0.003824) | Point comparison is inconclusive: local CI crosses zero. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
-| `T09_SHUFFLED_STATE` | Shuffled-state control | 0.369344 | +0.005001 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T01_128` | Причинные сводки истории длиной 128 строк | 0.365120 | +0.000891 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T01_2048` | Причинные сводки истории длиной 2 048 строк | 0.357461 | -0.006540 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T01_512` | Причинные сводки истории длиной 512 строк | 0.356990 | -0.007373 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T01_NEAR` | Контроль ближней истории | 0.357121 | -0.007059 | — | Локальный CI отрицателен относительно baseline; вариант не следует продвигать. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T02_EVENT` | История, индексированная событиями | 0.352160 | -0.012157 | `T02_ROW` (-0.014472) | Локальный CI отрицателен относительно baseline; вариант не следует продвигать. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T02_ROW` | Контроль с обычной построчной историей | 0.366632 | +0.002508 | — | Локальный CI положителен; без учёта множественных проверок и holdout это лишь exploratory-результат. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T03_CUSUM` | Состояние смены режима CUSUM | 0.355220 | -0.009034 | `T03_LOCAL` (-0.010534) | Локальный CI отрицателен относительно baseline; вариант не следует продвигать. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T03_LOCAL` | Контроль локальной инновации | 0.365754 | +0.001437 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T05_HAAR` | Причинные контрасты и энергии Haar | 0.366903 | +0.002611 | `T05_STATS` (+0.002753) | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T05_STATS` | Контроль с rolling-статистиками | 0.364150 | -0.000049 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T09_RECURRENCE` | Ординальное/recurrence-представление | 0.365520 | +0.001274 | `T09_SHUFFLED_STATE` (-0.003824) | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
+| `T09_SHUFFLED_STATE` | Контроль с перемешанным состоянием | 0.369344 | +0.005001 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave3-v1](experiments/02-temporal-representations/wave3-v1/README.md) |
 
-## Wave 4 temporal controls
+## Wave 4: временные контроли
 
-No temporal representation was confirmed above F2-B. **Scope:** Paired controls and unadjusted local dev comparisons. [Detailed report](experiments/02-temporal-representations/wave4-v1/README.md).
+Ни одно временное представление не подтверждено выше F2-B. **Scope:** Парные контроли и нескорректированные локальные dev-сравнения. [Подробный отчёт](experiments/02-temporal-representations/wave4-v1/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
-| `T04_CONTROL` | First-order control | 0.356803 | -0.007610 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T04_LEADLAG` | Lead-lag ordered cross terms | 0.352121 | -0.011847 | — | Negative local CI versus baseline; do not promote. | verified | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T04_SIGNATURE` | Depth-2 ordered signatures | 0.364625 | +0.000379 | `T04_CONTROL` (+0.007821) | Point comparison is inconclusive: local CI crosses zero. | verified | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T06` | Bounded nonlinear causal window statistics | 0.360569 | -0.003802 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T07_CONTROL` | Projection control | 0.358942 | -0.005386 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T07_KERNELS` | Fixed causal dilated kernel pooling | 0.363875 | -0.000403 | `T07_CONTROL` (+0.004933) | Point comparison is inconclusive: local CI crosses zero. | verified | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T08_MOTIFS` | Train-derived temporal motifs | 0.355296 | -0.008750 | `T08_SHUFFLED` (-0.009468) | Negative local CI versus baseline; do not promote. | verified | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T08_SHUFFLED` | Shuffled-motif control | 0.364764 | +0.000548 | — | Point comparison is inconclusive: local CI crosses zero. | verified | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T04_CONTROL` | Контроль первого порядка | 0.356803 | -0.007610 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T04_LEADLAG` | Упорядоченные cross-term lead-lag | 0.352121 | -0.011847 | — | Локальный CI отрицателен относительно baseline; вариант не следует продвигать. | проверен | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T04_SIGNATURE` | Упорядоченные подписи второго порядка | 0.364625 | +0.000379 | `T04_CONTROL` (+0.007821) | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T06` | Ограниченная библиотека нелинейных причинных оконных статистик | 0.360569 | -0.003802 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T07_CONTROL` | Проекционный контроль | 0.358942 | -0.005386 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T07_KERNELS` | Фиксированный причинный dilated kernel pooling | 0.363875 | -0.000403 | `T07_CONTROL` (+0.004933) | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T08_MOTIFS` | Временные мотивы, извлечённые из train | 0.355296 | -0.008750 | `T08_SHUFFLED` (-0.009468) | Локальный CI отрицателен относительно baseline; вариант не следует продвигать. | проверен | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T08_SHUFFLED` | Контроль с перемешанными мотивами | 0.364764 | +0.000548 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | проверен | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
 
-Historical invalid/superseded attempts are retained for provenance and excluded from canonical comparisons.
+Исторические invalid/superseded попытки сохранены для provenance, но исключены из канонических сравнений.
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
-| `T06` | Bounded nonlinear causal window statistics | 0.359533 | -0.004852 | — | Point comparison is inconclusive: local CI crosses zero. | historical; excluded | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
-| `T06` | Bounded nonlinear causal window statistics | 0.353238 | -0.010923 | — | Negative local CI versus baseline; do not promote. | historical; excluded | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T06` | Ограниченная библиотека нелинейных причинных оконных статистик | 0.359533 | -0.004852 | — | Точечное сравнение неубедительно: локальный CI пересекает ноль. | исторический; исключён | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
+| `T06` | Ограниченная библиотека нелинейных причинных оконных статистик | 0.353238 | -0.010923 | — | Локальный CI отрицателен относительно baseline; вариант не следует продвигать. | исторический; исключён | [wave4-v1](experiments/02-temporal-representations/wave4-v1/README.md) |
 
-## Wave 5 learned and deterministic representations
+## Wave 5: learned и детерминированные представления
 
-Sixteen completed configurations have independently rescored predictions; no representation advantage survived the reported family-wise caution. **Scope:** One reused dev split and post-selection; target-wise WP was not restored in the compact closure ledger. [Detailed report](experiments/03-learned-representations/wave5-v1/README.md).
+У 16 завершённых конфигураций predictions пересчитаны независимо; ни одно преимущество представления не выдержало заявленной семейной осторожности. **Scope:** Один повторно использованный dev и post-selection; target-wise WP в компактном closure ledger не восстановлен. [Подробный отчёт](experiments/03-learned-representations/wave5-v1/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
 | `X01` | Multi-lag cross-group change interactions | 0.363526 | -0.000636 | `X01_SCRAMBLED` (+0.000372) | Matched scrambling contrast is inconclusive. | verified; target-wise WP not restored in compact closure | [wave5-v1](experiments/03-learned-representations/wave5-v1/README.md) |
 | `X01_SCRAMBLED` | Scrambled lag-order control for X01 | 0.363154 | -0.001008 | — | Control member; no standalone causal claim. | verified; target-wise WP not restored in compact closure | [wave5-v1](experiments/03-learned-representations/wave5-v1/README.md) |
@@ -180,11 +180,11 @@ Sixteen completed configurations have independently rescored predictions; no rep
 | `L02` | Causal contrastive Conv-128 encoder | 0.361195 | -0.002967 | `L02_RANDOM` (+0.001854) | Weak directional edge over random, but below F2-B and inconclusive. | verified; target-wise WP not restored in compact closure | [wave5-v1](experiments/03-learned-representations/wave5-v1/README.md) |
 | `L02_RANDOM` | Frozen-random control for L02 | 0.359342 | -0.004820 | — | Control member; no standalone causal claim. | verified; target-wise WP not restored in compact closure | [wave5-v1](experiments/03-learned-representations/wave5-v1/README.md) |
 
-## Wave 6 landscape dynamics
+## Wave 6: динамика landscape
 
-G1 is nominally positive against its control and P1 is a secondary point candidate; both remain exploratory. **Scope:** Eight hypothesis tests on the same reused dev; no reserve access. [Detailed report](experiments/04-modeling/wave6-v1/README.md).
+G1 номинально положителен против контроля, P1 — вторичный точечный кандидат; оба результата exploratory. **Scope:** Восемь гипотез на том же dev; reserve не читался. [Подробный отчёт](experiments/04-modeling/wave6-v1/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
 | `G1` | Causal groupwise quantile-profile shape changes | 0.368575 | +0.004413 | `G1_CONTROL` (+0.006259) | Nominally positive versus matched control; exploratory only. | independently rescored; paired CI recorded | [wave6-v1](experiments/04-modeling/wave6-v1/README.md) |
 | `G2` | Causal profile displacement/deformation distance | 0.357918 | -0.006244 | `G2_CONTROL` (-0.005831) | Directionally worse than matched control. | independently rescored; paired CI recorded | [wave6-v1](experiments/04-modeling/wave6-v1/README.md) |
@@ -195,11 +195,11 @@ G1 is nominally positive against its control and P1 is a secondary point candida
 | `P1` | Displacement-to-path directional efficiency | 0.368923 | +0.004762 | `P1_CONTROL` (+0.007015) | Favourable point estimate, but matched CI crosses zero. | independently rescored; paired CI recorded | [wave6-v1](experiments/04-modeling/wave6-v1/README.md) |
 | `P2` | Causal trend-phase age and stability change | 0.364894 | +0.000732 | `P2_CONTROL` (-0.000276) | Matched comparison is inconclusive. | independently rescored; paired CI recorded | [wave6-v1](experiments/04-modeling/wave6-v1/README.md) |
 
-## Wave 6 Stage C locked combinations
+## Wave 6 Stage C: зафиксированные комбинации
 
-Pre-locked combinations did not establish incremental G1 or P1 value beyond S02+E04 activity. **Scope:** One fixed dev split; all reserve/holdout access remained prohibited. [Detailed report](experiments/04-modeling/wave6-v1/README.md).
+Предварительно зафиксированные комбинации не установили добавочную ценность G1 или P1 сверх активности S02+E04. **Scope:** Один фиксированный dev; любой доступ к reserve/holdout был запрещён. [Подробный отчёт](experiments/04-modeling/wave6-v1/README.md).
 
-| ID | What was tested | Global WP | Δ baseline | Control / Δ to it | Conclusion | Evidence status | Source |
+| ID | Что проверялось | Global WP | Δ baseline | Контроль / Δ к нему | Вывод | Статус свидетельств | Источник |
 |---|---|---:|---:|---|---|---|---|
 | `STAGEC_G1_P1` | Locked G1+P1 combination over F2-B | 0.363966 | -0.000196 | — | No evidence of gain over F2-B. | independently rescored Stage C | [wave6-stagec-v1](experiments/04-modeling/wave6-v1/README.md) |
 | `STAGEC_S02_E04` | Locked older S02+E04 activity combination | 0.370092 | +0.005930 | — | Positive point estimate; paired interval crosses zero. | independently rescored Stage C | [wave6-stagec-v1](experiments/04-modeling/wave6-v1/README.md) |

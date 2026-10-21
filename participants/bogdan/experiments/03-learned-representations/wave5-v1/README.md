@@ -1,19 +1,118 @@
-# Wave 5 closure
+# Wave 5 — полное научное закрытие
 
-This compact publication is transcribed from the independently rescored Wave 5
-closure at commit `7f109b3094c69aaa3314d467e14539fad8bc9963`. It covers sixteen
-completed configurations on F2-B: deterministic X01–X04/L03 paths plus S06,
-L01 and L02 encoder paths and their declared controls. Every listed result had
-saved models, aligned dev predictions, metrics and exact independent
-`GlobalAccumulator` rescore at closure.
+## Протокол и статус результатов
 
-The largest point estimate was X03_PCA (Global WP 0.369101), but its selected
-status and the paired family-wise interval prevent a promotion claim. X04's
-dynamic-versus-static contrast was suggestive but not robust; S06 and L01 did
-not beat their PCA controls; L02 was below F2-B and inconclusive over frozen
-random. The corrected X03 retry and isolated L01 retry are the only valid
-versions; earlier X03 and L01 attempts are excluded, not treated as results.
+Wave 5 закрыта: 16 запланированных конфигураций сверены с сохранёнными
+manifest, моделями, aligned `dev_predictions.npz`, `metrics.json` и независимым
+пересчётом `GlobalAccumulator`. Все используют зафиксированный F2 scaling-B
+protocol (`seed=42`, 512 × 1 024 train-строк, неизменяемый dev из 32
+последовательностей); protected holdout не читался. Прогнозы F2-B доступны,
+поэтому сравнение действительно парное на уровне кластеров-последовательностей.
 
-The canonical machine-readable rows are in
-[`registry/runs.jsonl`](../../../registry/runs.jsonl). Models and aligned NPZ
-predictions remain local ignored artifacts and are intentionally not published.
+`X03` — исправленный retry `wave5_v1_x03_retry`; прежняя численно некорректная
+попытка с soft assignment не является результатом. `L01` — изолированный retry
+`wave5_v1_l01_retry`; его первая попытка завершилась CatBoost с кодом
+`-1073741819`, поскольку законченный PyTorch encoder удерживал память CUDA
+allocator. Эти superseded попытки не входят в 16.
+
+Для всех строк ниже на момент closure имелись модель, aligned predictions,
+metrics и точное совпадение независимого rescore. Для learned вариантов также
+сохранены состояние encoder/control и train/dev representations. `✓` означает
+наличие обязательных артефактов.
+
+## Полное сравнение 16/16
+
+F2-B Global WP = **0.364161940373143**. Δ control — кандидат минус matched
+control; тире отмечает сам control.
+
+| Конфигурация | Global WP | Δ F2-B | Δ matched control | Статус | Артефакты |
+| --- | ---: | ---: | ---: | --- | --- |
+| X01 | 0.363525670296 | -0.000636270077 | +0.000371544114 vs X01_SCRAMBLED | проверен | ✓ |
+| X01_SCRAMBLED | 0.363154126182 | -0.001007814192 | — control | проверен | ✓ |
+| X02 | 0.365987003950 | +0.001825063577 | -0.002576152743 vs X02_COMPONENTS | проверен | ✓ |
+| X02_COMPONENTS | 0.368563156693 | +0.004401216320 | — control | проверен | ✓ |
+| X03 (исправленный retry) | 0.358290048905 | -0.005871891468 | -0.010811040495 vs X03_PCA | проверен | ✓ |
+| X03_PCA | 0.369101089400 | +0.004939149027 | — control; наибольшая точка | проверен | ✓ |
+| X04 | 0.359766767721 | -0.004395172652 | +0.007217909178 vs X04_STATIC | проверен | ✓ |
+| X04_STATIC | 0.352548858543 | -0.011613081830 | — control | проверен | ✓ |
+| L03 | 0.364451812690 | +0.000289872317 | -0.004537002558 vs L03_PCA | проверен | ✓ |
+| L03_PCA | 0.368988815248 | +0.004826874875 | — control | проверен | ✓ |
+| S06 | 0.365066694077 | +0.000904753704 | -0.001705559790 vs S06_PCA | проверен | ✓ |
+| S06_PCA | 0.366772253867 | +0.002610313494 | — control | проверен | ✓ |
+| L01 (изолированный retry) | 0.365470886075 | +0.001308945702 | -0.000764645569 vs L01_PCA | проверен | ✓ |
+| L01_PCA | 0.366235531644 | +0.002073591271 | — control | проверен | ✓ |
+| L02 | 0.361195394067 | -0.002966546306 | +0.001853506575 vs L02_RANDOM | проверен | ✓ |
+| L02_RANDOM | 0.359341887493 | -0.004820052881 | — control | проверен | ✓ |
+
+Машиночитаемое сопоставление run и проверка артефактов находятся в
+`outputs/hft_micro/wave5_v1/wave5_closure.json` (локальный ignored artifact).
+
+## Парный sequence-cluster bootstrap
+
+Для каждого сравнения bootstrap 10 000 раз с seed 42 выбирал с возвращением
+**32 неизменяемых `seq_ix` dev-кластера**. Он заново вычислял Global WP по
+взвешенным достаточным моментам для совместно выбранных candidate/control
+predictions, сохраняя зависимость строк внутри фрагмента и парность прогнозов.
+Δ — кандидат минус baseline/control.
+
+| Сравнение | Δ WP | 95% CI | P(Δ > 0) | Bonferroni CI для 9 сравнений | Прочтение |
+| --- | ---: | --- | ---: | --- | --- |
+| X01 − X01_SCRAMBLED | +0.0003715 | [-0.0002262, +0.0009994] | 0.8810 | [-0.0004792, +0.0012565] | неубедительно |
+| X02 − X02_COMPONENTS | -0.0025762 | [-0.0137812, +0.0056033] | 0.3679 | [-0.0193466, +0.0082710] | неубедительно |
+| X03 − X03_PCA | -0.0108110 | [-0.0236993, -0.0016056] | 0.0050 | [-0.0297506, +0.0003527] | номинально в пользу PCA, но не family-wise robust |
+| X04 − X04_STATIC | +0.0072179 | [-0.0019485, +0.0186689] | 0.9256 | [-0.0052004, +0.0240586] | намёк, но неустойчиво |
+| L03 − L03_PCA | -0.0045370 | [-0.0081451, -0.0011294] | 0.0053 | [-0.0096425, +0.0004368] | номинально в пользу PCA, но не family-wise robust |
+| S06 − S06_PCA | -0.0017056 | [-0.0098373, +0.0051252] | 0.3725 | [-0.0137307, +0.0071169] | неубедительно |
+| L01 − L01_PCA | -0.0007646 | [-0.0048362, +0.0039914] | 0.3535 | [-0.0064341, +0.0062597] | неубедительно |
+| L02 − L02_RANDOM | +0.0018535 | [-0.0051290, +0.0104910] | 0.6175 | [-0.0071483, +0.0142224] | неубедительно |
+| X03_PCA − F2-B | +0.0049391 | [-0.0005125, +0.0120896] | 0.9541 | [-0.0018598, +0.0154075] | перспективно, но неустойчиво |
+
+Bonferroni-интервалы консервативно покрывают восемь matched-сравнений и
+сравнение с F2-B. Важнее, что выбор X03_PCA после просмотра 16 запусков создаёт
+winner-selection bias, который эта поправка не устраняет. Никакая строка не
+является claim обобщения: отбор проходил на одном dev. До продвижения нужен
+новый locked validation split.
+
+## Чтение исследовательских гипотез
+
+**S06 — masked DeepSets.** S06 на +0.000905 выше F2-B, но на -0.001706 ниже
+PCA-control (P положительной разности 0.373; CI пересекает ноль). Данные не
+поддерживают преимущество learned representation над PCA-control и не
+доказывают вред encoder: 32 кластера оставляют широкий интервал.
+
+**L01 — causal next-feature Conv-64.** Валидный retry на +0.001309 выше F2-B,
+но на -0.000765 ниже temporal PCA (P 0.354; CI пересекает ноль). Для данного
+capacity/training schedule нет подтверждённой добавочной пользы SSL objective.
+Исправленный lifecycle памяти сделал результат валидным, но не изменил вывод.
+
+**L02 — causal contrastive Conv-128.** L02 на +0.001854 выше frozen-random, но
+его CI пересекает ноль, а P равно 0.618; он на -0.002967 ниже F2-B. Это слабый
+направленный признак, что contrastive structure может превосходить random
+features, но не свидетельство полезного production representation.
+
+## Решение для следующей волны
+
+Развивать лишь с заранее зарегистрированным новым validation split: PCA paths
+X03_PCA и L03_PCA (лучшие absolute WP, но не «победители») и механизм
+dynamic-versus-static X04 как ограниченную, достаточно мощную гипотезу.
+
+Отложить расширение S06 и L01, поскольку они не лучше PCA-control; L02 — как
+lead model, поскольку он ниже F2-B и не имеет устойчивого преимущества над
+random; исходные X03 и L03, поскольку они направленно хуже PCA controls.
+
+Перед приписыванием выигрыша representation learning нужно проверять: конечное
+и коррелированное число dev-фрагментов, post-selection из 16 runs, использование
+CatBoost геометрии PCA вместо семантики encoder, mismatch objective/capacity/
+augmentation и target-level trade-off, скрытый aggregate WP. Wave 6 должна
+предварительно сузить набор кандидатов и использовать свежую sequence-level
+валидацию; этот отчёт её не запускает.
+
+## Долговечные записи
+
+- Closure evidence: `outputs/hft_micro/wave5_v1/wave5_closure.json`.
+- Continuity ledger: `research/hft_micro/wave5_ledger.json`.
+- Deterministic launcher logs: `outputs/hft_micro/wave5_v1/controller`.
+- Логи валидного L01 retry: `outputs/hft_micro/wave5_v1/controller/l01-retry1-20261019.*`.
+
+Крупные artifacts намеренно исключены из Git. Численные строки для сравнения
+публикуются также в [RESULTS.md](../../../RESULTS.md).
