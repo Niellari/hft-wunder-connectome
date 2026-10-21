@@ -4,7 +4,7 @@
 
 The participant-owned HFT MICRO research history on `bogdanchik` starts in
 [participants/bogdan/README.md](participants/bogdan/README.md). Original report
-and runner URLs remain in [research/hft_micro/README.md](research/hft_micro/README.md);
+and runner URLs remain in [Bogdan HFT MICRO materials](participants/bogdan/research/hft_micro/README.md);
 the cross-team compatibility records remain in
 [research/experiment_registry/records.jsonl](research/experiment_registry/records.jsonl).
 

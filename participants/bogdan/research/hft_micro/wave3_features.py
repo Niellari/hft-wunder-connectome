@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
-from research.hft_micro.run_feature_matrix import PRICE_GROUPS, VOLUME_GROUPS
+from participants.bogdan.research.hft_micro.run_feature_matrix import PRICE_GROUPS, VOLUME_GROUPS
 CHANNELS=tuple(PRICE_GROUPS)+tuple(VOLUME_GROUPS)
 WAVE3=("T01_128","T01_512","T01_2048","T01_NEAR","T02_EVENT","T02_ROW","T03_CUSUM","T03_LOCAL","T05_HAAR","T05_STATS","T06_NONLINEAR","T09_RECURRENCE","T09_SHUFFLED_STATE")
 

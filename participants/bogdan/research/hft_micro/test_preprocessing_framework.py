@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from research.hft_micro.preprocessing_framework import SequenceContext, causal_prefix_check, sequence_reset_check
+from participants.bogdan.research.hft_micro.preprocessing_framework import SequenceContext, causal_prefix_check, sequence_reset_check
 
 
 class CausalDifference:

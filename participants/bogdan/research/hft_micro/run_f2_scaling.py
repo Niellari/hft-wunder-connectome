@@ -14,8 +14,8 @@ import psutil
 import pyarrow.parquet as pq
 
 from hft.utils import TARGET_COLUMNS, WARMUP
-from research.hft_micro.run_f2_decomposition import artifact_score
-from research.hft_micro.run_feature_matrix import (
+from participants.bogdan.research.hft_micro.run_f2_decomposition import artifact_score
+from participants.bogdan.research.hft_micro.run_feature_matrix import (
     SEED, SEQUENCE_LENGTH, FeatureParameters, MatrixData, dump_json, feature_schema,
     gpu_memory_mib, read_mapping, read_sequence, run_catboost, stable_order, transform,
 )
@@ -225,7 +225,7 @@ def bootstrap_global_difference(baseline: dict[str, np.ndarray], candidate: dict
 
 
 def artifact_score_from_arrays(arrays: dict[str, np.ndarray]) -> dict[str, object]:
-    from research.hft_micro.run_feature_matrix import exact_score
+    from participants.bogdan.research.hft_micro.run_feature_matrix import exact_score
     return exact_score(arrays["seq_ix"], arrays["step_in_seq"], arrays["targets"], arrays["predictions"])
 
 

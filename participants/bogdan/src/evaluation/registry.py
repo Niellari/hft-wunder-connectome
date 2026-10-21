@@ -308,7 +308,7 @@ def render_results(runs: list[dict], series: list[dict]) -> str:
         source = (
             f"[подробные строки]({reports[0]})"
             if reports
-            else "[Stage 0](../../research/hft_micro/PREPROCESSING_STAGE0_REPORT.md)"
+            else "[Stage 0](research/hft_micro/PREPROCESSING_STAGE0_REPORT.md)"
         )
         lines.append(f"| `{hypothesis_id}` | {variants} | {source} |\n")
     lines.append("\n")

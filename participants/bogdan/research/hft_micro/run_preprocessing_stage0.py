@@ -12,7 +12,7 @@ import numpy as np
 import pyarrow.parquet as pq
 
 from hft.utils import FEATURE_COLUMNS, TARGET_COLUMNS, WARMUP
-from research.hft_micro.run_feature_matrix import (
+from participants.bogdan.research.hft_micro.run_feature_matrix import (
     GROUPS, PRICE_GROUPS, SEED, SEQUENCE_LENGTH, VOLUME_GROUPS, dump_json,
     read_mapping, read_sequence, stable_order,
 )

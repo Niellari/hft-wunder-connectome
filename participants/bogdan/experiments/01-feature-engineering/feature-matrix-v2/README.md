@@ -12,6 +12,6 @@ Global WP; CatBoost target-wise fits and compact MLP comparison.
 
 F2 was selected as the useful causal family. All individual CatBoost and MLP
 runs are in `registry/runs.jsonl`; detailed measured variants, commands and
-artifacts are retained in the [compatible report](../../../../../research/hft_micro/FEATURE_MATRIX_V2_REPORT.md).
+artifacts are retained in the [compatible report](../../../research/hft_micro/FEATURE_MATRIX_V2_REPORT.md).
 
 Runner: `uv run python participants/bogdan/scripts/run_experiment.py --series feature-matrix-v2`.

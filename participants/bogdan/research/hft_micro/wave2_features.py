@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import linear_sum_assignment
-from research.hft_micro.run_feature_matrix import FEATURE_COLUMNS, PRICE_GROUPS, VOLUME_GROUPS
+from participants.bogdan.research.hft_micro.run_feature_matrix import FEATURE_COLUMNS, PRICE_GROUPS, VOLUME_GROUPS
 
 TRADE = tuple(np.asarray([FEATURE_COLUMNS.index(f"{i}_{k}{j}") for j in range(4)])
               for i in ("i0", "i1") for k in ("dp", "dv"))

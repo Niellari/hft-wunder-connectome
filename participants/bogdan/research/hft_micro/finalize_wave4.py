@@ -6,8 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-from research.hft_micro.run_f2_decomposition import artifact_score
-from research.hft_micro.run_f2_scaling import bootstrap_global_difference
+from participants.bogdan.research.hft_micro.run_f2_decomposition import artifact_score
+from participants.bogdan.research.hft_micro.run_f2_scaling import bootstrap_global_difference
 
 
 RUNS = (

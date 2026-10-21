@@ -73,9 +73,9 @@ EDA проверяла диапазоны, пропуски, корреляци�
 стабильность price-like каналов, отрицательные значения volume-like, совпадения
 обновлений и возможные парные связи. Они полезны для выбора безопасных
 преобразований, но не доказывают физическую реконструкцию стакана и не являются
-прогнозными результатами. Полные исходные отчёты: [EDA](../../research/hft_micro/EDA_REPORT.md),
-[Stage 0](../../research/hft_micro/PREPROCESSING_STAGE0_REPORT.md) и
-[анализ структуры](../../research/hft_micro/STRUCTURE_DOWNSTREAM_REPORT.md).
+прогнозными результатами. Полные исходные отчёты: [EDA](research/hft_micro/EDA_REPORT.md),
+[Stage 0](research/hft_micro/PREPROCESSING_STAGE0_REPORT.md) и
+[анализ структуры](research/hft_micro/STRUCTURE_DOWNSTREAM_REPORT.md).
 
 ## 5. Базовые модели, история и масштаб данных
 

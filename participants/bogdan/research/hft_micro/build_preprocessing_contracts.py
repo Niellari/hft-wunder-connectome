@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-from research.hft_micro.run_feature_matrix import dump_json
+from participants.bogdan.research.hft_micro.run_feature_matrix import dump_json
 
 
 # A contract is deliberately blocked when the research note admits materially

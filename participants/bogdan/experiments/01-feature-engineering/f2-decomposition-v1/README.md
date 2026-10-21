@@ -7,5 +7,5 @@ and F2-PD = 0.269786 on the Feature Matrix protocol. VT was the largest measured
 component. These runs are not a protected holdout result.
 
 Detailed metrics/manifests and compatible command are in the
-[legacy canonical report](../../../../../research/hft_micro/F2_DECOMPOSITION_REPORT.md);
+[legacy canonical report](../../../research/hft_micro/F2_DECOMPOSITION_REPORT.md);
 machine rows retain only independently rescored completed outputs.

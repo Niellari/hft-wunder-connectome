@@ -1,13 +1,13 @@
 # HFT MICRO research (compatibility index)
 
 The participant-owned canonical navigation, individual-run registry and generated
-results are now in [participants/bogdan](../../participants/bogdan/README.md).
+results are now in [participants/bogdan](../../README.md).
 This directory preserves original report and runner paths for reproducibility;
 it is not a second registry or a separate active research area.
 
 HFT MICRO evaluates causal feature families and compact CatBoost baselines on
 fixed, sequence-disjoint local protocols. The canonical machine-readable record
-is the [experiment registry](../experiment_registry/records.jsonl); this page
+is the [experiment registry](../../../../research/experiment_registry/records.jsonl); this page
 is navigation, not a cross-protocol leaderboard.
 
 | Series | Protocol | Best result | Main conclusion | Code | Report |

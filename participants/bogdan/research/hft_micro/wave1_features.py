@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
-from research.hft_micro.run_feature_matrix import FEATURE_COLUMNS, PRICE_GROUPS, VOLUME_GROUPS
+from participants.bogdan.research.hft_micro.run_feature_matrix import FEATURE_COLUMNS, PRICE_GROUPS, VOLUME_GROUPS
 
 BOOK = tuple(PRICE_GROUPS) + tuple(VOLUME_GROUPS)
 TRADE = tuple(np.asarray([FEATURE_COLUMNS.index(f"{instrument}_{kind}{i}") for i in range(4)]) for instrument in ("i0","i1") for kind in ("dp","dv"))

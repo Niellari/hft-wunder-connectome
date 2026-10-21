@@ -58,7 +58,7 @@ def record(metric_path: Path) -> dict:
         "uncertainty": {"ci95": ci} if ci else None,
         "source": {
             "commit": "eedec421a82521de50853ac9dc0ecdab41edbb75",
-            "code": "research/hft_micro",
+            "code": "participants/bogdan/research/hft_micro",
             "report": REPORT_BY_SERIES[series_id],
             "legacy_metrics": (
                 f"outputs/hft_micro/{parent}/runs/{metric_path.parent.name}/metrics.json"

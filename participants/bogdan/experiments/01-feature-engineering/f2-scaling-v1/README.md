@@ -15,4 +15,4 @@ rows); seed 42. A is the saved Feature Matrix F2 baseline.
 | E | 2,048 × 1,024 | 0.354625 | 0.380296 | 0.328954 | +0.041813 |
 
 B-A paired 95% CI is [+0.025046, +0.085457]; D-B crosses zero. Therefore B,
-not D, remains the operational reference. See [full report](../../../../../research/hft_micro/F2_SCALING_REPORT.md), its metrics/manifests, and `runs.jsonl`.
+not D, remains the operational reference. See [full report](../../../research/hft_micro/F2_SCALING_REPORT.md), its metrics/manifests, and `runs.jsonl`.

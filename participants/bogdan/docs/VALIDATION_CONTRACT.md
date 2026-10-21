@@ -9,4 +9,4 @@ rescore. It is exploratory dev evidence: selection, protected holdout and the
 official mask were not read.
 
 The executable shared contract remains
-[`research/hft_micro/VALIDATION_CONTRACT.md`](../../../research/hft_micro/VALIDATION_CONTRACT.md).
+[`research/hft_micro/VALIDATION_CONTRACT.md`](../research/hft_micro/VALIDATION_CONTRACT.md).

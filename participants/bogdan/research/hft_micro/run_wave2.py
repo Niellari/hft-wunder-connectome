@@ -10,11 +10,11 @@ import pyarrow.parquet as pq
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
-from research.hft_micro.run_feature_matrix import (FeatureParameters, MatrixData, SEQUENCE_LENGTH,
+from participants.bogdan.research.hft_micro.run_feature_matrix import (FeatureParameters, MatrixData, SEQUENCE_LENGTH,
  WARMUP, dump_json, feature_schema, gpu_memory_mib, read_mapping, read_sequence, run_catboost, transform)
-from research.hft_micro.run_f2_decomposition import artifact_score
-from research.hft_micro.run_f2_scaling import bootstrap_global_difference
-from research.hft_micro.wave2_features import WAVE2, fit, schema, transform as wave_transform
+from participants.bogdan.research.hft_micro.run_f2_decomposition import artifact_score
+from participants.bogdan.research.hft_micro.run_f2_scaling import bootstrap_global_difference
+from participants.bogdan.research.hft_micro.wave2_features import WAVE2, fit, schema, transform as wave_transform
 
 def _params(path):
     raw=json.loads(path.read_text())

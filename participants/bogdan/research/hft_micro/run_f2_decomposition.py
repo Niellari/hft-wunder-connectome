@@ -11,7 +11,7 @@ import pyarrow.parquet as pq
 from catboost import CatBoostRegressor
 
 from hft.utils import TARGET_COLUMNS, WARMUP
-from research.hft_micro.run_feature_matrix import (
+from participants.bogdan.research.hft_micro.run_feature_matrix import (
     SEED, SEQUENCE_LENGTH, feature_schema, fit_parameters, materialize, read_mapping,
     read_sequence, run_catboost, stable_order, transform, exact_score, FeatureParameters,
     dump_json,

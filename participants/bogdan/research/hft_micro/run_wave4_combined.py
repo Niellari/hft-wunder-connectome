@@ -4,10 +4,10 @@ import argparse,json,sys,time,shutil
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT/"src"))
 import numpy as np,pyarrow.parquet as pq
-from research.hft_micro.run_feature_matrix import FeatureParameters,MatrixData,SEQUENCE_LENGTH,WARMUP,dump_json,feature_schema,read_mapping,read_sequence,run_catboost,transform
-from research.hft_micro.run_f2_decomposition import artifact_score
-from research.hft_micro.run_f2_scaling import bootstrap_global_difference
-from research.hft_micro.wave4_features import NAMES,fit,schema,transform as extra
+from participants.bogdan.research.hft_micro.run_feature_matrix import FeatureParameters,MatrixData,SEQUENCE_LENGTH,WARMUP,dump_json,feature_schema,read_mapping,read_sequence,run_catboost,transform
+from participants.bogdan.research.hft_micro.run_f2_decomposition import artifact_score
+from participants.bogdan.research.hft_micro.run_f2_scaling import bootstrap_global_difference
+from participants.bogdan.research.hft_micro.wave4_features import NAMES,fit,schema,transform as extra
 def pars(p):
  r=json.loads(p.read_text());return FeatureParameters(**{k:np.asarray(v,np.float32) for k,v in r.items()})
 def mm(p,s):

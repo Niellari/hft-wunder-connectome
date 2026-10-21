@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from collections import deque
 import numpy as np
 from scipy.cluster.vq import kmeans2
-from research.hft_micro.run_feature_matrix import PRICE_GROUPS,VOLUME_GROUPS
+from participants.bogdan.research.hft_micro.run_feature_matrix import PRICE_GROUPS,VOLUME_GROUPS
 GROUPS=tuple(PRICE_GROUPS)+tuple(VOLUME_GROUPS)
 NAMES=("T06","T04_SIGNATURE","T04_LEADLAG","T04_CONTROL","T07_KERNELS","T07_CONTROL","T08_MOTIFS","T08_SHUFFLED")
 def delta(x): return np.vstack((np.zeros((1,x.shape[1]),np.float32),np.diff(x,axis=0)))

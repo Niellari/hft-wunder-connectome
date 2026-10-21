@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from research.hft_micro.wave4_features import P, _signature, t06
+from participants.bogdan.research.hft_micro.wave4_features import P, _signature, t06
 
 
 def parameters() -> P:

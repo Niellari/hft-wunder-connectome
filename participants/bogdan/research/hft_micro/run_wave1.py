@@ -3,9 +3,9 @@ from __future__ import annotations
 import argparse,json,time
 from pathlib import Path
 import numpy as np, pyarrow.parquet as pq
-from research.hft_micro.run_feature_matrix import FeatureParameters,MatrixData,SEQUENCE_LENGTH,WARMUP,dump_json,exact_score,feature_schema,read_mapping,read_sequence,run_catboost,transform
-from research.hft_micro.run_f2_decomposition import artifact_score
-from research.hft_micro.wave1_features import WAVE1,fit,schema,transform as wave_transform
+from participants.bogdan.research.hft_micro.run_feature_matrix import FeatureParameters,MatrixData,SEQUENCE_LENGTH,WARMUP,dump_json,exact_score,feature_schema,read_mapping,read_sequence,run_catboost,transform
+from participants.bogdan.research.hft_micro.run_f2_decomposition import artifact_score
+from participants.bogdan.research.hft_micro.wave1_features import WAVE1,fit,schema,transform as wave_transform
 
 def params(path):
  r=json.loads(path.read_text()); return FeatureParameters(**{k:np.asarray(v,np.float32) for k,v in r.items()})

@@ -13,5 +13,5 @@ improve F2-B under the fixed dev protocol?
 
 None is confirmed above F2-B. Some representation-vs-control contrasts are
 informative, but do not demonstrate a generalizable gain. Read the complete
-[Wave 4 report](../../../../../research/hft_micro/report_wave4.md) for paired
+[Wave 4 report](../../../research/hft_micro/report_wave4.md) for paired
 controls, all variants, exact command and artifacts.
