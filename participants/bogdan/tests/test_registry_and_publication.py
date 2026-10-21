@@ -53,10 +53,10 @@ def test_history_covers_wave5_and_all_wave6_hypotheses() -> None:
 
 def test_readme_is_a_complete_human_entry_point() -> None:
     readme = (ROOT / "participants/bogdan/README.md").read_text(encoding="utf-8")
-    assert "[полной таблицы результатов](RESULTS.md)" in readme
+    assert "[полной численной таблице](RESULTS.md)" in readme
     for hypothesis_id in ORIGINAL_29:
         assert f"`{hypothesis_id}" in readme
-    for label in ("Wave 5 closure", "Wave 6", "Stage C", "Как читать"):
+    for label in ("Wave 5", "Wave 6", "Stage C", "Что прогнозируется"):
         assert label in readme
 
 
@@ -67,9 +67,9 @@ def test_series_generation_is_idempotent() -> None:
     )
     assert build_series(runs, metadata) == build_series(runs, metadata)
     results = render_results(runs, build_series(runs, metadata))
-    assert "Wave 5 learned and deterministic representations" in results
-    assert "Wave 6 Stage C locked combinations" in results
-    assert "historical; excluded" in results
+    assert "Wave 5: learned и детерминированные представления" in results
+    assert "Wave 6 Stage C: зафиксированные комбинации" in results
+    assert "исторический; исключён" in results
 
 
 def test_status_is_read_only_and_reports_completed_series() -> None:
