@@ -1,0 +1,172 @@
+"""Behavioral checks of the causal three-branch DeepLOB network."""
+
+import pytest
+import torch
+
+
+def small_network(**overrides):
+    from hft.models.deeplob import DeepLOBNetwork
+
+    values = dict(
+        conv_channels=2,
+        instrument_channels=4,
+        auxiliary_channels=2,
+        inception_channels=4,
+        hidden_size=4,
+    )
+    return DeepLOBNetwork(**(values | overrides))
+
+
+@pytest.mark.parametrize("projection", [True, False])
+def test_permutation_reaches_each_instrument_branch(projection):
+    # Arrange
+    network = small_network(use_projection=projection)
+    observed = []
+    handles = [
+        module.register_forward_pre_hook(lambda _, args: observed.append(args[0].detach()))
+        for module in network.modules()
+        if isinstance(module, torch.nn.Conv2d) and module.in_channels == 1
+    ]
+    features = torch.arange(112, dtype=torch.float32).reshape(1, 1, 112)
+
+    # Act
+    network(features, network.initial_state(1))
+    for handle in handles:
+        handle.remove()
+
+    # Assert
+    assert len(observed) == 3
+    for offset, values in zip((0, 52), observed[:2], strict=True):
+        assert values.shape == (1, 1, 1, 52)
+        assert values.flatten()[:8].tolist() == [v + offset for v in (11, 33, 0, 22, 12, 34, 1, 23)]
+        assert values.flatten()[-8:].tolist() == [
+            v + offset for v in (44, 48, 45, 49, 46, 50, 47, 51)
+        ]
+        assert sorted(values.flatten().tolist()) == list(range(offset, offset + 52))
+    assert observed[2].flatten().tolist() == list(range(104, 112))
+
+
+def test_network_shapes_v1():
+    # Arrange
+    from hft.models.deeplob import DeepLOBNetwork
+
+    network = DeepLOBNetwork().eval()
+    observed = []
+    handles = [
+        module.register_forward_hook(lambda _, args, result: observed.append(tuple(result.shape)))
+        for module in network.modules()
+        if isinstance(module, torch.nn.Conv2d)
+    ]
+
+    # Act
+    with torch.inference_mode():
+        output, state = network(torch.zeros(2, 5, 112), network.initial_state(2))
+    for handle in handles:
+        handle.remove()
+
+    # Assert
+    assert output.shape == (2, 5, 2)
+    assert len(state) == 23
+    assert state[-1].shape == state[-2].shape == (1, 2, 64)
+    assert network.lstm.input_size == 192
+    assert len(observed) == 32  # Three nine-convolution encoders and five Inception convolutions.
+    for shape in ((2, 16, 5, 26), (2, 16, 5, 13), (2, 32, 5, 1), (2, 16, 5, 2)):
+        assert shape in observed
+
+
+def test_short_chunks_match_full_pass():
+    # Arrange
+    torch.manual_seed(42)
+    network = small_network().eval()
+    features = torch.randn(2, 131, 112)
+
+    # Act
+    with torch.inference_mode():
+        expected, expected_state = network(features, network.initial_state(2))
+        results = []
+        for lengths in ([1] * 131, [1, 2, 7, 13, 108]):
+            state = network.initial_state(2)
+            pieces = []
+            for part in features.split(lengths, dim=1):
+                output, state = network(part, state)
+                pieces.append(output)
+            results.append((torch.cat(pieces, dim=1), state))
+
+    # Assert
+    for actual, state in results:
+        torch.testing.assert_close(actual, expected, rtol=1e-4, atol=1e-5)
+        for value, expected_value in zip(state, expected_state, strict=True):
+            torch.testing.assert_close(value, expected_value, rtol=1e-4, atol=1e-5)
+
+
+@pytest.mark.parametrize("training", [True, False])
+def test_future_changes_do_not_change_previous_predictions(training):
+    # Arrange
+    network = small_network().train(training)
+    with torch.no_grad():
+        for name, parameter in network.named_parameters():
+            parameter.fill_(0 if "bias" in name else 0.1)
+    features = torch.full((1, 131, 112), 0.1)
+    changed = features.clone()
+    changed[:, 64:] += 10
+
+    # Act
+    with torch.no_grad():
+        before, _ = network(features, network.initial_state(1))
+        after, _ = network(changed, network.initial_state(1))
+
+    # Assert
+    torch.testing.assert_close(before[:, :64], after[:, :64], rtol=0, atol=0)
+    assert not torch.allclose(before[:, 90:], after[:, 90:], rtol=1e-4, atol=1e-5)
+
+
+def test_initial_state_dtype_and_full_detach():
+    # Arrange
+    network = small_network().double()
+    initial = network.initial_state(2)
+
+    # Act
+    _, state = network(torch.randn(2, 7, 112, dtype=torch.float64), initial)
+    detached = network.detach_state(state)
+
+    # Assert
+    assert len(initial) == len(detached) == 23
+    assert all(
+        value.dtype == torch.float64 and torch.count_nonzero(value) == 0 for value in initial
+    )
+    assert any(value.grad_fn is not None for value in state)
+    for value, original in zip(detached, state, strict=True):
+        torch.testing.assert_close(value, original)
+        assert value.grad_fn is None
+
+
+def test_group_members_have_independent_state():
+    # Arrange
+    network = small_network().eval()
+    features = torch.randn(2, 17, 112)
+
+    # Act
+    with torch.inference_mode():
+        grouped, _ = network(features, network.initial_state(2))
+        independent = torch.cat(
+            [network(row[None], network.initial_state(1))[0] for row in features]
+        )
+
+    # Assert
+    torch.testing.assert_close(grouped, independent, rtol=1e-4, atol=1e-5)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"conv_channels": 0},
+        {"hidden_size": True},
+        {"input_size": 111},
+        {"use_projection": "yes"},
+        {"negative_slope": float("nan")},
+    ],
+)
+def test_invalid_architecture_is_rejected(changes):
+    # Arrange / Act / Assert
+    with pytest.raises(ValueError):
+        small_network(**changes)
