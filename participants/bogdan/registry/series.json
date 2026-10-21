@@ -96,5 +96,47 @@
     "best_global_wp": 0.3647641500276839,
     "conclusion": "No temporal representation was confirmed above F2-B.",
     "limitations": "Paired controls and unadjusted local dev comparisons."
+  },
+  {
+    "series_id": "wave5-v1",
+    "protocol_id": "f2-b-512x1024-dev32-seed42",
+    "title": "Wave 5 learned and deterministic representations",
+    "direction": "learned-representations",
+    "report": "experiments/03-learned-representations/wave5-v1/README.md",
+    "baseline_id": "hft-micro-f2-scaling-v1-b",
+    "completed_runs": 16,
+    "superseded_runs": 0,
+    "best_run": "hft-micro-wave5-x03-pca",
+    "best_global_wp": 0.3691010894,
+    "conclusion": "Sixteen completed configurations have independently rescored predictions; no representation advantage survived the reported family-wise caution.",
+    "limitations": "One reused dev split and post-selection; target-wise WP was not restored in the compact closure ledger."
+  },
+  {
+    "series_id": "wave6-stagec-v1",
+    "protocol_id": "f2-b-512x1024-dev32-seed42",
+    "title": "Wave 6 Stage C locked combinations",
+    "direction": "modeling",
+    "report": "experiments/04-modeling/wave6-v1/README.md",
+    "baseline_id": "hft-micro-f2-scaling-v1-b",
+    "completed_runs": 5,
+    "superseded_runs": 0,
+    "best_run": "hft-micro-wave6-stagec-s02-e04-p1",
+    "best_global_wp": 0.371387667882,
+    "conclusion": "Pre-locked combinations did not establish incremental G1 or P1 value beyond S02+E04 activity.",
+    "limitations": "One fixed dev split; all reserve/holdout access remained prohibited."
+  },
+  {
+    "series_id": "wave6-v1",
+    "protocol_id": "f2-b-512x1024-dev32-seed42",
+    "title": "Wave 6 landscape dynamics",
+    "direction": "feature-engineering",
+    "report": "experiments/04-modeling/wave6-v1/README.md",
+    "baseline_id": "hft-micro-f2-scaling-v1-b",
+    "completed_runs": 8,
+    "superseded_runs": 0,
+    "best_run": "hft-micro-wave6-p1",
+    "best_global_wp": 0.368923446663,
+    "conclusion": "G1 is nominally positive against its control and P1 is a secondary point candidate; both remain exploratory.",
+    "limitations": "Eight hypothesis tests on the same reused dev; no reserve access."
   }
 ]
