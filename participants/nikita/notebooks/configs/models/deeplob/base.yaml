@@ -1,0 +1,13 @@
+defaults:
+  - /models/base@_here_
+  - _self_
+
+_target_: hft.models.deeplob.DeepLOBModel
+input_size: 112
+conv_channels: 16
+instrument_channels: 32
+auxiliary_channels: 16
+inception_channels: 64
+hidden_size: 64
+use_projection: true
+negative_slope: 0.01
