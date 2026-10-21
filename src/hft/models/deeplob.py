@@ -1,16 +1,18 @@
 """Causal DeepLOB adaptation for two instruments and auxiliary features."""
 
 import math
+from collections.abc import Iterable, Iterator, Sequence
 from copy import deepcopy
 
 import numpy as np
 import torch
 from torch import nn
 
+from hft.data.datasets import SequenceBatch
 from hft.utils import FEATURE_COLUMNS
 
-from .base import BasePredictor, PyTorchModel
-from .training import fit_recurrent_batch
+from .base import BasePredictor, PredictionBatch, PyTorchModel
+from .training import BatchTrainingResult, TrainingConfig, fit_recurrent_batch
 
 
 class _IdentityProjection(nn.Linear):
@@ -78,15 +80,15 @@ class DeepLOBNetwork(nn.Module):
 
     def __init__(
         self,
-        conv_channels=16,
-        instrument_channels=32,
-        auxiliary_channels=16,
-        inception_channels=64,
-        hidden_size=64,
-        use_projection=True,
-        negative_slope=0.01,
-        input_size=112,
-    ):
+        conv_channels: int = 16,
+        instrument_channels: int = 32,
+        auxiliary_channels: int = 16,
+        inception_channels: int = 64,
+        hidden_size: int = 64,
+        use_projection: bool = True,
+        negative_slope: float = 0.01,
+        input_size: int = 112,
+    ) -> None:
         super().__init__()
         for name, value in (
             ("conv_channels", conv_channels),
@@ -151,11 +153,14 @@ class DeepLOBNetwork(nn.Module):
             parameter.new_zeros(1, batch_size, self.hidden_size) for _ in range(2)
         )
 
-    def detach_state(self, state):
+    def detach_state(self, state: tuple[torch.Tensor, ...]) -> tuple[torch.Tensor, ...]:
         """Preserves all context values while truncating the backward graph."""
         return tuple(value.detach() for value in state)
 
-    def forward(self, features, state):
+    def forward(
+        self, features: torch.Tensor, state: tuple[torch.Tensor, ...]
+    ) -> tuple[torch.Tensor, tuple[torch.Tensor, ...]]:
+        """Maps [B,T,112] and cached past inputs to [B,T,2] and 23 next states."""
         features = features.index_select(-1, self.permutation)
         branches, next_state = [], []
         for branch, part, offset in zip(
@@ -185,14 +190,16 @@ class DeepLOBNetwork(nn.Module):
 class DeepLOBPredictor(BasePredictor):
     """Independent CPU snapshot with all convolution and LSTM states."""
 
-    def __init__(self, network):
+    def __init__(self, network: DeepLOBNetwork) -> None:
         self.network = deepcopy(network).cpu().eval()
         self.reset()
 
-    def reset(self):
+    def reset(self) -> None:
+        """Starts a new independent batch with all 23 states zeroed."""
         self.state = self.network.initial_state(1)
 
-    def predict_step(self, features):
+    def predict_step(self, features: np.ndarray) -> np.ndarray:
+        """Processes one canonical feature vector and returns two raw float32 values."""
         features = np.asarray(features, dtype=np.float32)
         if features.shape != (112,) or not np.isfinite(features).all():
             raise ValueError("expected 112 finite canonical features")
@@ -206,20 +213,26 @@ class DeepLOBPredictor(BasePredictor):
 
 
 class DeepLOBModel(PyTorchModel):
+    """Connects causal DeepLOB to shared training, artifacts and prediction.
+
+    The external schema is always the canonical 112 columns. Internal permutation
+    and optional identity-initialized projections are saved as network weights.
+    """
+
     model_kind = "deeplob"
 
     def __init__(
         self,
-        conv_channels=16,
-        instrument_channels=32,
-        auxiliary_channels=16,
-        inception_channels=64,
-        hidden_size=64,
-        use_projection=True,
-        negative_slope=0.01,
-        input_size=112,
-        output_size=2,
-    ):
+        conv_channels: int = 16,
+        instrument_channels: int = 32,
+        auxiliary_channels: int = 16,
+        inception_channels: int = 64,
+        hidden_size: int = 64,
+        use_projection: bool = True,
+        negative_slope: float = 0.01,
+        input_size: int = 112,
+        output_size: int = 2,
+    ) -> None:
         if output_size != 2:
             raise ValueError("Connectome requires two outputs")
         architecture = dict(
@@ -237,20 +250,34 @@ class DeepLOBModel(PyTorchModel):
         )
         self.feature_columns = tuple(FEATURE_COLUMNS)
 
-    def validate_input_schema(self, input_size, feature_columns=None):
+    def validate_input_schema(
+        self, input_size: int, feature_columns: Sequence[str] | None = None
+    ) -> None:
+        """Rejects incompatible width or named columns before training/loading."""
         if feature_columns is not None and tuple(feature_columns) != tuple(FEATURE_COLUMNS):
             raise ValueError("DeepLOB requires canonical feature column order")
         super().validate_input_schema(input_size, feature_columns)
 
-    def create_predictor(self):
+    def create_predictor(self) -> DeepLOBPredictor:
+        """Creates an independent CPU snapshot of fitted or loaded weights."""
         if not self.fitted:
             raise ValueError("fit or load the model before prediction")
         return DeepLOBPredictor(self.network)
 
-    def predict(self, data):
+    def predict(self, data: Iterable[SequenceBatch]) -> Iterator[PredictionBatch]:
+        """Predicts complete batches with independent streaming states."""
         return self._predict_recurrent(data)
 
-    def fit_batch(self, batches, *, optimizer, training, collect_predictions=True, epoch=0):
+    def fit_batch(
+        self,
+        batches: tuple[SequenceBatch, ...],
+        *,
+        optimizer: torch.optim.Optimizer,
+        training: TrainingConfig,
+        collect_predictions: bool = True,
+        epoch: int = 0,
+    ) -> BatchTrainingResult:
+        """Trains one group using the common causal recurrent chunk recipe."""
         return fit_recurrent_batch(
             self.network,
             batches,

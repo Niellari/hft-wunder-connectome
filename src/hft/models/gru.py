@@ -1,6 +1,6 @@
 """Trainable causal GRU; unrelated to the undisclosed baseline training recipe."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from copy import deepcopy
 
 import numpy as np
@@ -10,7 +10,7 @@ from torch import nn
 from hft.data.datasets import SequenceBatch
 from hft.utils import FEATURE_COLUMNS
 
-from .base import BasePredictor, PyTorchModel
+from .base import BasePredictor, PredictionBatch, PyTorchModel
 from .training import _clip_grad_norm_float64_ as _clip_grad_norm_float64_
 from .training import fit_recurrent_batch
 
@@ -97,7 +97,7 @@ class GRUModel(PyTorchModel):
             raise ValueError("fit or load the model before prediction")
         return GRUPredictor(self.network)
 
-    def predict(self, data: Iterable[SequenceBatch]):
+    def predict(self, data: Iterable[SequenceBatch]) -> Iterator[PredictionBatch]:
         return self._predict_recurrent(data)
 
     def fit_batch(self, batches, *, optimizer, training, collect_predictions=True, epoch=0):

@@ -134,7 +134,9 @@ class PyTorchModel(BaseModel):
             if callable(reset):
                 reset()
 
-    def _predict_recurrent(self, data, *, chunk_length=512):
+    def _predict_recurrent(
+        self, data: Iterable[SequenceBatch], *, chunk_length: int = 512
+    ) -> Iterator[PredictionBatch]:
         """Predicts complete batches using a CPU snapshot and opaque network state."""
         if not self.fitted:
             raise ValueError("fit or load the model before prediction")

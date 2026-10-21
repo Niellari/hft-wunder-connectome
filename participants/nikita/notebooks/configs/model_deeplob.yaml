@@ -25,4 +25,3 @@ outputs:
   artifact: participants/nikita/data/artifacts/${experiment.name}
   report: participants/nikita/data/outputs/${experiment.name}-validation.json
   submission: participants/nikita/submissions/${experiment.name}.zip
-
