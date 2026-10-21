@@ -1,5 +1,39 @@
 # Обучение, оценка и submission
 
+## DeepLOB
+
+`hft.models.DeepLOBModel` использует те же `fit`, `save`, `load_model`,
+validation и checkpoint, что и GRU. Вход — строго 112 признаков в порядке
+`FEATURE_COLUMNS`; перестановка и обучаемые проекции находятся внутри сети
+и экспортируются в ONNX. Проекции отключаются при создании новой модели
+через `use_projection=False`. Fresh fit восстанавливает единичную матрицу;
+продолжение из checkpoint сохраняет обученные веса проекций.
+
+```python
+from hft.models import DeepLOBModel
+
+model = DeepLOBModel()
+model.fit(train_data, val_data=valid_data, training=training,
+          checkpoint_dir=checkpoint_dir)
+model.save(artifact_path)
+```
+
+Общее семейство Hydra: `models/base -> models/deeplob/base -> v1`.
+При использовании общего workflow замените группу GRU:
+`'~models/gru@model' '+models/deeplob@model=v1'`; пути outputs задаются отдельно.
+У каждого временного слоя свой буфер прошлых входов. Состояние сети содержит
+18 буферов CNN, три буфера Inception и `h,c` LSTM. Методы сети `initial_state`
+и `detach_state` управляют их жизненным циклом; общий training не разбирает
+структуру. Состояние переносится между чанками и сбрасывается между батчами.
+Checkpoint хранит позицию на границе батча, поэтому runtime-буферы в него
+не входят. Продолжение использует существующий контракт load → fit и новый
+checkpoint_dir.
+
+Deployment версии 3 описывает каждый из 23 ONNX-входов состояния именами,
+формой и dtype. Runtime сверяет описание с графом, сбрасывает все буферы при
+смене батча и отвергает неверный порядок строк или нечисловое состояние.
+Формат ZIP и лимит размера общие с GRU; deployment версии 2 остаётся доступным.
+
 ## Общий контракт
 
 `BaseModel.fit(train_data, val_data=None, training=..., checkpoint_dir=None)` обучает модель и

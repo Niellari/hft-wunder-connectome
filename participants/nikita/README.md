@@ -1,5 +1,49 @@
 # Рабочая область Никиты
 
+## DeepLOB
+
+[Новый notebook](notebooks/model_deeplob.ipynb) содержит обучение, validation,
+save/load, графики и сборку ZIP. [Схема](docs/assets/deeplob.svg) показывает
+перестановку, проекции и все временные свёртки.
+
+Канонические 112 признаков разделяются на ветки 52/52/8. Два stride-слоя
+уменьшают ширину до 13/13/2; свёртки на всю ширину дают 32+32+16 карт.
+После каждого пространственного слоя — две причинные временные `(4×1)`.
+Далее Inception на 192 карты, LSTM на 64 компоненты и два выхода.
+Проекции начинаются с единичной матрицы; `model.use_projection=false`
+отключает их для нового эксперимента. Порядок p/v зафиксирован по
+согласованной гипотезе; физический смысл уровней и эффект признаков сделок
+требуют отдельных экспериментов.
+
+Из корня репозитория:
+
+```sh
+uv run jupyter lab participants/nikita/notebooks/model_deeplob.ipynb
+uv run python -m hft.scripts.train.train --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob data=debug training.epochs=1 training.validation_sample_batches=1 experiment.name=deeplob-smoke-01
+uv run python -m hft.scripts.validate.validate --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob data=debug experiment.name=deeplob-smoke-01
+uv run python -m hft.scripts.build_submission.build_submission --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob experiment.name=deeplob-smoke-01
+```
+
+Имя `deeplob-smoke-01` задаёт пути артефакта, checkpoint, отчёта и ZIP;
+для повторного запуска выберите новое имя. В notebook имя создаётся из
+даты, времени и случайного суффикса. Конфиг `model_deeplob.yaml` по умолчанию
+задаёт пять эпох и полные данные; notebook ограничивает первый прогон
+одной эпохой и одним батчем каждого split. Для полного эксперимента передайте
+в `DEEPLOB_OVERRIDES` JSON-список
+`["data=connectome","training.epochs=5","training.validation_sample_batches=50"]`.
+В отдельном worktree данные читаются из общего каталога через `HFT_DATA_ROOT`
+для notebook либо `data.train=... data.valid=...` для CLI.
+
+Для продолжения: `load_model(checkpoint_path)`, затем `fit` с прежними
+источниками, совместимым TrainingConfig и **новым** checkpoint_dir.
+Обученные проекции сохраняются, AdamW создаётся заново. epochs задаёт
+общее число эпох. [Пример продолжения](../../docs/model_workflows.md) общий с GRU.
+
+DeepLOB ZIP использует deployment версии 3 с 23 явными состояниями.
+Старые ZIP GRU версии 2 поддерживаются тем же runtime.
+
+Сохранённый прогон `deeplob-v1-20261021-211145-a66bbc8d`: одна эпоха, train ID 43601, validation ID 171115003. WP=0.024442 на 510 оцениваемых строках; обучение со встроенной validation 13.31 с. ZIP 623,710 байт, реальная погрешность ONNX 3.35e-08; 2434 CPU-шагов/с на 512 шагах. Результат относится к ограниченному прогону. Веса и отчёт находятся в локальной `data/`, ZIP — в `submissions/`.
+
 Задача — исследование baseline и эксперименты с обучаемыми моделями Connectome.
 `notebooks/analysis_baseline.ipynb` анализирует исходную ONNX-модель;
 `notebooks/configs/model.yaml` задаёт новый процесс обучения и оценки GRU.
