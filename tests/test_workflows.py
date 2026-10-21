@@ -35,10 +35,14 @@ def test_deeplob_train_validate_workflow(write_sequences, tmp_path):
     # Act
     artifact = train_from_config(cfg)
     report = evaluate_from_config(cfg, validation_only=True)
+    from hft.submission.builder import build_submission
+
+    submission = build_submission(artifact, tmp_path / "deeplob.zip", project_root=tmp_path)
 
     # Assert
     assert load_model(artifact).feature_columns == tuple(FEATURE_COLUMNS)
     assert -1 <= report["weighted_pearson"] <= 1
+    assert submission["isolated_check"]
 
 
 def test_workflow_derives_input_width(write_sequences, tmp_path):

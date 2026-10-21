@@ -10,9 +10,9 @@ import numpy as np
 from omegaconf import DictConfig
 
 from hft.configuration import resolve_path
-from hft.models import GRUModel, load_model
+from hft.models import DeepLOBModel, GRUModel, load_model
 
-from .export import export_gru
+from .export import export_deeplob, export_gru
 
 MAX_SUBMISSION_BYTES = 20_000_000
 
@@ -23,20 +23,38 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
     if output.exists():
         raise FileExistsError(f"submission already exists: {output}")
     model = load_model(artifact)
-    if not isinstance(model, GRUModel):
-        raise ValueError("first-stage submission export supports GRU only")
+    if not isinstance(model, (GRUModel, DeepLOBModel)):
+        raise ValueError("submission export supports GRU and DeepLOB")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as staging:
         root = Path(staging)
-        export_gru(model, root / "model.onnx")
+        exporter = export_deeplob if isinstance(model, DeepLOBModel) else export_gru
+        exporter(model, root / "model.onnx")
         (root / "solution.py").write_bytes(Path(__file__).with_name("runtime.py").read_bytes())
         metadata = {
-            "format_version": 2,
             "input_size": model.input_size,
             "feature_columns": model.feature_columns,
-            "hidden_size": model.architecture["hidden_size"],
-            "num_layers": model.architecture["num_layers"],
         }
+        if isinstance(model, DeepLOBModel):
+            metadata.update(
+                format_version=3,
+                kind="deeplob",
+                states=[
+                    dict(
+                        input=f"state_{i}",
+                        output=f"next_state_{i}",
+                        shape=list(state.shape),
+                        dtype="float32",
+                    )
+                    for i, state in enumerate(model.network.initial_state(1))
+                ],
+            )
+        else:
+            metadata.update(
+                format_version=2,
+                hidden_size=model.architecture["hidden_size"],
+                num_layers=model.architecture["num_layers"],
+            )
         (root / "deployment.json").write_text(json.dumps(metadata), encoding="utf-8")
         candidate = root / "submission.zip"
         with zipfile.ZipFile(candidate, "w", compression=zipfile.ZIP_DEFLATED) as archive:
