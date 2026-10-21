@@ -1,7 +1,21 @@
 """Behavioral checks of the causal three-branch DeepLOB network."""
 
+import numpy as np
 import pytest
 import torch
+
+
+def small_model(**overrides):
+    from hft.models import DeepLOBModel
+
+    values = dict(
+        conv_channels=2,
+        instrument_channels=4,
+        auxiliary_channels=2,
+        inception_channels=4,
+        hidden_size=4,
+    )
+    return DeepLOBModel(**(values | overrides))
 
 
 def small_network(**overrides):
@@ -170,3 +184,110 @@ def test_invalid_architecture_is_rejected(changes):
     # Arrange / Act / Assert
     with pytest.raises(ValueError):
         small_network(**changes)
+
+
+def test_predictor_snapshot_reset_and_invalid_inputs():
+    # Arrange
+    model = small_model()
+    with pytest.raises(ValueError, match="fit|load"):
+        model.create_predictor()
+    model.fitted = True
+    predictor = model.create_predictor()
+    features = np.ones(112, np.float32)
+
+    # Act
+    first = predictor.predict_step(features)
+    predictor.predict_step(features * 2)
+    predictor.reset()
+    with torch.no_grad():
+        model.network.head.bias.add_(100)
+    repeated = predictor.predict_step(features)
+
+    # Assert
+    np.testing.assert_array_equal(first, repeated)
+    assert first.shape == (2,) and first.dtype == np.float32
+    for invalid in (np.zeros(111), np.full(112, np.nan), np.full(112, np.inf)):
+        with pytest.raises(ValueError):
+            predictor.predict_step(invalid)
+
+
+def test_reset_restores_identity_projection():
+    # Arrange
+    model = small_model()
+    for branch in model.network.encoders:
+        with torch.no_grad():
+            branch.projection.weight.fill_(2)
+            branch.projection.bias.fill_(1)
+
+    # Act
+    model.reset_parameters(42)
+
+    # Assert
+    for branch in model.network.encoders:
+        torch.testing.assert_close(
+            branch.projection.weight, torch.eye(branch.projection.in_features)
+        )
+        assert torch.count_nonzero(branch.projection.bias) == 0
+    assert all(
+        isinstance(b.projection, torch.nn.Identity)
+        for b in small_model(use_projection=False).network.encoders
+    )
+
+
+def test_deeplob_rejects_external_column_reordering(write_sequences):
+    # Arrange
+    from dataclasses import replace
+
+    from hft.data import SequenceDataset
+    from hft.models import TrainingConfig
+    from hft.utils import FEATURE_COLUMNS
+
+    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
+    wrong = replace(batch, feature_columns=tuple(reversed(FEATURE_COLUMNS)))
+    model = small_model()
+    before = {name: value.clone() for name, value in model.network.state_dict().items()}
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="canonical|column"):
+        model.fit([wrong], training=TrainingConfig())
+    for name, value in model.network.state_dict().items():
+        torch.testing.assert_close(value, before[name])
+    model.fitted = True
+    with pytest.raises(ValueError, match="canonical|column"):
+        next(model.predict([wrong]))
+
+
+def test_deeplob_predict_preserves_autograd(write_sequences):
+    # Arrange
+    from dataclasses import replace
+
+    from hft.data import SequenceDataset
+
+    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
+    model = small_model()
+    model.fitted = True
+    iterator = model.predict([batch, replace(batch, seq_ix=12)])
+    previous = torch.is_grad_enabled(), torch.is_inference_mode_enabled()
+
+    # Act
+    try:
+        first = next(iterator)
+        modes = torch.is_grad_enabled(), torch.is_inference_mode_enabled()
+        value = torch.ones(2, requires_grad=True)
+        value.square().sum().backward()
+        second = next(iterator)
+    finally:
+        iterator.close()
+
+    # Assert
+    assert modes == previous
+    torch.testing.assert_close(value.grad, torch.full((2,), 2.0))
+    np.testing.assert_array_equal(first.predictions, second.predictions)
+    predictor = model.create_predictor()
+    for step in range(131):
+        np.testing.assert_allclose(
+            predictor.predict_step(batch.features[step]),
+            first.predictions[step],
+            rtol=1e-4,
+            atol=1e-5,
+        )

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Self
@@ -132,6 +133,30 @@ class PyTorchModel(BaseModel):
             reset = getattr(module, "reset_parameters", None)
             if callable(reset):
                 reset()
+
+    def _predict_recurrent(self, data, *, chunk_length=512):
+        """Predicts complete batches using a CPU snapshot and opaque network state."""
+        if not self.fitted:
+            raise ValueError("fit or load the model before prediction")
+        network = deepcopy(self.network).cpu().eval()
+        seen = set()
+        for batch in data:
+            self.validate_batch(batch)
+            if batch.seq_ix in seen:
+                raise ValueError("duplicate sequence ID")
+            seen.add(batch.seq_ix)
+            state = network.initial_state(1)
+            predictions = np.empty((len(batch.steps), 2), np.float32)
+            with torch.inference_mode():
+                for start in range(0, len(batch.steps), chunk_length):
+                    features = torch.from_numpy(
+                        batch.features[start : start + chunk_length].copy()
+                    )[None]
+                    output, state = network(features, state)
+                    predictions[start : start + len(features[0])] = output[0].numpy()
+            if not np.isfinite(predictions).all():
+                raise ValueError("model produced nonfinite predictions")
+            yield PredictionBatch(batch, predictions)
 
     def fit(
         self,

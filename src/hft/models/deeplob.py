@@ -1,9 +1,16 @@
 """Causal DeepLOB adaptation for two instruments and auxiliary features."""
 
 import math
+from copy import deepcopy
 
+import numpy as np
 import torch
 from torch import nn
+
+from hft.utils import FEATURE_COLUMNS
+
+from .base import BasePredictor, PyTorchModel
+from .training import fit_recurrent_batch
 
 
 class _IdentityProjection(nn.Linear):
@@ -172,4 +179,83 @@ class DeepLOBNetwork(nn.Module):
             pool_context[:, :, -2:, :],
             h,
             c,
+        )
+
+
+class DeepLOBPredictor(BasePredictor):
+    """Independent CPU snapshot with all convolution and LSTM states."""
+
+    def __init__(self, network):
+        self.network = deepcopy(network).cpu().eval()
+        self.reset()
+
+    def reset(self):
+        self.state = self.network.initial_state(1)
+
+    def predict_step(self, features):
+        features = np.asarray(features, dtype=np.float32)
+        if features.shape != (112,) or not np.isfinite(features).all():
+            raise ValueError("expected 112 finite canonical features")
+        with torch.inference_mode():
+            output, state = self.network(torch.from_numpy(features.copy())[None, None], self.state)
+        value = output[0, 0].numpy().copy()
+        if not np.isfinite(value).all() or not all(torch.isfinite(v).all() for v in state):
+            raise ValueError("nonfinite model output or state")
+        self.state = state
+        return value
+
+
+class DeepLOBModel(PyTorchModel):
+    model_kind = "deeplob"
+
+    def __init__(
+        self,
+        conv_channels=16,
+        instrument_channels=32,
+        auxiliary_channels=16,
+        inception_channels=64,
+        hidden_size=64,
+        use_projection=True,
+        negative_slope=0.01,
+        input_size=112,
+        output_size=2,
+    ):
+        if output_size != 2:
+            raise ValueError("Connectome requires two outputs")
+        architecture = dict(
+            conv_channels=conv_channels,
+            instrument_channels=instrument_channels,
+            auxiliary_channels=auxiliary_channels,
+            inception_channels=inception_channels,
+            hidden_size=hidden_size,
+            use_projection=use_projection,
+            negative_slope=negative_slope,
+            input_size=input_size,
+        )
+        super().__init__(
+            DeepLOBNetwork(**architecture), architecture | {"output_size": output_size}
+        )
+        self.feature_columns = tuple(FEATURE_COLUMNS)
+
+    def validate_input_schema(self, input_size, feature_columns=None):
+        if feature_columns is not None and tuple(feature_columns) != tuple(FEATURE_COLUMNS):
+            raise ValueError("DeepLOB requires canonical feature column order")
+        super().validate_input_schema(input_size, feature_columns)
+
+    def create_predictor(self):
+        if not self.fitted:
+            raise ValueError("fit or load the model before prediction")
+        return DeepLOBPredictor(self.network)
+
+    def predict(self, data):
+        return self._predict_recurrent(data)
+
+    def fit_batch(self, batches, *, optimizer, training, collect_predictions=True, epoch=0):
+        return fit_recurrent_batch(
+            self.network,
+            batches,
+            optimizer=optimizer,
+            training=training,
+            collect_predictions=collect_predictions,
+            epoch=epoch,
         )

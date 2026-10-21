@@ -1,5 +1,6 @@
 from .artifacts import load_model
 from .base import BaseModel, BasePredictor, PredictionBatch, PyTorchModel
+from .deeplob import DeepLOBModel
 from .gru import GRUModel
 from .training import TrainingConfig
 
@@ -9,6 +10,7 @@ __all__ = [
     "PredictionBatch",
     "PyTorchModel",
     "GRUModel",
+    "DeepLOBModel",
     "TrainingConfig",
     "load_model",
 ]
