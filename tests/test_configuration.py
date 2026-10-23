@@ -10,6 +10,7 @@ def test_deeplob_configuration_from_another_cwd(tmp_path, monkeypatch):
 
     from hft.configuration import compose_notebook_config
     from hft.models import DeepLOBModel
+    from hft.models.training import TrainingConfig
 
     root = Path(__file__).resolve().parents[1]
     monkeypatch.chdir(tmp_path)
@@ -42,7 +43,9 @@ def test_deeplob_configuration_from_another_cwd(tmp_path, monkeypatch):
     ) == (16, 32, 16, 64, 64)
     assert cfg.model.use_projection is False
     assert shared.model.use_projection is True
-    assert cfg.training.epochs == 5 and cfg.training.chunk_length == 512
+    assert cfg.training.epochs == 5 and cfg.training.chunk_length == 100
+    assert shared.training.chunk_length == 100
+    assert TrainingConfig().chunk_length == 100
     assert cfg.outputs.artifact.endswith("/unique")
     assert cfg.outputs.checkpoints.endswith("/unique")
 
