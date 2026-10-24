@@ -2,6 +2,38 @@
 
 ## DeepLOB
 
+Основной пресет теперь `v2`: без ранних временных слоёв, две поздние Conv,
+CNN для a, Inception64, LSTM64, группировка i0/i1. Компактный `v3`: одна
+поздняя Conv, MLP для a, Inception32, LSTM64. Все различия задаются YAML;
+`v1` сохранён для старых запусков и checkpoint.
+
+```sh
+# v2 по умолчанию; по одному полному train/validation-батчу
+uv run python -m hft.scripts.train.train --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob data=debug training.epochs=1 training.validation_sample_batches=1 experiment.name=deeplob-v2-check
+# v3
+uv run python -m hft.scripts.train.train --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob models/deeplob@model=v3 data=debug training.epochs=1 training.validation_sample_batches=1 experiment.name=deeplob-v3-check
+```
+
+Для своего варианта добавьте, например, `model.late_temporal_layers=1`,
+`model.auxiliary_encoder=mlp`, `model.inception_channels=32`.
+Для notebook: `DEEPLOB_OVERRIDES='["models/deeplob@model=v3","experiment.name=deeplob-v3"]'`.
+Каждый запуск получает уникальное имя и сохраняет фактическую архитектуру.
+Число состояний v2/v3 — 9/6, число Conv — 15/9. Новые ZIP содержат deployment4
+и используют постоянные буферы; старые deployment2/3 читаются. Таблица
+допустимых параметров и объяснение поздних слоёв — в
+[общем workflow](../../docs/model_workflows.md#настройка-архитектуры).
+
+Повторный замер собранных ZIP дал v2≈1.66×, v3≈1.43× времени GRU на одном
+CPU. Оба notebook прошли ограниченный запуск с обучением, validation и ZIP;
+[протокол и результаты](superpowers/reports/2026-10-25-deeplob-presets.md).
+После изменения архитектуры требуется обучение; качество компактных
+вариантов и часовой лимит сервера этими числами не подтверждаются.
+
+### Исходный v1
+
+Ниже сохранено описание первоначального v1 и его исторического прогона.
+Для повторения выберите `models/deeplob@model=v1 experiment.name=deeplob-v1`.
+
 [Новый notebook](notebooks/model_deeplob.ipynb) содержит обучение, validation,
 save/load, графики и сборку ZIP. [Схема](docs/assets/deeplob.svg) показывает
 перестановку, проекции и все временные свёртки.
@@ -19,9 +51,9 @@ save/load, графики и сборку ZIP. [Схема](docs/assets/deeplob.
 
 ```sh
 uv run jupyter lab participants/nikita/notebooks/model_deeplob.ipynb
-uv run python -m hft.scripts.train.train --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob data=debug training.epochs=1 training.validation_sample_batches=1 experiment.name=deeplob-smoke-01
-uv run python -m hft.scripts.validate.validate --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob data=debug experiment.name=deeplob-smoke-01
-uv run python -m hft.scripts.build_submission.build_submission --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob experiment.name=deeplob-smoke-01
+uv run python -m hft.scripts.train.train --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob models/deeplob@model=v1 data=debug training.epochs=1 training.validation_sample_batches=1 experiment.name=deeplob-smoke-01
+uv run python -m hft.scripts.validate.validate --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob models/deeplob@model=v1 data=debug experiment.name=deeplob-smoke-01
+uv run python -m hft.scripts.build_submission.build_submission --config-path=../../../../participants/nikita/notebooks/configs --config-name=model_deeplob models/deeplob@model=v1 experiment.name=deeplob-smoke-01
 ```
 
 Имя `deeplob-smoke-01` задаёт пути артефакта, checkpoint, отчёта и ZIP;
@@ -39,8 +71,8 @@ uv run python -m hft.scripts.build_submission.build_submission --config-path=../
 Обученные проекции сохраняются, AdamW создаётся заново. epochs задаёт
 общее число эпох. [Пример продолжения](../../docs/model_workflows.md) общий с GRU.
 
-DeepLOB ZIP использует deployment версии 3 с 23 явными состояниями.
-Старые ZIP GRU версии 2 поддерживаются тем же runtime.
+Исторический ZIP v1 использовал deployment версии 3 с 23 явными состояниями.
+Новые сборки используют deployment4; старые ZIP DeepLOB3 и GRU2 поддерживаются.
 
 Сохранённый прогон `deeplob-v1-20261021-211145-a66bbc8d`: одна эпоха, train ID 43601, validation ID 171115003. WP=0.024442 на 510 оцениваемых строках; обучение со встроенной validation 13.31 с. ZIP 623,710 байт, реальная погрешность ONNX 3.35e-08; 2434 CPU-шагов/с на 512 шагах. Результат относится к ограниченному прогону. Веса и отчёт находятся в локальной `data/`, ZIP — в `submissions/`.
 
