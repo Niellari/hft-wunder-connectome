@@ -4,6 +4,37 @@ import pytest
 from omegaconf import OmegaConf
 
 
+@pytest.mark.parametrize(
+    "version,late,auxiliary,inception,states",
+    [
+        ("v2", 2, "cnn", 64, 9),
+        ("v3", 1, "mlp", 32, 6),
+    ],
+)
+def test_deeplob_presets_are_configurable(version, late, auxiliary, inception, states):
+    # Arrange
+    from hydra.utils import instantiate
+
+    from hft.configuration import compose_notebook_config
+
+    root = Path(__file__).resolve().parents[1]
+
+    # Act
+    cfg = compose_notebook_config(
+        root / "participants/nikita/notebooks/configs",
+        "model_deeplob",
+        project_root=root,
+        overrides=[f"models/deeplob@model={version}"],
+    )
+    model = instantiate(cfg.model)
+
+    # Assert
+    assert cfg.model.early_temporal_layers == 0 and cfg.model.grouped_instruments is True
+    assert cfg.model.late_temporal_layers == late and cfg.model.auxiliary_encoder == auxiliary
+    assert cfg.model.inception_channels == inception and cfg.model.hidden_size == 64
+    assert len(model.network.initial_state(1)) == states
+
+
 def test_deeplob_configuration_from_another_cwd(tmp_path, monkeypatch):
     # Arrange
     from hydra.utils import instantiate

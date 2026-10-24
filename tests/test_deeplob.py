@@ -31,6 +31,85 @@ def small_network(**overrides):
     return DeepLOBNetwork(**(values | overrides))
 
 
+@pytest.mark.parametrize(
+    "late,auxiliary,grouped,states,convs",
+    [
+        (2, "cnn", True, 9, 15),
+        (1, "mlp", True, 6, 9),
+        (0, "mlp", True, 5, 8),
+        (2, "cnn", False, 11, 20),
+        (1, "mlp", False, 7, 13),
+    ],
+)
+def test_configurable_variants_preserve_streaming_and_causality(
+    late, auxiliary, grouped, states, convs
+):
+    # Arrange
+    network = small_network(
+        early_temporal_layers=0,
+        late_temporal_layers=late,
+        auxiliary_encoder=auxiliary,
+        grouped_instruments=grouped,
+    ).eval()
+    features = torch.randn(2, 13, 112)
+    changed = features.clone()
+    changed[:, 7:] += 3
+
+    # Act
+    with torch.inference_mode():
+        expected, full_state = network(features, network.initial_state(2))
+        altered, _ = network(changed, network.initial_state(2))
+        state = network.initial_state(2)
+        pieces = []
+        for part in features.split([1, 3, 2, 7], 1):
+            value, state = network(part, state)
+            pieces.append(value)
+
+    # Assert
+    assert len(state) == states
+    assert sum(isinstance(m, torch.nn.Conv2d) for m in network.modules()) == convs
+    torch.testing.assert_close(torch.cat(pieces, 1), expected, rtol=1e-4, atol=1e-5)
+    torch.testing.assert_close(altered[:, :7], expected[:, :7], rtol=0, atol=0)
+    for actual, reference in zip(state, full_state, strict=True):
+        torch.testing.assert_close(actual, reference, rtol=1e-4, atol=1e-5)
+
+
+def test_grouped_instrument_encoder_does_not_mix_instruments():
+    # Arrange
+    network = small_network(early_temporal_layers=0, grouped_instruments=True).eval()
+    observed = []
+    hook = network.encoders[0].register_forward_hook(
+        lambda _, args, result: observed.append(result[0].detach().clone())
+    )
+    features = torch.randn(1, 7, 112)
+    changed = features.clone()
+    changed[:, :, 52:104] += 10
+
+    # Act
+    network(features, network.initial_state(1))
+    network(changed, network.initial_state(1))
+    hook.remove()
+
+    # Assert
+    torch.testing.assert_close(observed[0][:, :4], observed[1][:, :4], rtol=0, atol=0)
+    assert not torch.allclose(observed[0][:, 4:], observed[1][:, 4:])
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"early_temporal_layers": -1},
+        {"late_temporal_layers": True},
+        {"auxiliary_encoder": "other"},
+        {"grouped_instruments": 1},
+    ],
+)
+def test_invalid_configurable_architecture_is_rejected(changes):
+    # Arrange / Act / Assert
+    with pytest.raises(ValueError):
+        small_network(**changes)
+
+
 @pytest.mark.parametrize("projection", [True, False])
 def test_permutation_reaches_each_instrument_branch(projection):
     # Arrange

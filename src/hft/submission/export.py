@@ -18,7 +18,7 @@ class _FlatDeepLOB(torch.nn.Module):
 
 
 def export_deeplob(model: DeepLOBModel, output: Path) -> Path:
-    """Exports one streaming step with all 23 states as explicit ONNX tensors."""
+    """Exports one streaming step with every configured state as an ONNX tensor."""
     runtime = model.create_predictor()
     output = Path(output)
     if output.exists():
@@ -28,8 +28,8 @@ def export_deeplob(model: DeepLOBModel, output: Path) -> Path:
         _FlatDeepLOB(runtime.network).eval(),
         (torch.zeros(1, 1, model.input_size), *runtime.state),
         str(output),
-        input_names=["features", *[f"state_{i}" for i in range(23)]],
-        output_names=["prediction", *[f"next_state_{i}" for i in range(23)]],
+        input_names=["features", *[f"state_{i}" for i in range(len(runtime.state))]],
+        output_names=["prediction", *[f"next_state_{i}" for i in range(len(runtime.state))]],
         opset_version=17,
         dynamo=False,
         external_data=False,

@@ -11,6 +11,58 @@ from hft.data import SequenceDataset
 from hft.models import TrainingConfig, load_model
 
 
+@pytest.mark.parametrize("late,auxiliary", [(2, "cnn"), (1, "mlp")])
+def test_configurable_model_trains_saves_and_loads(write_sequences, tmp_path, late, auxiliary):
+    # Arrange
+    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
+    model = small_model(
+        early_temporal_layers=0,
+        late_temporal_layers=late,
+        auxiliary_encoder=auxiliary,
+        grouped_instruments=True,
+    )
+
+    # Act
+    model.fit([batch], training=TrainingConfig(chunk_length=5000, log_every_sequences=0))
+    model.save(tmp_path / "artifact")
+    loaded = load_model(tmp_path / "artifact")
+
+    # Assert
+    assert loaded.architecture == model.architecture
+    assert all(p.grad is None or torch.isfinite(p.grad).all() for p in model.network.parameters())
+    expected = model.create_predictor()
+    actual = loaded.create_predictor()
+    for row in batch.features[:7]:
+        np.testing.assert_array_equal(expected.predict_step(row), actual.predict_step(row))
+
+
+def test_old_artifact_without_new_hyperparameters_loads_as_v1(tmp_path):
+    # Arrange
+    from omegaconf import OmegaConf
+
+    model = small_model()
+    model.fitted = True
+    model.save(tmp_path / "artifact")
+    path = tmp_path / "artifact/metadata.yaml"
+    metadata = OmegaConf.load(path)
+    for field in (
+        "early_temporal_layers",
+        "late_temporal_layers",
+        "auxiliary_encoder",
+        "grouped_instruments",
+    ):
+        metadata.architecture.pop(field, None)
+    OmegaConf.save(metadata, path)
+
+    # Act
+    loaded = load_model(tmp_path / "artifact")
+
+    # Assert
+    assert len(loaded.network.initial_state(1)) == 23
+    for name, value in model.network.state_dict().items():
+        torch.testing.assert_close(value, loaded.network.state_dict()[name], rtol=0, atol=0)
+
+
 def test_training_masks_warmup_and_resets_projection(write_sequences, tmp_path):
     # Arrange
     batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
@@ -82,7 +134,10 @@ def test_group_training_carries_and_detaches_all_states(write_sequences):
             torch.testing.assert_close(actual, expected, rtol=0, atol=0)
 
 
-def test_resume_keeps_projection_weights(write_sequences, tmp_path, monkeypatch):
+@pytest.mark.parametrize("grouped,auxiliary", [(False, "cnn"), (True, "cnn"), (True, "mlp")])
+def test_resume_keeps_projection_weights(
+    write_sequences, tmp_path, monkeypatch, grouped, auxiliary
+):
     # Arrange
     data = SequenceDataset(write_sequences())
     validation = data.select([11])
@@ -92,7 +147,12 @@ def test_resume_keeps_projection_weights(write_sequences, tmp_path, monkeypatch)
         validation_sample_batches=1,
         log_every_sequences=0,
     )
-    model = small_model()
+    model = small_model(
+        grouped_instruments=grouped,
+        auxiliary_encoder=auxiliary,
+        early_temporal_layers=0 if grouped else 2,
+        late_temporal_layers=1 if auxiliary == "mlp" else 2,
+    )
     original_save = model._save_checkpoint
 
     def interrupt(path, state, **reports):
@@ -108,13 +168,23 @@ def test_resume_keeps_projection_weights(write_sequences, tmp_path, monkeypatch)
     checkpoint = tmp_path / "old" / "batch-0000000001"
     before = {p.name: p.read_bytes() for p in checkpoint.iterdir()}
     loaded = load_model(checkpoint)
-    projection = [b.projection.weight.detach().clone() for b in loaded.network.encoders]
+
+    def projection_weights(network):
+        from hft.models.deeplob import _IdentityProjection
+
+        return [
+            m.weight.detach().clone()
+            for m in network.modules()
+            if isinstance(m, _IdentityProjection)
+        ]
+
+    projection = projection_weights(loaded.network)
     cursor = loaded._resume_state
     observed = []
 
     def capture(network, _):
         if not observed:
-            observed.extend(b.projection.weight.detach().clone() for b in network.encoders)
+            observed.extend(projection_weights(network))
 
     hook = loaded.network.register_forward_pre_hook(capture)
     loaded.fit(data, val_data=validation, training=config, checkpoint_dir=tmp_path / "new")

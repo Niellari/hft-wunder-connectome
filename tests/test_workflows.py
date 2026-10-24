@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 
-def test_deeplob_train_validate_workflow(write_sequences, tmp_path):
+@pytest.mark.parametrize("version", ["v2", "v3"])
+def test_deeplob_train_validate_workflow(write_sequences, tmp_path, version):
     # Arrange
     from hft.configuration import compose_notebook_config
     from hft.models import load_model
@@ -17,7 +18,10 @@ def test_deeplob_train_validate_workflow(write_sequences, tmp_path):
     root = Path(__file__).resolve().parents[1]
     path = write_sequences(ids=(11,))
     cfg = compose_notebook_config(
-        root / "participants/nikita/notebooks/configs", "model_deeplob", project_root=tmp_path
+        root / "participants/nikita/notebooks/configs",
+        "model_deeplob",
+        project_root=tmp_path,
+        overrides=[f"models/deeplob@model={version}"],
     )
     cfg.data.train = cfg.data.valid = path.name
     cfg.data.max_sequences = 1

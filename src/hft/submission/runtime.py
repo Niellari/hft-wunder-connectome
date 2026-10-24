@@ -12,7 +12,7 @@ class PredictionModel:
         root = Path(__file__).resolve().parent
         metadata = json.loads((root / "deployment.json").read_text(encoding="utf-8"))
         version = metadata.get("format_version")
-        if type(version) is not int or version not in (2, 3):
+        if type(version) is not int or version not in (2, 3, 4):
             raise ValueError("unsupported deployment format")
         self.input_size = metadata.get("input_size")
         if type(self.input_size) is not int or self.input_size <= 0:
@@ -46,8 +46,10 @@ class PredictionModel:
             ):
                 raise ValueError("invalid DeepLOB feature schema")
             self.state_specs = metadata.get("states")
-            if not isinstance(self.state_specs, list) or len(self.state_specs) != 23:
-                raise ValueError("expected 23 state descriptions")
+            if not isinstance(self.state_specs, list) or (
+                len(self.state_specs) != 23 if version == 3 else len(self.state_specs) < 5
+            ):
+                raise ValueError("invalid state description count")
             for i, spec in enumerate(self.state_specs):
                 if (
                     not isinstance(spec, dict)
@@ -56,7 +58,7 @@ class PredictionModel:
                     or spec["output"] != f"next_state_{i}"
                     or spec["dtype"] != "float32"
                     or not isinstance(spec["shape"], list)
-                    or len(spec["shape"]) != (4 if i < 21 else 3)
+                    or len(spec["shape"]) != (4 if i < len(self.state_specs) - 2 else 3)
                     or any(type(d) is not int or d <= 0 for d in spec["shape"])
                 ):
                     raise ValueError("invalid state description")
@@ -75,6 +77,8 @@ class PredictionModel:
             or set(outputs) != {"prediction", *[s["output"] for s in self.state_specs]}
             or inputs["features"].shape != [1, 1, self.input_size]
             or inputs["features"].type != "tensor(float)"
+            or outputs["prediction"].shape != [1, 1, 2]
+            or outputs["prediction"].type != "tensor(float)"
         ):
             raise ValueError("deployment does not match ONNX interface")
         for spec in self.state_specs:
@@ -87,6 +91,68 @@ class PredictionModel:
             self.hidden = self.states[0]
         self.current_seq_ix = None
         self.previous_step = None
+        self.bound = version == 4
+        if self.bound:
+            self._initialize_buffers()
+
+    def _initialize_buffers(self):
+        """Bind fixed input/output memory once; alternate disjoint state banks."""
+        self.features = np.zeros((1, 1, self.input_size), np.float32)
+        self.prediction = np.zeros((1, 1, 2), np.float32)
+        sizes = [int(np.prod(spec["shape"])) for spec in self.state_specs]
+        self._zero_states = self.states
+        self._storage = [np.zeros(sum(sizes), np.float32) for _ in range(2)]
+        self._banks = []
+        for storage in self._storage:
+            bank, offset = [], 0
+            for spec, size in zip(self.state_specs, sizes, strict=True):
+                bank.append(storage[offset : offset + size].reshape(spec["shape"]))
+                offset += size
+            self._banks.append(bank)
+        self._bindings, self._references = [], []
+        for index in range(4):
+            source = index % 2
+            inputs = self._zero_states if index >= 2 else self._banks[source]
+            binding = self.session.io_binding()
+            references = []
+            for name, value in [
+                ("features", self.features),
+                *[
+                    (spec["input"], value)
+                    for spec, value in zip(self.state_specs, inputs, strict=True)
+                ],
+            ]:
+                reference = ort.OrtValue.ortvalue_from_numpy(value)
+                binding.bind_ortvalue_input(name, reference)
+                references.append(reference)
+            for name, value in [
+                ("prediction", self.prediction),
+                *[
+                    (spec["output"], value)
+                    for spec, value in zip(self.state_specs, self._banks[1 - source], strict=True)
+                ],
+            ]:
+                reference = ort.OrtValue.ortvalue_from_numpy(value)
+                binding.bind_ortvalue_output(name, reference)
+                references.append(reference)
+            self._bindings.append(binding)
+            self._references.append(references)
+        self._source = 0
+        self.states = self._banks[0]
+
+    def _predict_bound(self, state, new_sequence):
+        """Compute without allocating output states or traversing them in Python."""
+        self.features[0, 0] = state
+        # Reset reads immutable zero inputs and writes the inactive bank. Keep
+        # the last accepted state intact until the new batch's step succeeds.
+        binding = self._bindings[self._source + (2 if new_sequence else 0)]
+        self.session.run_with_iobinding(binding)
+        target = 1 - self._source
+        if not np.isfinite(self.prediction).all() or not np.isfinite(self._storage[target]).all():
+            raise ValueError("invalid model prediction or state")
+        self._source = target
+        self.states = self._banks[target]
+        return self.prediction[0, 0]
 
     def predict(self, data_point):
         seq, step = int(data_point.seq_ix), int(data_point.step_in_seq)
@@ -100,6 +166,10 @@ class PredictionModel:
         state = np.asarray(data_point.state, np.float32)
         if state.shape != (self.input_size,) or not np.isfinite(state).all():
             raise ValueError(f"expected {self.input_size} finite features")
+        if self.bound:
+            value = self._predict_bound(state, new_sequence)
+            self.current_seq_ix, self.previous_step = seq, step
+            return value.copy() if data_point.need_prediction else None
         states = (
             [np.zeros(s["shape"], np.float32) for s in self.state_specs]
             if new_sequence

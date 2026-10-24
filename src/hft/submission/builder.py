@@ -37,7 +37,7 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
         }
         if isinstance(model, DeepLOBModel):
             metadata.update(
-                format_version=3,
+                format_version=4,
                 kind="deeplob",
                 states=[
                     dict(

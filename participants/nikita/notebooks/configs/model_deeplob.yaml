@@ -1,13 +1,13 @@
 defaults:
   - data: connectome
   - training: default
-  - models/deeplob@model: v1
+  - models/deeplob@model: v2
   - _self_
 
 project_root: .
 
 experiment:
-  name: deeplob-v1
+  name: deeplob-v2
 
 runtime:
   cpu_threads: 1

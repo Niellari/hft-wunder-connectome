@@ -1,0 +1,10 @@
+defaults:
+  - /models/deeplob/base@_here_
+  - _self_
+
+# Compact: one late layer, auxiliary MLP, Inception32; LSTM64.
+late_temporal_layers: 1
+early_temporal_layers: 0
+auxiliary_encoder: mlp
+inception_channels: 32
+grouped_instruments: true

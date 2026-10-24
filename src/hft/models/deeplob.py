@@ -25,10 +25,10 @@ class _IdentityProjection(nn.Linear):
 
 
 class _CausalConv(nn.Module):
-    def __init__(self, channels, kernel_size, negative_slope):
+    def __init__(self, channels, kernel_size, negative_slope, groups=1):
         super().__init__()
         self.history = kernel_size - 1
-        self.conv = nn.Conv2d(channels, channels, (kernel_size, 1))
+        self.conv = nn.Conv2d(channels, channels, (kernel_size, 1), groups=groups)
         self.activation = nn.LeakyReLU(negative_slope)
 
     def forward(self, features, state):
@@ -37,45 +37,89 @@ class _CausalConv(nn.Module):
 
 
 class _LOBEncoder(nn.Module):
-    def __init__(self, width, conv_channels, out_channels, use_projection, negative_slope):
+    def __init__(
+        self,
+        width,
+        conv_channels,
+        out_channels,
+        use_projection,
+        negative_slope,
+        temporal_layers=(2, 2, 2),
+        groups=1,
+    ):
         super().__init__()
-        self.projection = _IdentityProjection(width, width) if use_projection else nn.Identity()
+        self.width, self.groups = width, groups
+        projections = [
+            _IdentityProjection(width, width) if use_projection else nn.Identity()
+            for _ in range(groups)
+        ]
+        # Preserve all legacy v1 parameter names when groups=1.
+        self.projection = projections[0] if groups == 1 else nn.ModuleList(projections)
+        conv_channels, out_channels = groups * conv_channels, groups * out_channels
         self.spatial = nn.ModuleList(
             [
-                nn.Conv2d(1, conv_channels, (1, 2), stride=(1, 2)),
-                nn.Conv2d(conv_channels, conv_channels, (1, 2), stride=(1, 2)),
-                nn.Conv2d(conv_channels, out_channels, (1, width // 4)),
+                nn.Conv2d(groups, conv_channels, (1, 2), stride=(1, 2), groups=groups),
+                nn.Conv2d(conv_channels, conv_channels, (1, 2), stride=(1, 2), groups=groups),
+                nn.Conv2d(conv_channels, out_channels, (1, width // 4), groups=groups),
             ]
         )
+        self.temporal_layers = temporal_layers
+        stages = ((conv_channels, width // 2), (conv_channels, width // 4), (out_channels, 1))
         self.temporal = nn.ModuleList(
-            [_CausalConv(c, 4, negative_slope) for c in [conv_channels] * 4 + [out_channels] * 2]
+            [
+                _CausalConv(channels, 4, negative_slope, groups)
+                for (channels, _), count in zip(stages, temporal_layers, strict=True)
+                for _ in range(count)
+            ]
         )
         self.activation = nn.LeakyReLU(negative_slope)
         self.state_shapes = [
-            (conv_channels, 3, width // 2),
-            (conv_channels, 3, width // 2),
-            (conv_channels, 3, width // 4),
-            (conv_channels, 3, width // 4),
-            (out_channels, 3, 1),
-            (out_channels, 3, 1),
+            (channels, 3, span)
+            for (channels, span), count in zip(stages, temporal_layers, strict=True)
+            for _ in range(count)
         ]
 
     def forward(self, features, state):
-        output = self.projection(features)[:, None]
+        if self.groups == 1:
+            output = self.projection(features)[:, None]
+        else:
+            output = torch.cat(
+                [
+                    projection(part)[:, None]
+                    for projection, part in zip(
+                        self.projection, features.split(self.width, dim=-1), strict=True
+                    )
+                ],
+                dim=1,
+            )
         next_state = []
         for stage, spatial in enumerate(self.spatial):
             output = self.activation(spatial(output))
-            for index in range(stage * 2, stage * 2 + 2):
+            for _ in range(self.temporal_layers[stage]):
+                index = len(next_state)
                 output, cache = self.temporal[index](output, state[index])
                 next_state.append(cache)
         return output, tuple(next_state)
 
 
-class DeepLOBNetwork(nn.Module):
-    """Three independent encoders, joint temporal Inception and a causal LSTM.
+class _AuxiliaryMLP(nn.Module):
+    """Encode the eight auxiliary values; temporal processing follows in Inception."""
 
-    State contains six convolution input caches per encoder, three Inception
-    caches, then LSTM h and c. Explicit zero caches make step/chunk startup agree.
+    def __init__(self, out_channels, negative_slope):
+        super().__init__()
+        self.linear = nn.Linear(8, out_channels)
+        self.activation = nn.LeakyReLU(negative_slope)
+        self.state_shapes = []
+
+    def forward(self, features, state):
+        return self.activation(self.linear(features)).transpose(1, 2).unsqueeze(-1), ()
+
+
+class DeepLOBNetwork(nn.Module):
+    """Configurable instrument encoders, joint temporal Inception and a causal LSTM.
+
+    State contains each active convolution's cache, three Inception caches,
+    then LSTM h and c. Constructor defaults retain legacy v1 artifact shapes.
     """
 
     def __init__(
@@ -88,6 +132,10 @@ class DeepLOBNetwork(nn.Module):
         use_projection: bool = True,
         negative_slope: float = 0.01,
         input_size: int = 112,
+        early_temporal_layers: int = 2,
+        late_temporal_layers: int = 2,
+        auxiliary_encoder: str = "cnn",
+        grouped_instruments: bool = False,
     ) -> None:
         super().__init__()
         for name, value in (
@@ -103,6 +151,16 @@ class DeepLOBNetwork(nn.Module):
             raise ValueError("DeepLOB requires 112 canonical input features")
         if type(use_projection) is not bool:
             raise ValueError("use_projection must be boolean")
+        for name, value in (
+            ("early_temporal_layers", early_temporal_layers),
+            ("late_temporal_layers", late_temporal_layers),
+        ):
+            if type(value) is not int or value < 0:
+                raise ValueError(f"{name} must be a nonnegative integer")
+        if type(grouped_instruments) is not bool:
+            raise ValueError("grouped_instruments must be boolean")
+        if type(auxiliary_encoder) is not str or auxiliary_encoder not in ("cnn", "mlp"):
+            raise ValueError("auxiliary_encoder must be cnn or mlp")
         if (
             isinstance(negative_slope, bool)
             or not isinstance(negative_slope, (int, float))
@@ -116,16 +174,29 @@ class DeepLOBNetwork(nn.Module):
         self.register_buffer(
             "permutation", torch.tensor(order + [v + 52 for v in order] + list(range(104, 112)))
         )
-        self.encoders = nn.ModuleList(
-            [
-                _LOBEncoder(width, conv_channels, channels, use_projection, negative_slope)
-                for width, channels in (
-                    (52, instrument_channels),
-                    (52, instrument_channels),
-                    (8, auxiliary_channels),
-                )
-            ]
+        depths = (early_temporal_layers, early_temporal_layers, late_temporal_layers)
+        groups = 2 if grouped_instruments else 1
+        encoders = [
+            _LOBEncoder(
+                52,
+                conv_channels,
+                instrument_channels,
+                use_projection,
+                negative_slope,
+                depths,
+                groups,
+            )
+            for _ in range(2 // groups)
+        ]
+        encoders.append(
+            _LOBEncoder(
+                8, conv_channels, auxiliary_channels, use_projection, negative_slope, depths
+            )
+            if auxiliary_encoder == "cnn"
+            else _AuxiliaryMLP(auxiliary_channels, negative_slope)
         )
+        self.encoders = nn.ModuleList(encoders)
+        self._branch_widths = (104, 8) if grouped_instruments else (52, 52, 8)
         combined = 2 * instrument_channels + auxiliary_channels
         self.inception_short = nn.Conv2d(combined, inception_channels, 1)
         self.inception_long = nn.Conv2d(combined, inception_channels, 1)
@@ -160,24 +231,29 @@ class DeepLOBNetwork(nn.Module):
     def forward(
         self, features: torch.Tensor, state: tuple[torch.Tensor, ...]
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, ...]]:
-        """Maps [B,T,112] and cached past inputs to [B,T,2] and 23 next states."""
+        """Maps [B,T,112] and cached past inputs to [B,T,2] and next states."""
         features = features.index_select(-1, self.permutation)
         branches, next_state = [], []
-        for branch, part, offset in zip(
-            self.encoders, features.split((52, 52, 8), dim=-1), (0, 6, 12), strict=True
+        offset = 0
+        for branch, part in zip(
+            self.encoders, features.split(self._branch_widths, dim=-1), strict=True
         ):
-            output, caches = branch(part, state[offset : offset + 6])
+            count = len(branch.state_shapes)
+            output, caches = branch(part, state[offset : offset + count])
+            offset += count
             branches.append(output)
             next_state.extend(caches)
         combined = torch.cat(branches, dim=1)
         short, short_state = self.short_conv(
-            self.activation(self.inception_short(combined)), state[18]
+            self.activation(self.inception_short(combined)), state[offset]
         )
-        long, long_state = self.long_conv(self.activation(self.inception_long(combined)), state[19])
-        pool_context = torch.cat((state[20], combined), dim=2)
+        long, long_state = self.long_conv(
+            self.activation(self.inception_long(combined)), state[offset + 1]
+        )
+        pool_context = torch.cat((state[offset + 2], combined), dim=2)
         pooled = self.activation(self.pool_projection(self.pool(pool_context)))
         inception = torch.cat((short, long, pooled), dim=1).squeeze(-1).transpose(1, 2)
-        output, (h, c) = self.lstm(inception, (state[21], state[22]))
+        output, (h, c) = self.lstm(inception, (state[-2], state[-1]))
         return self.head(output), tuple(next_state) + (
             short_state,
             long_state,
@@ -195,7 +271,7 @@ class DeepLOBPredictor(BasePredictor):
         self.reset()
 
     def reset(self) -> None:
-        """Starts a new independent batch with all 23 states zeroed."""
+        """Starts a new independent batch with all configured states zeroed."""
         self.state = self.network.initial_state(1)
 
     def predict_step(self, features: np.ndarray) -> np.ndarray:
@@ -232,6 +308,10 @@ class DeepLOBModel(PyTorchModel):
         negative_slope: float = 0.01,
         input_size: int = 112,
         output_size: int = 2,
+        early_temporal_layers: int = 2,
+        late_temporal_layers: int = 2,
+        auxiliary_encoder: str = "cnn",
+        grouped_instruments: bool = False,
     ) -> None:
         if output_size != 2:
             raise ValueError("Connectome requires two outputs")
@@ -244,6 +324,10 @@ class DeepLOBModel(PyTorchModel):
             use_projection=use_projection,
             negative_slope=negative_slope,
             input_size=input_size,
+            early_temporal_layers=early_temporal_layers,
+            late_temporal_layers=late_temporal_layers,
+            auxiliary_encoder=auxiliary_encoder,
+            grouped_instruments=grouped_instruments,
         )
         super().__init__(
             DeepLOBNetwork(**architecture), architecture | {"output_size": output_size}
