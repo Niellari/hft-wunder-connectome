@@ -88,7 +88,7 @@ def save_model(
 
 
 def load_model(path: Path) -> PyTorchModel:
-    """Loads the current format and its fixed external feature schema."""
+    """Loads model weights, the external feature schema and saved checkpoint history."""
     path = Path(path).resolve()
     if not (path / "metadata.yaml").exists():
         raise ValueError("unsupported artifact layout: metadata.yaml is required")
@@ -152,6 +152,7 @@ def load_model(path: Path) -> PyTorchModel:
             raise ValueError("best weights must match best validation state")
         if best is not None:
             validate_best_weights(model, best)
+        model.validation_history = deepcopy(state.validation_history)
         model._resume_state = state
         model._resume_best_weights = best
         model._checkpoint_origin = path

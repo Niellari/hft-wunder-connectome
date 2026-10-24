@@ -50,6 +50,61 @@ def completed_state(data, state):
     )
 
 
+@pytest.fixture
+def checkpoint_with_validation_history(write_sequences, tmp_path):
+    data, model, state = checkpoint_parts(write_sequences)
+    report = dict(
+        scope="mini",
+        train_batches_seen=0,
+        validation_seq_ids=[11],
+        t0=0.2,
+        t1=0.4,
+        weighted_pearson=0.3,
+    )
+    state = dataclasses.replace(
+        state,
+        training_config={
+            **state.training_config,
+            "validation_every_batches": 1,
+            "validation_sample_batches": 1,
+        },
+        validation_source=data.describe(),
+        validation_seq_ids=[11],
+        validation_history=[report],
+    )
+    path = tmp_path / "checkpoint"
+    artifacts.save_model(model, path, training_state=state, validation_report=report)
+    return path, [report]
+
+
+@pytest.mark.parametrize(
+    "load", [artifacts.load_model, gru.GRUModel.load], ids=["load_model", "GRUModel.load"]
+)
+def test_checkpoint_load_restores_validation_history(checkpoint_with_validation_history, load):
+    # Arrange
+    path, expected_history = checkpoint_with_validation_history
+
+    # Act
+    model = load(path)
+
+    # Assert
+    assert model.validation_history == expected_history
+
+
+def test_loaded_validation_history_does_not_mutate_resume_state(checkpoint_with_validation_history):
+    # Arrange
+    path, expected_history = checkpoint_with_validation_history
+    model = artifacts.load_model(path)
+
+    # Act
+    model.validation_history[0]["t0"] = -0.5
+    model.validation_history[0]["validation_seq_ids"].append(22)
+    model.validation_history.clear()
+
+    # Assert
+    assert model._resume_state.validation_history == expected_history
+
+
 def test_checkpoint_is_inference_artifact(write_sequences, tmp_path):
     # Arrange
     data, model, state = checkpoint_parts(write_sequences)

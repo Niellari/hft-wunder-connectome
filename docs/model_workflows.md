@@ -187,6 +187,9 @@ model.fit(
 
 ## Продолжение через load
 
+История mini-validation из checkpoint доступна в `model.validation_history`
+сразу после `load_model(checkpoint_path)` или `GRUModel.load(checkpoint_path)`.
+
 ```python
 from hft.models import GRUModel, TrainingConfig
 
