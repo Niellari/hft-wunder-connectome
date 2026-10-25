@@ -162,6 +162,37 @@ def test_loader_preserves_selected_file_order_and_cursor(write_sequences, num_wo
     np.testing.assert_array_equal(batches[0].features, list(data.iter_from(1))[0].features)
 
 
+def test_loader_reuses_parquet_reader_and_index_for_adjacent_batches(write_sequences, monkeypatch):
+    # Arrange
+    from hft.data.datasets import SequenceDataset
+
+    data = SequenceDataset(write_sequences(ids=(33, 11, 22)))
+    original_parquet_file = pq.ParquetFile
+    original_groups = SequenceDataset.groups
+    opened = []
+    group_calls = 0
+
+    def tracked_parquet_file(*args, **kwargs):
+        opened.append(args[0])
+        return original_parquet_file(*args, **kwargs)
+
+    def tracked_groups(dataset):
+        nonlocal group_calls
+        group_calls += 1
+        return original_groups(dataset)
+
+    monkeypatch.setattr(pq, "ParquetFile", tracked_parquet_file)
+    monkeypatch.setattr(SequenceDataset, "groups", tracked_groups)
+
+    # Act
+    batches = list(data.loader(num_workers=0))
+
+    # Assert
+    assert [batch.seq_ix for batch in batches] == [33, 11, 22]
+    assert len(opened) <= 2  # One index read and one reader for all batches.
+    assert group_calls <= 3  # Loader setup and one worker check, never per batch.
+
+
 def test_loader_closes_workers_on_early_finish(write_sequences):
     # Arrange
     import multiprocessing

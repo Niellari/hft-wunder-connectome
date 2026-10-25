@@ -243,6 +243,22 @@ class SequenceDataset:
         if type(start_batch) is not int or not 0 <= start_batch <= len(ids_to_read):
             raise ValueError("start_batch is outside dataset")
         parquet = pq.ParquetFile(self.path)
+        columns, present_targets, has_scored = self._reader_columns(parquet)
+        masks = self._read_masks(ids_to_read)
+        groups = self.groups()
+        for selected_id in ids_to_read[start_batch:]:
+            yield self._read_batch(
+                parquet,
+                groups[selected_id],
+                selected_id,
+                columns,
+                present_targets,
+                has_scored,
+                masks,
+            )
+
+    def _reader_columns(self, parquet: pq.ParquetFile) -> tuple[list[str], bool, bool]:
+        """Validates the data schema once per open Parquet reader."""
         names = parquet.schema_arrow.names
         required = ["seq_ix", "step_in_seq", "need_prediction", *self.feature_columns]
         if not set(required).issubset(names):
@@ -251,41 +267,52 @@ class SequenceDataset:
         if present_targets and len(present_targets) != 2:
             raise ValueError("both target columns must be present or absent")
         columns = required + ([*TARGET_COLUMNS] if present_targets else [])
-        if "is_scored" in names:
+        has_scored = "is_scored" in names
+        if has_scored:
             columns.append("is_scored")
-        masks = self._read_masks(ids_to_read)
-        for selected_id in ids_to_read[start_batch:]:
-            group = self.groups()[selected_id]
-            table = parquet.read_row_group(group, columns=columns, use_threads=True)
-            ids = table["seq_ix"].to_numpy()
-            if len(ids) != SEQUENCE_LENGTH or not np.all(ids == ids[0]):
-                raise ValueError("each row group must contain one complete 20000-step sequence")
-            seq = int(ids[0])
-            if seq != selected_id:
-                raise ValueError("sequence index does not match file contents")
-            features = np.column_stack([table[c].to_numpy() for c in self.feature_columns])
-            targets = (
-                np.column_stack([table[c].to_numpy() for c in TARGET_COLUMNS])
-                if present_targets
-                else None
-            )
-            scored = table["is_scored"].to_numpy() if "is_scored" in names else None
-            if masks is not None:
-                external = masks.get(seq)
-                if scored is not None and not np.array_equal(scored, external):
-                    raise ValueError("embedded and external mask disagree")
-                scored = external
-            batch = SequenceBatch(
-                seq,
-                table["step_in_seq"].to_numpy(),
-                features.astype(np.float32),
-                targets.astype(np.float32) if targets is not None else None,
-                table["need_prediction"].to_numpy(),
-                scored,
-                self.feature_columns,
-            )
-            batch.validate()
-            yield batch
+        return columns, bool(present_targets), has_scored
+
+    def _read_batch(
+        self,
+        parquet: pq.ParquetFile,
+        group: int,
+        selected_id: int,
+        columns: list[str],
+        present_targets: bool,
+        has_scored: bool,
+        masks: MaskSource | None,
+    ) -> SequenceBatch:
+        """Reads and validates one project batch from a prepared reader."""
+        table = parquet.read_row_group(group, columns=columns, use_threads=True)
+        ids = table["seq_ix"].to_numpy()
+        if len(ids) != SEQUENCE_LENGTH or not np.all(ids == ids[0]):
+            raise ValueError("each row group must contain one complete 20000-step sequence")
+        seq = int(ids[0])
+        if seq != selected_id:
+            raise ValueError("sequence index does not match file contents")
+        features = np.column_stack([table[c].to_numpy() for c in self.feature_columns])
+        targets = (
+            np.column_stack([table[c].to_numpy() for c in TARGET_COLUMNS])
+            if present_targets
+            else None
+        )
+        scored = table["is_scored"].to_numpy() if has_scored else None
+        if masks is not None:
+            external = masks.get(seq)
+            if scored is not None and not np.array_equal(scored, external):
+                raise ValueError("embedded and external mask disagree")
+            scored = external
+        batch = SequenceBatch(
+            seq,
+            table["step_in_seq"].to_numpy(),
+            features.astype(np.float32),
+            targets.astype(np.float32) if targets is not None else None,
+            table["need_prediction"].to_numpy(),
+            scored,
+            self.feature_columns,
+        )
+        batch.validate()
+        return batch
 
 
 class _SequenceMapDataset(Dataset):
@@ -302,6 +329,12 @@ class _SequenceMapDataset(Dataset):
         self.data._index = {seq: groups[seq] for seq in ids}
         self.data._index_stamp = data._index_stamp
         self.ids = ids
+        self._parquet = None
+        self._columns = None
+        self._present_targets = False
+        self._has_scored = False
+        self._masks = None
+        self._groups = None
 
     def __len__(self) -> int:
         return len(self.ids)
@@ -309,11 +342,40 @@ class _SequenceMapDataset(Dataset):
     def __getitem__(self, index: int) -> SequenceBatch:
         if not 0 <= index < len(self):
             raise IndexError(index)
-        source = self.data.iter_from(index)
-        try:
-            return next(source)
-        finally:
-            source.close()
+        if self._parquet is None:
+            parquet = pq.ParquetFile(self.data.path)
+            try:
+                columns, present_targets, has_scored = self.data._reader_columns(parquet)
+                masks = self.data._read_masks(self.ids)
+                groups = self.data.groups()
+            except Exception:
+                parquet.close()
+                raise
+            self._parquet = parquet
+            self._columns = columns
+            self._present_targets = present_targets
+            self._has_scored = has_scored
+            self._masks = masks
+            self._groups = groups
+        selected_id = self.ids[index]
+        return self.data._read_batch(
+            self._parquet,
+            self._groups[selected_id],
+            selected_id,
+            self._columns,
+            self._present_targets,
+            self._has_scored,
+            self._masks,
+        )
+
+    def close(self) -> None:
+        """Releases the local reader after loading finishes or stops early."""
+        if self._parquet is not None:
+            self._parquet.close()
+            self._parquet = None
+        if self._masks is not None:
+            self._masks.parquet.close()
+            self._masks = None
 
 
 def _identity_batch(batch: SequenceBatch) -> SequenceBatch:
@@ -329,3 +391,4 @@ def _iter_loader(loader: DataLoader) -> Iterator[SequenceBatch]:
         shutdown = getattr(iterator, "_shutdown_workers", None)
         if shutdown is not None:
             shutdown()
+        loader.dataset.close()
