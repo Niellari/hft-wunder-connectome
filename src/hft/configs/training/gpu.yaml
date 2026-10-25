@@ -1,0 +1,13 @@
+defaults:
+  - default
+  - _self_
+
+device: cuda
+validation_device: null
+batch_size: 16
+chunk_length: 128
+loader:
+  num_workers: 2
+  prefetch_factor: 2
+  pin_memory: true
+  prefetch_groups: 2

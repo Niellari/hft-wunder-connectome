@@ -90,3 +90,43 @@ def test_save_load_roundtrip_and_failures(write_sequences, tmp_path):
         OmegaConf.save(OmegaConf.create(changed), manifest_path)
         with pytest.raises(ValueError):
             load_model(path)
+
+
+def test_ordinary_artifact_preserves_all_public_histories(tmp_path):
+    # Arrange
+    from hft.models import GRUModel, load_model
+    from hft.models.training import EpochRecord
+
+    model = GRUModel(hidden_size=2, num_layers=1)
+    model.fitted = True
+    model.history = [EpochRecord(1, 0.25, {"weighted_pearson": 0.3}, 2)]
+    model.train_history = [{"epoch": 1, "statistics": {"updates": 2}}]
+    model.validation_history = [{"epoch": 1, "weighted_pearson": 0.3}]
+    path = tmp_path / "histories"
+
+    # Act
+    model.save(path)
+    loaded = load_model(path)
+
+    # Assert
+    assert loaded.history == model.history
+    assert loaded.train_history == model.train_history
+    assert loaded.validation_history == model.validation_history
+
+
+def test_save_rejects_nonfinite_current_weights_before_publishing(tmp_path):
+    # Arrange
+    import torch
+
+    from hft.models import GRUModel
+
+    model = GRUModel(hidden_size=2, num_layers=1)
+    model.fitted = True
+    with torch.no_grad():
+        next(model.network.parameters()).flatten()[0] = float("nan")
+    path = tmp_path / "nonfinite"
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="nonfinite"):
+        model.save(path)
+    assert not path.exists()

@@ -1,6 +1,8 @@
 """Bounded-memory diagnostics from the forward passes used for training."""
 
+import json
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field
 from math import isfinite
 from time import perf_counter
@@ -14,6 +16,8 @@ from .training import TrainingConfig, _integer
 
 _MOMENTS = ("weight", "mean_y", "mean_p", "m2_y", "m2_p", "cross")
 _COUNTERS = ("blocks_seen", "selected_rows", "nonempty_blocks")
+_DIAGNOSTICS = ("attempts", "skipped_updates", "state_resets", "dropped_events")
+_EVENT_LIMIT = 1000
 
 
 @dataclass
@@ -26,6 +30,12 @@ class TrainingStatistics:
     grad_norm_max: float = 0.0
     updates: int = 0
     clipped_updates: int = 0
+    attempts: int = 0
+    skipped_updates: int = 0
+    skip_reasons: dict[str, int] = field(default_factory=dict)
+    state_resets: int = 0
+    events: list[dict] = field(default_factory=list)
+    dropped_events: int = 0
 
     def to_state(self) -> dict:
         """Serializes loss counters and global weighted moments."""
@@ -35,6 +45,12 @@ class TrainingStatistics:
             grad_norm_max=self.grad_norm_max,
             updates=self.updates,
             clipped_updates=int(self.clipped_updates),
+            attempts=self.attempts,
+            skipped_updates=self.skipped_updates,
+            skip_reasons=dict(self.skip_reasons),
+            state_resets=self.state_resets,
+            events=deepcopy(self.events),
+            dropped_events=self.dropped_events,
             metric={
                 **{n: getattr(self.metric, n).tolist() for n in _MOMENTS},
                 **{n: getattr(self.metric, n) for n in _COUNTERS},
@@ -45,14 +61,16 @@ class TrainingStatistics:
     def from_state(cls, payload: Mapping) -> "TrainingStatistics":
         """Restores finite, consistently shaped statistics without recomputing metrics."""
         try:
-            if set(payload) != {
+            legacy_fields = {
                 "loss_total",
                 "elements",
                 "grad_norm_max",
                 "updates",
                 "clipped_updates",
                 "metric",
-            }:
+            }
+            extra_fields = set(_DIAGNOSTICS) | {"skip_reasons", "events"}
+            if set(payload) not in (legacy_fields, legacy_fields | extra_fields):
                 raise ValueError("invalid statistics fields")
             result = cls()
             for name in ("loss_total", "grad_norm_max"):
@@ -71,6 +89,34 @@ class TrainingStatistics:
                 result.updates
             ):
                 raise ValueError("inconsistent statistics counters")
+            if set(payload) == legacy_fields:
+                result.attempts = result.updates
+            else:
+                for name in _DIAGNOSTICS:
+                    setattr(result, name, _integer(payload[name], name))
+                reasons = payload["skip_reasons"]
+                if not isinstance(reasons, Mapping) or any(
+                    not isinstance(name, str) or not name for name in reasons
+                ):
+                    raise ValueError("invalid skip reasons")
+                result.skip_reasons = {
+                    name: _integer(count, "skip reason count", 1) for name, count in reasons.items()
+                }
+                if (
+                    result.attempts != result.updates + result.skipped_updates
+                    or sum(result.skip_reasons.values()) != result.skipped_updates
+                    or result.state_resets > result.skipped_updates
+                ):
+                    raise ValueError("inconsistent statistics skip counters")
+                events = payload["events"]
+                if (
+                    not isinstance(events, list)
+                    or len(events) > _EVENT_LIMIT
+                    or any(not isinstance(event, dict) for event in events)
+                ):
+                    raise ValueError("invalid statistics events")
+                json.dumps(events, allow_nan=False)
+                result.events = deepcopy(events)
             metric = payload["metric"]
             if set(metric) != set(_MOMENTS + _COUNTERS):
                 raise ValueError("invalid metric state fields")
@@ -97,18 +143,63 @@ class TrainingStatistics:
         self.elements += elements
         self.grad_norm_max = max(self.grad_norm_max, gradient_norm)
         self.updates += 1
+        self.attempts += 1
         # Match the scaling coefficient in _clip_grad_norm_float64_, including its epsilon.
         self.clipped_updates += gradient_norm + 1e-6 > max_norm
 
+    def add_event(self, event: Mapping) -> None:
+        """Retains the latest diagnostic details without discarding exact counters."""
+        if not isinstance(event, Mapping):
+            raise ValueError("invalid statistics event")
+        record = deepcopy(dict(event))
+        json.dumps(record, allow_nan=False)
+        self.events.append(record)
+        overflow = max(0, len(self.events) - _EVENT_LIMIT)
+        if overflow:
+            del self.events[:overflow]
+            self.dropped_events += overflow
+
+    def add_skip(
+        self, reason: str, event: Mapping | None = None, *, state_reset: bool = False
+    ) -> None:
+        """Records one skipped original chunk and its recurrent-state decision."""
+        if not isinstance(reason, str) or not reason or type(state_reset) is not bool:
+            raise ValueError("invalid statistics skip")
+        if event is not None:
+            self.add_event(event)
+        self.attempts += 1
+        self.skipped_updates += 1
+        self.skip_reasons[reason] = self.skip_reasons.get(reason, 0) + 1
+        self.state_resets += int(state_reset)
+
+    def merge(self, source: "TrainingStatistics") -> None:
+        """Merges update diagnostics; batch predictions supply metric observations."""
+        self.loss_total += source.loss_total
+        self.elements += source.elements
+        self.grad_norm_max = max(self.grad_norm_max, source.grad_norm_max)
+        for name in ("updates", "clipped_updates", *_DIAGNOSTICS):
+            setattr(self, name, getattr(self, name) + getattr(source, name))
+        for reason, count in source.skip_reasons.items():
+            self.skip_reasons[reason] = self.skip_reasons.get(reason, 0) + count
+        for event in source.events:
+            self.add_event(event)
+
     def format(self, *, prefix: str = "") -> str:
-        metric = self.metric.result()
+        metric = self.metric.result() if self.metric.selected_rows else None
+        loss = f"{self.loss_total / self.elements:.6g}" if self.elements else "null"
+        scores = {
+            name: f"{metric[name]:.6f}" if metric is not None else "null"
+            for name in ("t0", "t1", "weighted_pearson")
+        }
+        clipped = 100 * self.clipped_updates / self.updates if self.updates else 0.0
         return (
-            f"{prefix}loss={self.loss_total / self.elements:.6g} "
-            f"{prefix}wp_t0={metric['t0']:.6f} "
-            f"{prefix}wp_t1={metric['t1']:.6f} "
-            f"{prefix}weighted_pearson={metric['weighted_pearson']:.6f} | "
+            f"{prefix}loss={loss} "
+            f"{prefix}wp_t0={scores['t0']} "
+            f"{prefix}wp_t1={scores['t1']} "
+            f"{prefix}weighted_pearson={scores['weighted_pearson']} | "
             f"grad_norm_max={self.grad_norm_max:.6g} "
-            f"clipped={100 * self.clipped_updates / self.updates:.1f}%"
+            f"clipped={clipped:.1f}% attempts={self.attempts} "
+            f"skipped_updates={self.skipped_updates} state_resets={self.state_resets}"
         )
 
 
@@ -161,6 +252,7 @@ class TrainingProgress:
             if (
                 window.elements > total.elements
                 or window.metric.blocks_seen > total.metric.blocks_seen
+                or any(getattr(window, name) > getattr(total, name) for name in _DIAGNOSTICS)
             ):
                 raise ValueError("progress window exceeds epoch totals")
             self.epoch, self.sequences, self.total, self.window = epoch, sequences, total, window
@@ -183,19 +275,30 @@ class TrainingProgress:
         """Adds group update totals once and metrics separately for each batch."""
         source = result.statistics
         for statistics in (self.window, self.total):
-            statistics.loss_total += source.loss_total
-            statistics.elements += source.elements
-            statistics.updates += source.updates
-            statistics.clipped_updates += source.clipped_updates
-            statistics.grad_norm_max = max(statistics.grad_norm_max, source.grad_norm_max)
-        for batch, prediction in zip(batches, result.predictions, strict=True):
-            self.add_sequence(batch, prediction, log=False)
+            statistics.merge(source)
+        masks = getattr(result, "prediction_masks", None)
+        if masks is None:
+            masks = (None for _ in batches)
+        for batch, prediction, mask in zip(batches, result.predictions, masks, strict=True):
+            self.add_sequence(batch, prediction, prediction_mask=mask, log=False)
         if self.next_log_batch is not None and self.sequences >= self.next_log_batch:
             self.finish_interval()
 
-    def add_sequence(self, batch, predictions, *, log=True):
+    def add_sequence(self, batch, predictions, *, prediction_mask=None, log=True):
+        predictions = np.asarray(predictions, dtype=np.float32)
+        if predictions.shape != batch.targets.shape:
+            raise ValueError("invalid training prediction shape")
+        finite_rows = np.isfinite(predictions).all(axis=1)
+        mask = np.asarray(batch.need_prediction, dtype=bool) & finite_rows
+        if prediction_mask is not None:
+            prediction_mask = np.asarray(prediction_mask)
+            if prediction_mask.dtype != np.bool_ or prediction_mask.shape != mask.shape:
+                raise ValueError("invalid training prediction mask")
+            mask &= prediction_mask
+        # GlobalAccumulator also checks excluded predictions; replace only missing rows.
+        safe_predictions = np.where(finite_rows[:, None], predictions, 0.0)
         for statistics in (self.window, self.total):
-            statistics.metric.add(batch.targets, predictions, batch.need_prediction)
+            statistics.metric.add(batch.targets, safe_predictions, mask)
         self.sequences += 1
         if log and self.next_log_batch is not None and self.sequences >= self.next_log_batch:
             self.finish_interval()
@@ -212,7 +315,7 @@ class TrainingProgress:
         )
 
     def finish_interval(self):
-        if self.window.elements:
+        if self.window.elements or self.window.metric.blocks_seen or self.window.attempts:
             if self.emit:
                 self._write(self.window.format())
             self.window = TrainingStatistics()
