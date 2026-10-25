@@ -1,13 +1,14 @@
 # Изменения обучения и checkpoint
 
-Сопоставление пунктов Roadmap с реализацией. Использование и конфигурация:
+Сопоставление пунктов Roadmap с реализацией. Значения и назначение параметров: [training_parameters.md](training_parameters.md).
+Использование и конфигурация:
 [model_workflows.md](model_workflows.md). Термины: [Termins.md](../Termins.md).
 
 | Пункт | Модуль и функции | Как устроено | Проверки |
 |---|---|---|---|
 | Восстановить validation_history при load | `models/artifacts.py`: `load_model` | Независимые копии train/validation истории доступны сразу; читаются артефакты v3/v4 | `test_checkpoints.py`, `test_artifacts.py` |
 | История внутри эпохи | `models/training.py`: `fit.history_record`; `models/progress.py`: `TrainingProgress`, `TrainingStatistics` | Каждые train_history_every_batches=5 записываются фактические границы, MSE/WP от начала эпохи, LR и пропуски; вывод независим | `test_training_stages.py`, `test_training_progress.py` |
-| Сохранять чаще конца эпохи | `models/training.py`: `fit.checkpoint`; `models/artifacts.py`: `save_model` | Порог 100 батчей или 300 секунд после группы батчей; также validation/конец эпохи; одно сохранение при совпадении | `test_training_stages.py`, `test_training_monitoring.py` |
+| Сохранять чаще конца эпохи | `models/training.py`: `fit.checkpoint`; `models/artifacts.py`: `save_model` | Порог 1000 батчей после группы батчей; также validation/конец эпохи; одно сохранение при совпадении | `test_training_stages.py`, `test_training_monitoring.py` |
 | Дообучение с новыми параметрами | `models/training.py`: `fit`, `check_resume_compatibility`, `TrainingConfig` | finetune сохраняет веса, создаёт новый stage_id и допускает новые LR/chunk_length; resume проверяет совместимость текущего этапа | `test_training_stages.py`, `test_training_resume.py` |
 | Назначение resume_state | `models/training.py`: `TrainingState`; `models/artifacts.py`: `load_model` | Позиция следующего батча и статистика этапа. Новый формат сохраняет AdamW/RNG, старый предупреждает о новом AdamW | `test_training_stages.py`, `test_checkpoint_state.py` |
 | Проверки перед optimizer.step | `models/training.py`: `fit_recurrent_batch`, `_clip_grad_norm_float64_` | Неконечные output/state/loss/grad пропускают update, очищают grad и сохраняют Adam state; finite state или сброс | `test_training_stability.py`, `test_gradient_clipping.py` |
@@ -17,7 +18,7 @@
 | Сравнение промежуточных checkpoint | `evaluation/evaluator.py`: `evaluate_checkpoints`; `scripts/workflows.py`: `evaluate_from_config` | Общие ID/маски/таргеты, отдельный scope, рейтинг и путь лучшего; исходные артефакты сохраняются | `test_device_evaluation.py`, `test_workflow_performance.py` |
 | Чтение и передача данных | `data/datasets.py`: `SequenceDataset.loader`; `models/training.py`: `PreparedTrainingGroup`, `iter_prepared_training_groups` | Упорядоченный DataLoader, подготовка целой группы батчей, pinned buffers, CUDA copy stream/events, bounded prefetch | `test_datasets.py`, `test_training_performance.py` |
 | Профилирование | `models/training.py`: `profile_training`, `_measure_training_candidate`, `measure_distributed_candidate` | CPU/CUDA ranges чтения, подготовки, forward/backward/update и D2H; прогрев и повторы, JSON показатели и Chrome trace | `test_training_performance.py` |
-| Подбор группы батчей/chunk_length | `models/training.py`: `tune_training`; `scripts/workflows.py`: `_isolated_distributed_settings` | Пробы на копиях или отдельных torchrun, OOM/NaN отклоняются, 15% запас памяти, tie 3% выбирает меньшую группу батчей | `test_training_performance.py`, Linux/CUDA пробы |
+| Подбор размера группы батчей | `models/training.py`: `tune_training`; `scripts/workflows.py`: `_isolated_distributed_settings` | Пробы на копиях или отдельных torchrun, OOM/NaN отклоняются, 15% запас памяти, tie 3% выбирает меньшую группу батчей | `test_training_performance.py`, Linux/CUDA пробы |
 | Две GPU | `models/training.py`: `DistributedRuntime`, `_DistributedNetwork`, `fit_recurrent_batch`, `fit` | Глобальный размер группы батчей, weighted loss, dummy хвост без наблюдений, согласованный skip/retry, rank-0 writer, RNG каждого rank | `test_distributed_training.py`; Linux CI и Kaggle/NCCL |
 
 ## Проверенные результаты

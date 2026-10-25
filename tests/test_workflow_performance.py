@@ -60,7 +60,7 @@ def test_distributed_tuning_isolates_candidate_processes(tmp_path, monkeypatch):
                 TrainingConfig(
                     strategy="ddp",
                     chunk_length=20000,
-                    tuning={"enabled": True, "batch_sizes": [1, 2], "chunk_lengths": []},
+                    tuning={"enabled": True, "batch_sizes": [1, 2]},
                 )
             ),
         }

@@ -8,7 +8,7 @@ project_root: .
 evaluation:
   device: cpu
   batch_size: 1
-  chunk_length: 512
+  chunk_length: 100
   checkpoints: null
 outputs:
   checkpoints: null

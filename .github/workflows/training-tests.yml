@@ -1,3 +1,5 @@
+# Автоматические проверки PR на Linux: стиль, тесты и два процесса CPU/Gloo.
+# Качество обучения и CUDA/NCCL проверяются отдельно на Kaggle перед merge.
 name: Training contracts
 
 on:

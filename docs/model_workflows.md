@@ -235,10 +235,8 @@ epoch-end оценка помечается scope=limited. В конце эпо�
 validation; именно она выбирает лучшие итоговые веса.
 
 После mini-validation и в конце эпохи сохраняются текущие веса и позиция.
-Дополнительные триггеры независимы от validation: `checkpoint_every_batches=100`
-и `checkpoint_every_seconds=300`. Ноль отключает соответствующий триггер.
-Порог проверяется после завершения группы батчей; долгий шаг может превысить
-секундный период. Совпавшие события создают один checkpoint.
+Независимое сохранение задаёт `checkpoint_every_batches=1000`.
+Ноль отключает этот триггер. Порог проверяется после завершения группы батчей. Совпавшие события создают один checkpoint.
 `checkpoint_dir` включает сохранения и при отсутствии val_data.
 
 `model.history` содержит итоги эпох, `model.train_history` — промежуточные
@@ -333,6 +331,10 @@ train-выводе. Частые пропуски помечают запуск 
 
 ## GPU и две GPU
 
+[Справочник каждого параметра и примеры](training_parameters.md).
+Обычный YAML содержит настройки запуска; training=advanced открывает настройки
+диагностики, загрузки и подбора.
+
 ```bash
 uv run python -m hft.scripts.train.train training=gpu \
   data.train=data/train.parquet data.valid=data/valid.parquet \
@@ -343,15 +345,14 @@ uv run torchrun --standalone --nproc_per_node=2 -m hft.scripts.train.train \
   outputs.artifact=artifacts/run-2 outputs.checkpoints=checkpoints/run-2
 ```
 
-GPU-пресет даёт начальную группу батчей 16 и chunk_length=128. Эти значения —
+GPU-пресет даёт начальную группу батчей 16 и chunk_length=100. Эти значения —
 стартовые настройки. `training.batch_size` глобален и при DDP. У каждого rank
 своя часть группы батчей; неполный хвост сохраняет все реальные батчи, dummy
 наблюдения не входят в метрику. Решения skip/retry согласуются между rank;
 validation и запись файлов выполняются rank 0.
 
-`validation_device=null` наследует устройство обучения; `validation_batch_size=null`
-наследует размер группы батчей, `validation_chunk_length=512`. Можно явно выбрать
-CPU. Обычный model.predict и потоковый predictor сохраняют CPU-путь.
+Во время fit validation использует training.device, training.batch_size и
+training.chunk_length. Обычный model.predict и потоковый predictor сохраняют CPU-путь.
 Для отдельной оценки задайте `evaluation.device=cuda`, batch_size и chunk_length.
 `evaluation.checkpoints=[path1,path2]` сравнивает checkpoint на одинаковых данных
 и маске, сохраняет рейтинг с путями и выбирает лучшего. Mini и full/limited
@@ -364,9 +365,8 @@ stream и ограниченный prefetch позволяют пересека�
 
 `profiling.enabled=true` включает короткие пробы с CPU/CUDA ranges и, при
 указанном profiling.trace_dir, Chrome trace. `tuning.enabled=true` сравнивает
-размеры группы батчей и chunk_length на независимых копиях модели, учитывает
-OOM/NaN и запас памяти, сохраняет таблицу измерений. Chunk_length автоматически
-применяется только при tuning.apply_chunk_length=true. Пробы не продвигают
+размеры группы батчей на независимых копиях модели при заданном chunk_length,
+учитывает OOM/NaN и запас памяти, сохраняет таблицу измерений. Пробы не продвигают
 позицию основного обучения. При resume подбор повторно не запускается.
 Для DDP подбор и profiling запускайте через CLI: каждый кандидат получает
 отдельный torchrun и отдельную process group. Результат сохраняется в
@@ -561,7 +561,8 @@ metadata.yaml
 чтобы ухудшение дальнейших эпох не потеряло прежний результат.
 `metadata.yaml` объединяет тип, архитектуру, полный конфиг, историю, схему входа `input_schema`,
 `training_state`, отчёты `validation` и `full_validation`. Формат артефакта 4
-сохраняет AdamW и RNG в weights.pt для checkpoint; загрузчик также читает формат 3. Пара файлов публикуется после полной записи во временный каталог.
+сохраняет AdamW и RNG в weights.pt для checkpoint; загрузчик также читает формат 3.
+Пара файлов публикуется после полной записи во временный каталог.
 Поддерживается metadata версии 3 и TrainingState версии 2.
 
 ZIP содержит только `solution.py`, `model.onnx` и `deployment.json`. Модель

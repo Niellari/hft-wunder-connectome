@@ -111,13 +111,11 @@ def evaluate_validation(
     if scope not in {"mini", "full", "limited"}:
         raise ValueError("unknown validation scope")
     if device is None:
-        device = getattr(training, "validation_device", None) or getattr(training, "device", "cpu")
+        device = getattr(training, "device", "cpu")
     if batch_size is None:
-        batch_size = getattr(training, "validation_batch_size", None)
-        if batch_size is None:
-            batch_size = getattr(training, "batch_size", 1)
+        batch_size = getattr(training, "batch_size", 1)
     if chunk_length is None:
-        chunk_length = getattr(training, "validation_chunk_length", 512)
+        chunk_length = getattr(training, "chunk_length", 100)
     with _preserve_rng(device):
         # predict_on_device owns the network snapshot; histories and optimizer
         # payloads need no additional copy just to allow an in-progress model.

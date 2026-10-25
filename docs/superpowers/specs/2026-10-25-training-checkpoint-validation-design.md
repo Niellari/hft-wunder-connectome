@@ -435,3 +435,17 @@ DDP-пробы измеряют реальную скорость согласо
 - [PyTorch profiler](https://docs.pytorch.org/docs/2.14/profiler.html): CPU/CUDA profiling и пользовательские ranges.
 - [Lightning Batch Size Finder](https://lightning.ai/docs/pytorch/stable/advanced/training_tricks.html#batch-size-finder): подбор вместимости, восстановление состояния проб, ограничения DDP.
 - [Accelerate utilities](https://huggingface.co/docs/accelerate/package_reference/utilities#accelerate.find_executable_batch_size): уменьшение размера после ошибок памяти.
+
+## Изменения после пользовательского ревью
+
+Следующие решения от 2026-10-25 заменяют соответствующие исходные настройки выше:
+
+- checkpoint_every_batches=1000; checkpoint_every_seconds удалён.
+- Validation во время fit наследует device, batch_size, chunk_length обучения;
+  отдельные validation_* параметры удалены.
+- Default/gpu/ddp и standalone evaluation используют chunk_length=100.
+  Подбор сохраняет заданную длину и перебирает только batch_size.
+- Операционные настройки перенесены в optional training=advanced;
+  полный справочник — docs/training_parameters.md.
+- Старые checkpoint с удалёнными ключами продолжают читаться.
+- Merge остаётся после пользовательского запуска обучения на Kaggle.

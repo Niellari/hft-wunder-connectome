@@ -43,11 +43,7 @@ class TrainingConfig:
     mode: str = "auto"
     optimizer_policy: str = "auto"
     train_history_every_batches: int = 5
-    checkpoint_every_batches: int = 100
-    checkpoint_every_seconds: float = 300.0
-    validation_device: str | None = None
-    validation_batch_size: int | None = None
-    validation_chunk_length: int = 512
+    checkpoint_every_batches: int = 1000
     strategy: str = "single"
     distributed_timeout_seconds: int = 3600
     scheduler: dict = field(default_factory=dict)
@@ -68,7 +64,6 @@ class TrainingConfig:
             "validation_sample_seed",
             "train_history_every_batches",
             "checkpoint_every_batches",
-            "validation_chunk_length",
             "distributed_timeout_seconds",
         ):
             value = getattr(self, name)
@@ -81,7 +76,6 @@ class TrainingConfig:
                     "batch_size",
                     "validation_sample_batches",
                     "train_history_every_batches",
-                    "validation_chunk_length",
                     "distributed_timeout_seconds",
                 }
                 else 0
@@ -105,19 +99,6 @@ class TrainingConfig:
             raise ValueError("unknown optimizer_policy")
         if self.strategy not in {"single", "ddp"}:
             raise ValueError("unknown strategy")
-        if (
-            isinstance(self.checkpoint_every_seconds, bool)
-            or not isinstance(self.checkpoint_every_seconds, (float, int))
-            or not isfinite(self.checkpoint_every_seconds)
-            or self.checkpoint_every_seconds < 0
-        ):
-            raise ValueError("invalid checkpoint_every_seconds")
-        if self.validation_device is not None and (
-            not isinstance(self.validation_device, str) or not self.validation_device
-        ):
-            raise ValueError("invalid validation_device")
-        if self.validation_batch_size is not None:
-            _integer(self.validation_batch_size, "validation_batch_size", 1)
         defaults = {
             "scheduler": {"kind": "constant", "decay_updates": None, "min_learning_rate": 0.0},
             "stability": {"mode": "skip", "retry_min_chunk_length": 16, "retry_max_attempts": 3},
@@ -130,8 +111,6 @@ class TrainingConfig:
             "tuning": {
                 "enabled": False,
                 "batch_sizes": [1, 2, 4, 8, 16, 32, 64],
-                "chunk_lengths": [64, 128, 256, 512],
-                "apply_chunk_length": False,
                 "warmup_groups": 1,
                 "active_groups": 3,
                 "repeats": 3,
@@ -174,12 +153,9 @@ class TrainingConfig:
                 raise ValueError(f"invalid {name}.enabled")
             for key in ("warmup_groups", "active_groups", "repeats"):
                 _integer(options[key], f"{name}.{key}", 0 if key == "warmup_groups" else 1)
-        if (
-            type(self.loader["pin_memory"]) is not bool
-            or type(self.tuning["apply_chunk_length"]) is not bool
-        ):
-            raise ValueError("invalid loader/tuning flag")
-        for key in ("batch_sizes", "chunk_lengths"):
+        if type(self.loader["pin_memory"]) is not bool:
+            raise ValueError("invalid loader.pin_memory")
+        for key in ("batch_sizes",):
             candidates = self.tuning[key]
             if (key == "batch_sizes" and not candidates) or not isinstance(
                 candidates, (list, tuple)
@@ -198,6 +174,17 @@ class TrainingConfig:
         values = OmegaConf.to_container(
             config if OmegaConf.is_config(config) else OmegaConf.create(config), resolve=True
         )
+        # Earlier checkpoint versions stored controls superseded by shared training settings.
+        for name in (
+            "checkpoint_every_seconds",
+            "validation_device",
+            "validation_batch_size",
+            "validation_chunk_length",
+        ):
+            values.pop(name, None)
+        if isinstance(values.get("tuning"), dict):
+            values["tuning"].pop("chunk_lengths", None)
+            values["tuning"].pop("apply_chunk_length", None)
         return cls(**values)
 
 
@@ -580,11 +567,7 @@ def check_resume_compatibility(
         "log_every_sequences",
         "loader",
         "checkpoint_every_batches",
-        "checkpoint_every_seconds",
         "train_history_every_batches",
-        "validation_device",
-        "validation_batch_size",
-        "validation_chunk_length",
         "profiling",
         "tuning",
         "distributed_timeout_seconds",
@@ -1184,6 +1167,7 @@ def fit(
                     artifact=root / f"batch-{train_batches_seen:010d}" if root else None,
                     scope=scope,
                     training=training,
+                    device=device,
                 )
                 report["stage_id"] = model.stage_id
                 if (
@@ -1219,7 +1203,6 @@ def fit(
             restore_rng_state(rng)
         model._resume_state = None
         last_checkpoint = None
-        last_checkpoint_time = perf_counter()
         current_history = [
             record for record in model.train_history if record.get("stage_id") == model.stage_id
         ]
@@ -1262,7 +1245,7 @@ def fit(
             last_history_batch = train_batches_seen
 
         def checkpoint(epoch, batch_index, *, mini_report=None, full_report=None):
-            nonlocal last_checkpoint, last_checkpoint_time
+            nonlocal last_checkpoint
             if not checkpointing or last_checkpoint == train_batches_seen:
                 return
             rank_rng = capture_rng_state()
@@ -1307,7 +1290,7 @@ def fit(
                     best_weights=best_weights if best_score is not None else None,
                 )
             runtime.barrier()
-            last_checkpoint, last_checkpoint_time = train_batches_seen, perf_counter()
+            last_checkpoint = train_batches_seen
 
         for epoch in range(first_epoch, training.epochs + 1):
             model.network.train()
@@ -1435,14 +1418,8 @@ def fit(
                     and train_batches_seen // training.checkpoint_every_batches
                     > (last_checkpoint or 0) // training.checkpoint_every_batches
                 )
-                due_seconds = bool(
-                    training.checkpoint_every_seconds
-                    and perf_counter() - last_checkpoint_time >= training.checkpoint_every_seconds
-                )
                 due = runtime.broadcast_object(
-                    bool(pending_mini is not None or due_batches or due_seconds)
-                    if runtime.is_primary
-                    else None
+                    bool(pending_mini is not None or due_batches) if runtime.is_primary else None
                 )
                 if due and not last_batch:
                     checkpoint(epoch, batch_index, mini_report=pending_mini)
@@ -1971,57 +1948,43 @@ def tune_training(model, data: Iterable[SequenceBatch], training: TrainingConfig
     ):
         return training, {"enabled": True, "status": "preserved_resume_configuration"}
     sizes = options.get("batch_sizes", [1, 2, 4, 8, 16, 32, 64])
-    chunks = options.get("chunk_lengths", [])
-    for name, values in (("batch_sizes", sizes), ("chunk_lengths", chunks)):
-        if not isinstance(values, (tuple, list)) or (name == "batch_sizes" and not values):
-            raise ValueError(f"{name} must be a list of positive integers")
-        for value in values:
-            _integer(value, name, 1)
-    chunks = list(dict.fromkeys([training.chunk_length, *chunks]))
+    for size in sizes:
+        _integer(size, "batch_sizes", 1)
+    chunk = training.chunk_length
     original_rng = _probe_rng_state()
     candidates = []
     try:
         sampled = _probe_source(data, max(sizes))
-        for chunk in chunks:
-            for size in sizes:
-                candidate = replace(training, batch_size=size, chunk_length=chunk)
-                if size > len(sampled):
-                    candidates.append(
-                        {"batch_size": size, "chunk_length": chunk, "status": "insufficient_data"}
-                    )
-                    continue
-                try:
-                    report = _measure_training_candidate(
-                        model, sampled[:size], candidate, options, source=data
-                    )
-                    if report["memory_headroom_fraction"] is not None and (
-                        report["memory_headroom_fraction"] < 0.15
-                    ):
-                        report["status"] = "memory_headroom"
-                except (RuntimeError, ValueError) as error:
-                    message = str(error).lower()
-                    if isinstance(error, torch.OutOfMemoryError) or "out of memory" in message:
-                        status = "oom"
-                        if torch.cuda.is_available():
-                            torch.cuda.empty_cache()
-                    elif any(
-                        word in message
-                        for word in ("nonfinite", "non-finite", "nan loss", "infinite")
-                    ):
-                        status = "nonfinite"
-                    else:
-                        raise
-                    report = {"batch_size": size, "chunk_length": chunk, "status": status}
-                candidates.append(report)
-        eligible = [
-            candidate
-            for candidate in candidates
-            if candidate["status"] == "ok"
-            and (
-                options.get("apply_chunk_length", False)
-                or candidate["chunk_length"] == training.chunk_length
-            )
-        ]
+        for size in sizes:
+            candidate = replace(training, batch_size=size, chunk_length=chunk)
+            if size > len(sampled):
+                candidates.append(
+                    {"batch_size": size, "chunk_length": chunk, "status": "insufficient_data"}
+                )
+                continue
+            try:
+                report = _measure_training_candidate(
+                    model, sampled[:size], candidate, options, source=data
+                )
+                if report["memory_headroom_fraction"] is not None and (
+                    report["memory_headroom_fraction"] < 1 - options["memory_fraction"]
+                ):
+                    report["status"] = "memory_headroom"
+            except (RuntimeError, ValueError) as error:
+                message = str(error).lower()
+                if isinstance(error, torch.OutOfMemoryError) or "out of memory" in message:
+                    status = "oom"
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                elif any(
+                    word in message for word in ("nonfinite", "non-finite", "nan loss", "infinite")
+                ):
+                    status = "nonfinite"
+                else:
+                    raise
+                report = {"batch_size": size, "chunk_length": chunk, "status": status}
+            candidates.append(report)
+        eligible = [candidate for candidate in candidates if candidate["status"] == "ok"]
         if not eligible:
             error = ValueError("no safe training tuning candidate")
             error.report = {"enabled": True, "candidates": candidates}

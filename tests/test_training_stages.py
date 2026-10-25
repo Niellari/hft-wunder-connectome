@@ -4,7 +4,6 @@ import torch
 
 from hft.data import SequenceDataset
 from hft.models import GRUModel, TrainingConfig, load_model
-from hft.models import training as training_module
 
 
 def test_finetune_preserves_loaded_weights_at_first_forward(write_sequences, tmp_path):
@@ -110,18 +109,15 @@ def test_resume_with_reset_optimizer_still_restores_rng(write_sequences, tmp_pat
     torch.testing.assert_close(observed[0], expected_rng, rtol=0, atol=0)
 
 
-def test_seconds_checkpoint_and_history_without_validation(write_sequences, tmp_path, monkeypatch):
+def test_periodic_checkpoint_and_history_without_validation(write_sequences, tmp_path):
     # Arrange
     data = SequenceDataset(write_sequences(ids=(11, 22, 33)))
     config = TrainingConfig(
         chunk_length=20000,
-        checkpoint_every_batches=0,
-        checkpoint_every_seconds=1,
+        checkpoint_every_batches=1,
         train_history_every_batches=1,
         log_every_sequences=0,
     )
-    values = iter(range(10000))
-    monkeypatch.setattr(training_module, "perf_counter", lambda: float(next(values)))
     model = GRUModel(hidden_size=2, num_layers=1)
 
     # Act

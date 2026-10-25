@@ -139,27 +139,21 @@ def _isolated_distributed_settings(cfg: DictConfig) -> DictConfig:
         trial_root.mkdir(parents=True, exist_ok=False)
         result = None
         try:
-            options = cfg.training.get("tuning", {})
+            options = TrainingConfig.from_config(cfg.training).tuning
             tuning = options.get("enabled", False)
             sizes = (
                 list(options.get("batch_sizes", [cfg.training.batch_size]))
                 if tuning
                 else [cfg.training.batch_size]
             )
-            lengths = (
-                list(dict.fromkeys([cfg.training.chunk_length, *options.get("chunk_lengths", [])]))
-                if tuning
-                else [cfg.training.chunk_length]
-            )
             candidates = []
-            for index, (size, length) in enumerate(
-                (size, length) for length in lengths for size in sizes
-            ):
+            for index, size in enumerate(sizes):
+                length = cfg.training.chunk_length
                 probe = OmegaConf.create(OmegaConf.to_container(cfg, resolve=True))
                 with open_dict(probe):
                     probe.project_root = str(project)
                     probe.training.batch_size, probe.training.chunk_length = size, length
-                    probe.training.tuning.enabled = False
+                    probe.training.tuning = {**options, "enabled": False}
                     probe.training.log_every_sequences = 0
                     probe._training_probe = {"report": str(trial_root / f"candidate-{index}.json")}
                     if probe.training.get("profiling", {}).get("enabled", False):
@@ -228,15 +222,7 @@ def _isolated_distributed_settings(cfg: DictConfig) -> DictConfig:
                     if headroom is not None and headroom < 1 - options.get("memory_fraction", 0.85):
                         report["status"] = "memory_headroom"
                 candidates.append(report)
-            eligible = [
-                report
-                for report in candidates
-                if report["status"] == "ok"
-                and (
-                    options.get("apply_chunk_length", False)
-                    or report["chunk_length"] == cfg.training.chunk_length
-                )
-            ]
+            eligible = [report for report in candidates if report["status"] == "ok"]
             if not eligible:
                 raise ValueError(f"no safe distributed tuning candidate: {candidates}")
             fastest = max(report["rows_per_second"] for report in eligible)
@@ -262,8 +248,14 @@ def _isolated_distributed_settings(cfg: DictConfig) -> DictConfig:
     with open_dict(resolved):
         resolved.training.batch_size = result["selected"]["batch_size"]
         resolved.training.chunk_length = result["selected"]["chunk_length"]
-        resolved.training.tuning.enabled = False
-        resolved.training.profiling.enabled = False
+        resolved.training.tuning = {
+            **TrainingConfig.from_config(cfg.training).tuning,
+            "enabled": False,
+        }
+        resolved.training.profiling = {
+            **TrainingConfig.from_config(cfg.training).profiling,
+            "enabled": False,
+        }
         resolved.performance_report = result
     return resolved
 
@@ -280,7 +272,7 @@ def evaluate_from_config(cfg: DictConfig, *, validation_only: bool = False) -> d
     device_options = {
         "device": options.get("device", "cpu"),
         "batch_size": options.get("batch_size", 1),
-        "chunk_length": options.get("chunk_length", 512),
+        "chunk_length": options.get("chunk_length", 100),
     }
     checkpoints = options.get("checkpoints")
     if checkpoints:

@@ -65,7 +65,6 @@ def test_tuning_uses_recipe_without_mutating_live_weights_rng_or_cursor(write_se
         tuning={
             "enabled": True,
             "batch_sizes": [1, 2],
-            "chunk_lengths": [20000],
             "warmup_groups": 0,
             "active_groups": 1,
             "repeats": 1,
@@ -109,7 +108,6 @@ def test_tuning_rejects_nonfinite_candidate_and_preserves_live_weights(write_seq
         tuning={
             "enabled": True,
             "batch_sizes": [1, 2],
-            "chunk_lengths": [20000],
             "warmup_groups": 0,
             "active_groups": 1,
             "repeats": 1,
@@ -136,7 +134,6 @@ def test_tuning_propagates_unexpected_recipe_error(write_sequences):
         tuning={
             "enabled": True,
             "batch_sizes": [1],
-            "chunk_lengths": [20000],
             "warmup_groups": 0,
             "active_groups": 1,
             "repeats": 1,

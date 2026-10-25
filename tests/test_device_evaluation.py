@@ -225,9 +225,7 @@ def test_validation_inherits_processing_settings_and_supports_one_pass_input():
     config = SimpleNamespace(
         device="cpu",
         batch_size=3,
-        validation_device=None,
-        validation_batch_size=None,
-        validation_chunk_length=991,
+        chunk_length=991,
     )
 
     # Act
