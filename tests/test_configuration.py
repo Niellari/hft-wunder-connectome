@@ -4,6 +4,83 @@ import pytest
 from omegaconf import OmegaConf
 
 
+@pytest.mark.parametrize(
+    "version,late,auxiliary,inception,states",
+    [
+        ("v2", 2, "cnn", 64, 9),
+        ("v3", 1, "mlp", 32, 6),
+    ],
+)
+def test_deeplob_presets_are_configurable(version, late, auxiliary, inception, states):
+    # Arrange
+    from hydra.utils import instantiate
+
+    from hft.configuration import compose_notebook_config
+
+    root = Path(__file__).resolve().parents[1]
+
+    # Act
+    cfg = compose_notebook_config(
+        root / "participants/nikita/notebooks/configs",
+        "model_deeplob",
+        project_root=root,
+        overrides=[f"models/deeplob@model={version}"],
+    )
+    model = instantiate(cfg.model)
+
+    # Assert
+    assert cfg.model.early_temporal_layers == 0 and cfg.model.grouped_instruments is True
+    assert cfg.model.late_temporal_layers == late and cfg.model.auxiliary_encoder == auxiliary
+    assert cfg.model.inception_channels == inception and cfg.model.hidden_size == 64
+    assert len(model.network.initial_state(1)) == states
+
+
+def test_deeplob_configuration_from_another_cwd(tmp_path, monkeypatch):
+    # Arrange
+    from hydra.utils import instantiate
+
+    from hft.configuration import compose_notebook_config
+    from hft.models import DeepLOBModel
+    from hft.models.training import TrainingConfig
+
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.chdir(tmp_path)
+
+    # Act
+    cfg = compose_notebook_config(
+        root / "participants/nikita/notebooks/configs",
+        "model_deeplob",
+        project_root=root,
+        overrides=["model.use_projection=false", "experiment.name=unique"],
+    )
+    shared = compose_notebook_config(
+        root / "src/hft/configs",
+        "workflow",
+        project_root=root,
+        overrides=["~models/gru@model", "+models/deeplob@model=v1"],
+    )
+    model = instantiate(cfg.model)
+
+    # Assert
+    assert isinstance(model, DeepLOBModel)
+    assert isinstance(instantiate(shared.model), DeepLOBModel)
+    assert cfg.model.input_size == 112 and cfg.model.output_size == 2
+    assert (
+        cfg.model.conv_channels,
+        cfg.model.instrument_channels,
+        cfg.model.auxiliary_channels,
+        cfg.model.inception_channels,
+        cfg.model.hidden_size,
+    ) == (16, 32, 16, 64, 64)
+    assert cfg.model.use_projection is False
+    assert shared.model.use_projection is True
+    assert cfg.training.epochs == 5 and cfg.training.chunk_length == 100
+    assert shared.training.chunk_length == 100
+    assert TrainingConfig().chunk_length == 100
+    assert cfg.outputs.artifact.endswith("/unique")
+    assert cfg.outputs.checkpoints.endswith("/unique")
+
+
 def test_yaml_validation_seed_inherits_training_seed():
     # Arrange
     from hft.configuration import compose_notebook_config

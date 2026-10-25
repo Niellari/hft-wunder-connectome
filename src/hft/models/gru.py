@@ -1,6 +1,6 @@
 """Trainable causal GRU; unrelated to the undisclosed baseline training recipe."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from copy import deepcopy
 
 import numpy as np
@@ -97,24 +97,8 @@ class GRUModel(PyTorchModel):
             raise ValueError("fit or load the model before prediction")
         return GRUPredictor(self.network)
 
-    def predict(self, data: Iterable[SequenceBatch]):
-        runtime = self.create_predictor()
-        seen = set()
-        for batch in data:
-            self.validate_batch(batch)
-            if batch.seq_ix in seen:
-                raise ValueError("duplicate sequence ID")
-            seen.add(batch.seq_ix)
-            runtime.reset()
-            predictions = np.empty((len(batch.steps), 2), np.float32)
-            with torch.inference_mode():
-                for start in range(0, len(batch.steps), 512):
-                    features = torch.from_numpy(batch.features[start : start + 512].copy())[None]
-                    output, runtime.hidden = runtime.network(features, runtime.hidden)
-                    predictions[start : start + len(features[0])] = output[0].numpy()
-            if not np.isfinite(predictions).all():
-                raise ValueError("model produced nonfinite predictions")
-            yield PredictionBatch(batch, predictions)
+    def predict(self, data: Iterable[SequenceBatch]) -> Iterator[PredictionBatch]:
+        return self._predict_recurrent(data)
 
     def fit_batch(self, batches, *, optimizer, training, collect_predictions=True, epoch=0):
         return fit_recurrent_batch(

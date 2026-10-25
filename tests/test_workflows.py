@@ -7,6 +7,48 @@ from pathlib import Path
 import pytest
 
 
+@pytest.mark.parametrize("version", ["v2", "v3"])
+def test_deeplob_train_validate_workflow(write_sequences, tmp_path, version):
+    # Arrange
+    from hft.configuration import compose_notebook_config
+    from hft.models import load_model
+    from hft.scripts.workflows import evaluate_from_config, train_from_config
+    from hft.utils import FEATURE_COLUMNS
+
+    root = Path(__file__).resolve().parents[1]
+    path = write_sequences(ids=(11,))
+    cfg = compose_notebook_config(
+        root / "participants/nikita/notebooks/configs",
+        "model_deeplob",
+        project_root=tmp_path,
+        overrides=[f"models/deeplob@model={version}"],
+    )
+    cfg.data.train = cfg.data.valid = path.name
+    cfg.data.max_sequences = 1
+    cfg.model.conv_channels = cfg.model.instrument_channels = cfg.model.auxiliary_channels = 2
+    cfg.model.inception_channels = cfg.model.hidden_size = 2
+    cfg.training.epochs = 1
+    cfg.training.chunk_length = 2000
+    cfg.training.validation_every_batches = 0
+    cfg.outputs.artifact, cfg.outputs.checkpoints, cfg.outputs.report = (
+        "artifact",
+        "checkpoints",
+        "report.json",
+    )
+
+    # Act
+    artifact = train_from_config(cfg)
+    report = evaluate_from_config(cfg, validation_only=True)
+    from hft.submission.builder import build_submission
+
+    submission = build_submission(artifact, tmp_path / "deeplob.zip", project_root=tmp_path)
+
+    # Assert
+    assert load_model(artifact).feature_columns == tuple(FEATURE_COLUMNS)
+    assert -1 <= report["weighted_pearson"] <= 1
+    assert submission["isolated_check"]
+
+
 def test_workflow_derives_input_width(write_sequences, tmp_path):
     # Arrange
     from hft.configuration import compose_notebook_config

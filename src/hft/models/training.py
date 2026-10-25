@@ -26,7 +26,7 @@ _logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class TrainingConfig:
     epochs: int = 1
-    chunk_length: int = 512
+    chunk_length: int = 100
     batch_size: int = 1
     learning_rate: float = 0.001
     weight_decay: float = 0.0
