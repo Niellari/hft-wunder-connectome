@@ -4,15 +4,15 @@
 
 | Каталог | Вопрос |
 | --- | --- |
-| `market-data-structure` | Как устроены последовательности и какие причинные преобразования допустимы? |
-| `causal-baselines` | Какой результат даёт честный табличный baseline? |
-| `feature-family-comparison` | Какие семейства признаков полезны в F2? |
-| `f2-component-ablation` | Какие части F2 действительно несут сигнал? |
-| `data-regime-scaling` | Как меняется результат при масштабе данных? |
-| `snapshot-event-features` | Полезны ли снимки событий и их контрольные варианты? |
-| `temporal-history-features` | Добавляет ли история ряда информацию к F2? |
-| `temporal-pattern-features` | Добавляют ли мотивы и паттерны информацию к F2? |
-| `learned-representations` | Что дали обучаемые представления? |
-| `landscape-dynamics` | Что дали динамические гипотезы Wave 6? |
-| `capacity-data-feature-scaling` | Как взаимодействуют ёмкость, данные и признаки? |
-| `compute-backend-preflight` | Какая вычислительная среда проверена? |
+| [`market-data-structure`](market-data-structure/README.md) | Проверяли форму независимых последовательностей, warm-up и допустимость причинной обработки; это основа протокола, а не результат модели. |
+| [`causal-baselines`](causal-baselines/README.md) | Сравнили текущие 112 значений с простыми причинными лагами и MLP; лаги не улучшили baseline. |
+| [`feature-family-comparison`](feature-family-comparison/README.md) | Сравнили пять точных семейств: стандартизацию, разности/EMA, сводные группы и взаимодействия. Причинный F2 выиграл у CatBoost и MLP на одном dev. |
+| [`f2-component-ablation`](f2-component-ablation/README.md) | К текущим 112 входам добавляли разности на лагах и EMA этих изменений для price-like, volume-like и trade-like групп. Полный F2 улучшил локальный F0, но вывод ограничен одним dev split. |
+| [`data-regime-scaling`](data-regime-scaling/README.md) | Меняли число независимых train-последовательностей и строк на последовательность; 512×4 096 дало лучшую точку в этой серии. |
+| [`snapshot-event-features`](snapshot-event-features/README.md) | Из текущих групп анонимизированных входов считали квантили, концентрацию, PCA-остатки, а из причинных разностей — события, их возраст и частоту. S02 и E04 activity control дали положительные dev-оценки, но controls и интервалы ограничивают вывод. |
+| [`temporal-history-features`](temporal-history-features/README.md) | Проверяли дальнюю историю, event-время, CUSUM, Haar и recurrence; ни один вариант не дал устойчивого выигрыша над F2. |
+| [`temporal-pattern-features`](temporal-pattern-features/README.md) | Проверяли entropy, path signatures, causal kernels и motifs с matched controls; положительные точки не подтвердились. |
+| [`learned-representations`](learned-representations/README.md) | Проверяли learned encoders против PCA/random/static controls; лучшая точка PCA, но ни один вывод не независим. |
+| [`landscape-dynamics`](landscape-dynamics/README.md) | Wave 6: восемь динамических hypotheses и controls; только G1 номинально положителен, Stage C не подтвердил комбинацию. |
+| [`capacity-data-feature-scaling`](capacity-data-feature-scaling/README.md) | Матрица 24 запусков ёмкости/данных/признаков; максимум 0.386733, но historical параметры M0/M1 частично не опубликованы. |
+| [`compute-backend-preflight`](compute-backend-preflight/README.md) | Технические CPU/GPU preflight, не научные оценки качества моделей. |

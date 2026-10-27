@@ -8,8 +8,8 @@ project history speculatively.
 ## Purpose and sources of truth
 
 - Shared reusable code lives in `src/hft/`. Project research publication uses
-  `researches/` (Russian Markdown articles only), `experiments/` (one folder
-  per reproducible experiment plus `runs.jsonl`) and `models/` (model
+  `experiments/` (one folder per reproducible experiment plus `runs.jsonl`)
+  and `models/` (model
   descriptions). Participant areas remain suitable for isolated private work,
   but are not the canonical location for shared research materials.
 - Treat verified code, real data, and the current task as authoritative when
@@ -110,9 +110,13 @@ restart this cycle. Do not substitute planning or a progress note for delivery.
 
 ## Quality and documentation
 
-- **QUALITY-03:** keep research articles, experiment folders, `runs.jsonl` and
-  model descriptions coherent; use existing `hft` components before duplicating
-  code. Do not leave a duplicate participant publication tree after migration.
+- **QUALITY-03:** every published experiment folder has one Russian `README.md`
+  that explains the hypothesis, exact causal transformation, fixed protocol,
+  measured results, controls and limits in terms understandable to an ML
+  practitioner. `experiments/runs.jsonl` remains the machine-readable record.
+  Keep it and model descriptions coherent; use existing `hft` components before
+  duplicating code. Do not leave a duplicate participant publication tree after
+  migration.
 - **QUALITY-04:** use `Termins.md`: one batch is one `seq` of at most 20,000
   rows; a chunk is a contiguous part of that batch.
 - **QUALITY-05:** compose new Hydra model configs through `defaults` and keep
