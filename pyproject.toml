@@ -5,6 +5,7 @@ description = "Experiments and solutions for the Alfa Connectome ML competition"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "catboost>=1.2",
     "numpy>=1.26",
     "hydra-core>=1.3.2,<1.4",
     "omegaconf>=2.3,<2.4",
@@ -13,6 +14,7 @@ dependencies = [
     "pandas>=2.2",
     "polars>=2.0.0",
     "pyarrow>=17",
+    "scipy>=1.14",
     "torch>=2.5",
     "tqdm>=4.66",
 ]
