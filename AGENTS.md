@@ -16,7 +16,7 @@ project history speculatively.
   they conflict with prose. Never fabricate experiments, metrics, artifacts,
   or external status.
 - Read `Termins.md` before writing code or reporting project terminology.
-  `research/hft/experiment_policy.jsonl` governs full ML experiments.
+  `docs/experiment_policy.jsonl` governs full ML experiments.
 - Read `docs/PROJECT_WORKFLOW.md` only when its detailed Git, workspace,
   configuration, notebook, or incident procedures apply.
 
@@ -95,7 +95,7 @@ restart this cycle. Do not substitute planning or a progress note for delivery.
   casually change global tooling or shared dependencies.
 - **QUALITY-02:** do not add datasets, weights, predictions, caches, or large
   generated artifacts to Git. Do not overwrite previous experiment artifacts.
-- Full experiments must comply with `research/hft/experiment_policy.jsonl`:
+- Full experiments must comply with `docs/experiment_policy.jsonl`:
   unique ID; best checkpoint; aligned dev predictions; configuration, data/code
   provenance and fitted preprocessing; training history; Global Weighted
   Pearson and both targets; independent rescore from saved predictions.
