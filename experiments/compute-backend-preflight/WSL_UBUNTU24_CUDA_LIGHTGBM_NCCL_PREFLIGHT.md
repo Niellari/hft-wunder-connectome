@@ -35,8 +35,9 @@ ordinary CPU wheel and the logger is not the immediate cause.
 
 ## F0 benchmark blocker
 
-`research/hft_micro/run_wsl_cuda_preflight.py` confines the intended benchmark
-to train-v1 train-role batches and selection-role batches: 16 training batches
+The historical runner was removed with the legacy research directory. The
+intended benchmark was restricted to train-v1 train-role batches and
+selection-role batches: 16 training batches
 sampled at 4,096 post-warm-up rows each, four dev batches at all valid rows,
 112 original F0 features, and 40 CUDA rounds.  It never opens protected
 holdout and does not copy the 30 GB parquet file.

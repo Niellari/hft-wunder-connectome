@@ -56,4 +56,4 @@ Wave 5 завершила 16 проверенных конфигураций lea
 
 ## Ограничения и provenance
 
-Выбор после 16 запусков создаёт winner-selection bias, а 32 коррелированных фрагмента оставляют широкие интервалы. Внешние artifacts не публикуются: `outputs/hft_micro/wave5_v1/wave5_closure.json`, models, predictions, encoder state и controller logs. Исторический continuity ledger `research/hft_micro/wave5_ledger.json` не переносится как канонический источник: machine-readable результаты сохранены в [`experiments/runs.jsonl`](../runs.jsonl). Исходная pre-registration идей — в [`../market-data-structure/run_preprocessing_stage0.py`](../market-data-structure/run_preprocessing_stage0.py).
+Выбор после 16 запусков создаёт winner-selection bias, а 32 коррелированных фрагмента оставляют широкие интервалы. Внешние artifacts не публикуются: `outputs/hft_micro/wave5_v1/wave5_closure.json`, models, predictions, encoder state и controller logs. Канонический machine-readable источник результатов — [`experiments/runs.jsonl`](../runs.jsonl). Исходная pre-registration идей — в [`../market-data-structure/run_preprocessing_stage0.py`](../market-data-structure/run_preprocessing_stage0.py).

@@ -92,5 +92,7 @@ minutes.
 Ignored run artifacts are under
 `outputs/hft_micro/catboost_gpu_preflight_v2/`: `preflight.json`, the fixed
 `experiment_manifest.json`, append-only `experiments.jsonl`, two `.cbm` model
-files, and row-aligned `dev_predictions.npz`.  The reproducible runner is
-`research/hft_micro/run_catboost_gpu_preflight.py`.
+files, and row-aligned `dev_predictions.npz`. Исторический runner был удалён
+вместе с legacy research-каталогом; этот отчёт
+сохраняет фактически измеренный результат preflight, а не команду для повторного
+запуска.
