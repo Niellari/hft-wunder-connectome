@@ -1,0 +1,19 @@
+experiment:
+  id: H3
+  expected_batches: 10607
+  rows_per_batch: 20000
+  progress_every: 500
+  benchmark_batches: 20
+  benchmark_limit_minutes: 20
+data:
+  train_path: data/train.parquet
+  environment_override: ANABOL_TRAIN_PATH
+tau:
+  dense: 100
+  extra: [200, 500]
+  levels:
+    start: 1
+    stop: 500
+    step: 2
+output:
+  path: participants/anabol/data/outputs/H3_lag_corr.npz

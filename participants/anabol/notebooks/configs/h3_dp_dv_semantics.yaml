@@ -1,0 +1,13 @@
+experiment:
+  id: H3
+  status: approved
+  expected_sequences: 10607
+  rows_per_sequence: 20000
+  progress_every: 200
+data:
+  train_path: /Users/mishatrubik/Desktop/wunder-connectome/participants/anabol/notebooks/experiments/data1/train.parquet
+output:
+  directory: participants/anabol/data/outputs/H3_dp_dv_semantics
+prior:
+  plan: participants/anabol/superpowers/plans/2026-10-27-H3-dp-dv-semantics.md
+  sha256: c4081bc40acab8a22988f12fb9893054f291fe5a806566c33d3b0e1d824314fb

@@ -1,0 +1,16 @@
+experiment:
+  id: H2
+  status: approved
+  expected_batches: 10607
+  rows_per_batch: 20000
+  progress_every: 200
+  position_bins: 20
+data:
+  train_path: data/train.parquet
+  environment_override: ANABOL_TRAIN_PATH
+output:
+  directory: participants/anabol/data/outputs/H2_row_structure
+prior:
+  plan: participants/anabol/superpowers/plans/2026-10-26-H2-row-time-structure.md
+  sha256: 5e708fbc106828105d360e25815294f35ee3004dab75d1b0ccb3f04895320c5c
+  original_sha256: be6241edf8fa5f5584ba15d6dbd60d148cdceb643e39bf50a371d66e4ecedf82

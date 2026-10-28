@@ -7,6 +7,8 @@
 
 ## Текущий статус
 
+H2 — структура переходов строк: **COMPLETE** на новом TRAIN из `data1` через `ANABOL_TRAIN_PATH`: 10 607 батчей, 212 129 393 пары, nonfinite transitions = 0. Подтверждены асинхронные и неоднородные обновления признаков; clock-time/event cadence остаётся unresolved. Ноутбук содержит таблицы и пять графиков из сохранённых агрегатов.
+
 Архитектура исследовательских ролей зафиксирована. H0 — описательный анализ
 профилей TRAIN-батчей, соседства row groups и кандидатных групп — выполнен
 на 128 основных батчах. Итоговый вердикт и ограничения приведены в отчёте;
@@ -14,9 +16,14 @@
 
 ## Материалы
 
+- [H2: априорная таблица и протокол](superpowers/plans/2026-10-26-H2-row-time-structure.md).
+- [H2: результаты и ограничения](research/2026-10-26-H2-row-structure.md) и [ноутбук](notebooks/experiments/H2_row_structure.ipynb).
+
 - [Исследовательская выжимка](research/2026-10-12-feature-engineering.md).
 - [Отчёт H0 по профилям батчей](research/2026-10-13-H0-batch-profiles.md).
 - [Ноутбук H0 с визуализациями](notebooks/experiments/H0_batch_profiles.ipynb).
+- [Ноутбук H1 по центрированию фичей](notebooks/experiments/H1_feature_centering.ipynb): сдвиг `(mean − median) / std` внутри каждого батча; путь к TRAIN задаётся `ANABOL_TRAIN_PATH` и в ноутбук не записывается.
+- [Ноутбук H3 по лаговым корреляциям](notebooks/experiments/H3_lag_correlations.ipynb): автокорреляция фичей и связь `t0(t)` с `t1(t+tau)` внутри батча. Скан — `python -m participants.anabol.scripts.research.h3_lag_corr` при заданном `ANABOL_TRAIN_PATH`. Конфиг `notebooks/configs/h3_lag_corr.yaml`.
 - [Дизайн рабочей области](superpowers/specs/2026-10-12-research-workspace-design.md).
 - [Критическое ревью](superpowers/reviews/2026-10-12-design-review.md).
 - [Архитектура ролей и рабочий процесс](agents/WORKFLOW.md).
