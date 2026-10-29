@@ -5,6 +5,7 @@
 | Каталог | Вопрос |
 | --- | --- |
 | [`market-data-structure`](market-data-structure/README.md) | Проверяли форму независимых последовательностей, warm-up и допустимость причинной обработки; это основа протокола, а не результат модели. |
+| [`micro4-pca-events`](micro4-pca-events/README.md) | F2 дополняли train-only group PCA и причинными событиями; Events выиграли внутри отдельного MICRO 4 split, но не сопоставимы с прежними сериями. Historical directional change сохранён, но исключён из выводов из-за future leakage. |
 | [`causal-baselines`](causal-baselines/README.md) | Сравнили текущие 112 значений с простыми причинными лагами и MLP; лаги не улучшили baseline. |
 | [`feature-family-comparison`](feature-family-comparison/README.md) | Сравнили пять точных семейств: стандартизацию, разности/EMA, сводные группы и взаимодействия. Причинный F2 выиграл у CatBoost и MLP на одном dev. |
 | [`f2-component-ablation`](f2-component-ablation/README.md) | К текущим 112 входам добавляли разности на лагах и EMA этих изменений для price-like, volume-like и trade-like групп. Полный F2 улучшил локальный F0, но вывод ограничен одним dev split. |
