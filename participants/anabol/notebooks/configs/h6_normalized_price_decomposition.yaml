@@ -1,0 +1,9 @@
+data:
+  train_env_var: ANABOL_TRAIN_PATH
+  expected_sha256: 4a7756449a4bcf272cf715bb405a2152987041605f6c1cce650243ab2abf4e81
+experiment:
+  expected_sequences: 10607
+  rows_per_sequence: 20000
+  row_lags: [1, 4, 16]
+output:
+  directory: participants/anabol/data/outputs/H6_normalized_price_decomposition

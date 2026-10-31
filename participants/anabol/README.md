@@ -16,9 +16,9 @@ H2 — структура переходов строк: **COMPLETE** на но�
 
 ## Материалы
 
-- [Ключевые результаты исследований](research/2026-10-31-key-results.md): краткий обзор H0–H5 для команды.
+- [Ключевые результаты исследований](research/2026-10-31-key-results.md): краткий обзор H0–H6 для команды.
 - [H5: зеркальное сходство ценовых сторон](research/2026-10-31-H5-side-price-symmetry.md) и [ноутбук](notebooks/experiments/H5_side_price_symmetry.ipynb).
-- [H6: физический смысл нормированных `p` — дизайн исследования](research/2026-11-01-H6-normalized-price-physical-meaning.md). Расчёт TRAIN не запускался; требуется утверждение ограниченного анализа.
+- [H6: физический смысл нормированных `p` — дизайн исследования](research/2026-11-01-H6-normalized-price-physical-meaning.md), [результаты](research/2026-11-01-H6-normalized-price-physical-meaning-results.md) и [ноутбук](notebooks/experiments/H6_normalized_price_decomposition.ipynb). Полный TRAIN census выполнен только по 44 полям `p`; физический смысл препроцессинга остаётся неидентифицированным.
 
 - [H2: априорная таблица и протокол](superpowers/plans/2026-10-26-H2-row-time-structure.md).
 - [H2: результаты и ограничения](research/2026-10-26-H2-row-structure.md) и [ноутбук](notebooks/experiments/H2_row_structure.ipynb).
