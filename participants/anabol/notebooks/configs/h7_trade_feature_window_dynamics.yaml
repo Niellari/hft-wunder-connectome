@@ -1,0 +1,19 @@
+data:
+  train_env_var: ANABOL_TRAIN_PATH
+  expected_sha256: 4a7756449a4bcf272cf715bb405a2152987041605f6c1cce650243ab2abf4e81
+experiment:
+  expected_batches: 10607
+  rows_per_batch: 20000
+  seed: 20261101
+  window_rows: 100
+  internal_differences: 99
+  trajectory_bins: 200
+  folds: row_group_index_mod_2
+w1:
+  quantile_grid_size: 2048
+  quantile_definition: inverse_empirical_cdf_at_midpoint_grid
+  reference: opposite_fold_coordinate_wise_median_equal_batch_weight
+  validation_random_batches_per_fold: 64
+  validation_tail_batches_per_channel_per_fold: 4
+output:
+  directory: participants/anabol/data/outputs/H7_trade_feature_window_dynamics
