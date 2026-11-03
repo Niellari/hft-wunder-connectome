@@ -4,6 +4,8 @@
 
 | Каталог | Вопрос |
 | --- | --- |
+| [`f2-core-selection-192`](f2-core-selection-192/README.md) | Проверяли, сколько из 660 F2-признаков действительно нужно многовыходному бустингу: зафиксированы 192 ordered columns, качество и ускорение полного инференса. |
+| [`feature-ab-36`](feature-ab-36/README.md) | Результаты 36 семейств и 37 A/B-конфигураций на A-192, сравнение XGBoost/CatBoost и обоснование шести семейств для следующего общего теста. |
 | [`market-data-structure`](market-data-structure/README.md) | Проверяли форму независимых последовательностей, warm-up и допустимость причинной обработки; это основа протокола, а не результат модели. |
 | [`micro4-pca-events`](micro4-pca-events/README.md) | F2 дополняли train-only group PCA и причинными событиями; Events выиграли внутри отдельного MICRO 4 split, но не сопоставимы с прежними сериями. Historical directional change сохранён, но исключён из выводов из-за future leakage. |
 | [`causal-baselines`](causal-baselines/README.md) | Сравнили текущие 112 значений с простыми причинными лагами и MLP; лаги не улучшили baseline. |
