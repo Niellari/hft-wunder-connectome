@@ -15,3 +15,8 @@ early_temporal_layers: 2 # Integer >=0, after EACH of the first two spatial Conv
 late_temporal_layers: 2 # Integer >=0, after the spatial Conv across full width.
 auxiliary_encoder: cnn # cnn | mlp; MLP has no separate temporal state.
 grouped_instruments: false # true | false; independent weights in groups=2.
+
+# Optional causal history branch; empty keeps legacy architectures unchanged.
+extra_feature_names: []
+extra_hidden_size: 32
+extra_output_size: 16

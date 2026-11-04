@@ -1,6 +1,7 @@
 """Causal DeepLOB adaptation for two instruments and auxiliary features."""
 
 import math
+import re
 from collections.abc import Iterable, Iterator, Sequence
 from copy import deepcopy
 
@@ -115,6 +116,104 @@ class _AuxiliaryMLP(nn.Module):
         return self.activation(self.linear(features)).transpose(1, 2).unsqueeze(-1), ()
 
 
+class _CausalFeatureBranch(nn.Module):
+    """Fixed F2 derivatives with packed history and a small learned embedding."""
+
+    def __init__(self, names: Sequence[str], hidden_size: int = 32, output_size: int = 16) -> None:
+        super().__init__()
+        if isinstance(names, (str, bytes)) or not isinstance(names, Sequence) or not names:
+            raise ValueError("extra feature names must be a nonempty ordered sequence")
+        if any(type(size) is not int or size <= 0 for size in (hidden_size, output_size)):
+            raise ValueError("extra branch sizes must be positive integers")
+        specs = []
+        for name in names:
+            match = (
+                re.fullmatch(r"(p_ema|vt_ema|vt_delta)_(4|16|64)_(i[01]_(?:p|v|dp|dv)\d+)", name)
+                if isinstance(name, str)
+                else None
+            )
+            if match is None:
+                raise ValueError(f"invalid extra feature: {name!r}")
+            family, horizon, source = match.groups()
+            if (
+                source not in FEATURE_COLUMNS
+                or (family == "p_ema") != bool(re.fullmatch(r"i[01]_p\d+", source))
+                or (family != "p_ema" and horizon == "64")
+            ):
+                raise ValueError(f"invalid extra feature: {name!r}")
+            specs.append((family, int(horizon), source))
+        if len(set(names)) != len(names):
+            raise ValueError("duplicate extra feature names")
+        self.names = tuple(names)
+        sources = sorted({FEATURE_COLUMNS.index(source) for _, _, source in specs})
+        self.source_count = len(sources)
+        ema = [spec for spec in specs if spec[0] != "vt_delta"]
+        delta = [spec for spec in specs if spec[0] == "vt_delta"]
+        self.ema_count = len(ema)
+        self.state_size = 16 * self.source_count + self.ema_count + 16
+        lookup = {FEATURE_COLUMNS[index]: i for i, index in enumerate(sources)}
+        self.register_buffer("source_indices", torch.tensor(sources, dtype=torch.long))
+        self.register_buffer(
+            "ema_indices", torch.tensor([lookup[s] for _, _, s in ema], dtype=torch.long)
+        )
+        self.register_buffer("alpha", torch.tensor([2 / (h + 1) for _, h, _ in ema]))
+        self.register_buffer(
+            "delta_indices", torch.tensor([lookup[s] for _, _, s in delta], dtype=torch.long)
+        )
+        self.register_buffer(
+            "delta_lags", torch.tensor([h - 1 for _, h, _ in delta], dtype=torch.long)
+        )
+        joined = ema + delta
+        self.register_buffer("output_indices", torch.tensor([joined.index(spec) for spec in specs]))
+        self.mlp = nn.Sequential(
+            nn.Linear(len(names), hidden_size),
+            nn.LeakyReLU(0.01),
+            nn.Linear(hidden_size, output_size),
+            nn.LeakyReLU(0.01),
+        )
+
+    def initial_state(self, batch_size: int) -> torch.Tensor:
+        """Create zero history, zero EMA and explicit unavailable-history flags."""
+        return self.alpha.new_zeros(batch_size, 1, 1, self.state_size)
+
+    def features(
+        self, features: torch.Tensor, state: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Calculate derivatives before inserting each current observation."""
+        with torch.no_grad():
+            batch = features.shape[0]
+            history_end = 16 * self.source_count
+            history = state[:, 0, 0, :history_end].reshape(batch, 16, self.source_count)
+            average = state[:, 0, 0, history_end:-16]
+            valid = state[:, 0, 0, -16:]
+            values = features.index_select(-1, self.source_indices)
+            outputs = []
+            for current in values.unbind(dim=1):
+                change = (current - history[:, 0]) * valid[:, :1]
+                average = (
+                    self.alpha * change.index_select(1, self.ema_indices)
+                    + (1 - self.alpha) * average
+                )
+                difference = (
+                    current.index_select(1, self.delta_indices)
+                    - history[:, self.delta_lags, self.delta_indices]
+                ) * valid.index_select(1, self.delta_lags)
+                outputs.append(
+                    torch.cat((average, difference), dim=1).index_select(1, self.output_indices)
+                )
+                history = torch.cat((current[:, None], history[:, :-1]), dim=1)
+                valid = torch.cat((torch.ones_like(valid[:, :1]), valid[:, :-1]), dim=1)
+            next_state = torch.cat((history.reshape(batch, -1), average, valid), dim=1)
+            return torch.stack(outputs, dim=1), next_state[:, None, None]
+
+    def forward(
+        self, features: torch.Tensor, state: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Embed deterministic derivatives while learning only MLP parameters."""
+        values, state = self.features(features, state)
+        return self.mlp(values), state
+
+
 class DeepLOBNetwork(nn.Module):
     """Configurable instrument encoders, joint temporal Inception and a causal LSTM.
 
@@ -136,6 +235,9 @@ class DeepLOBNetwork(nn.Module):
         late_temporal_layers: int = 2,
         auxiliary_encoder: str = "cnn",
         grouped_instruments: bool = False,
+        extra_feature_names: Sequence[str] = (),
+        extra_hidden_size: int = 32,
+        extra_output_size: int = 16,
     ) -> None:
         super().__init__()
         for name, value in (
@@ -205,7 +307,24 @@ class DeepLOBNetwork(nn.Module):
         self.pool = nn.MaxPool2d((3, 1), stride=1)
         self.pool_projection = nn.Conv2d(combined, inception_channels, 1)
         self.activation = nn.LeakyReLU(negative_slope)
-        self.lstm = nn.LSTM(3 * inception_channels, hidden_size, batch_first=True)
+        if isinstance(extra_feature_names, (str, bytes)) or not isinstance(
+            extra_feature_names, Sequence
+        ):
+            raise ValueError("extra feature names must be an ordered sequence")
+        if any(
+            type(size) is not int or size <= 0 for size in (extra_hidden_size, extra_output_size)
+        ):
+            raise ValueError("extra branch sizes must be positive integers")
+        self.extra_branch = (
+            _CausalFeatureBranch(extra_feature_names, extra_hidden_size, extra_output_size)
+            if extra_feature_names
+            else None
+        )
+        self.lstm = nn.LSTM(
+            3 * inception_channels + (extra_output_size if self.extra_branch is not None else 0),
+            hidden_size,
+            batch_first=True,
+        )
         self.head = nn.Linear(hidden_size, 2)
         self._cache_shapes = [shape for branch in self.encoders for shape in branch.state_shapes]
         self._cache_shapes += [
@@ -213,6 +332,8 @@ class DeepLOBNetwork(nn.Module):
             (inception_channels, 4, 1),
             (combined, 2, 1),
         ]
+        if self.extra_branch is not None:
+            self._cache_shapes.append((1, 1, self.extra_branch.state_size))
 
     def initial_state(self, batch_size: int) -> tuple[torch.Tensor, ...]:
         """Creates independent, zero-filled states on the network's device/dtype."""
@@ -232,6 +353,9 @@ class DeepLOBNetwork(nn.Module):
         self, features: torch.Tensor, state: tuple[torch.Tensor, ...]
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, ...]]:
         """Maps [B,T,112] and cached past inputs to [B,T,2] and next states."""
+        extra, extra_state = None, None
+        if self.extra_branch is not None:
+            extra, extra_state = self.extra_branch(features, state[-3])
         features = features.index_select(-1, self.permutation)
         branches, next_state = [], []
         offset = 0
@@ -253,14 +377,17 @@ class DeepLOBNetwork(nn.Module):
         pool_context = torch.cat((state[offset + 2], combined), dim=2)
         pooled = self.activation(self.pool_projection(self.pool(pool_context)))
         inception = torch.cat((short, long, pooled), dim=1).squeeze(-1).transpose(1, 2)
+        if extra is not None:
+            inception = torch.cat((inception, extra), dim=-1)
         output, (h, c) = self.lstm(inception, (state[-2], state[-1]))
-        return self.head(output), tuple(next_state) + (
+        next_state = tuple(next_state) + (
             short_state,
             long_state,
             pool_context[:, :, -2:, :],
-            h,
-            c,
         )
+        if extra_state is not None:
+            next_state += (extra_state,)
+        return self.head(output), next_state + (h, c)
 
 
 class DeepLOBPredictor(BasePredictor):
@@ -312,6 +439,9 @@ class DeepLOBModel(PyTorchModel):
         late_temporal_layers: int = 2,
         auxiliary_encoder: str = "cnn",
         grouped_instruments: bool = False,
+        extra_feature_names: Sequence[str] = (),
+        extra_hidden_size: int = 32,
+        extra_output_size: int = 16,
     ) -> None:
         if output_size != 2:
             raise ValueError("Connectome requires two outputs")
@@ -329,9 +459,19 @@ class DeepLOBModel(PyTorchModel):
             auxiliary_encoder=auxiliary_encoder,
             grouped_instruments=grouped_instruments,
         )
-        super().__init__(
-            DeepLOBNetwork(**architecture), architecture | {"output_size": output_size}
+        network = DeepLOBNetwork(
+            **architecture,
+            extra_feature_names=extra_feature_names,
+            extra_hidden_size=extra_hidden_size,
+            extra_output_size=extra_output_size,
         )
+        if extra_feature_names:
+            architecture.update(
+                extra_feature_names=list(extra_feature_names),
+                extra_hidden_size=extra_hidden_size,
+                extra_output_size=extra_output_size,
+            )
+        super().__init__(network, architecture | {"output_size": output_size})
         self.feature_columns = tuple(FEATURE_COLUMNS)
 
     def validate_input_schema(
