@@ -45,6 +45,12 @@ htmlcov/
 /mlruns/
 *.log
 
+# Registered models are explicitly shared with the team through ordinary Git.
+!/model_registry/models/**/weights.pt
+!/model_registry/models/**/submissions/*.zip
+/model_registry/.registry.lock
+/model_registry/.register-*/
+
 # Local editor and OS files
 .idea/
 .vscode/

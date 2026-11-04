@@ -1,0 +1,354 @@
+format_version: submission-1
+kind: deeplob
+deployment:
+  input_size: 112
+  feature_columns:
+  - i0_p0
+  - i0_p1
+  - i0_p2
+  - i0_p3
+  - i0_p4
+  - i0_p5
+  - i0_p6
+  - i0_p7
+  - i0_p8
+  - i0_p9
+  - i0_p10
+  - i0_p11
+  - i0_p12
+  - i0_p13
+  - i0_p14
+  - i0_p15
+  - i0_p16
+  - i0_p17
+  - i0_p18
+  - i0_p19
+  - i0_p20
+  - i0_p21
+  - i0_v0
+  - i0_v1
+  - i0_v2
+  - i0_v3
+  - i0_v4
+  - i0_v5
+  - i0_v6
+  - i0_v7
+  - i0_v8
+  - i0_v9
+  - i0_v10
+  - i0_v11
+  - i0_v12
+  - i0_v13
+  - i0_v14
+  - i0_v15
+  - i0_v16
+  - i0_v17
+  - i0_v18
+  - i0_v19
+  - i0_v20
+  - i0_v21
+  - i0_dp0
+  - i0_dp1
+  - i0_dp2
+  - i0_dp3
+  - i0_dv0
+  - i0_dv1
+  - i0_dv2
+  - i0_dv3
+  - i1_p0
+  - i1_p1
+  - i1_p2
+  - i1_p3
+  - i1_p4
+  - i1_p5
+  - i1_p6
+  - i1_p7
+  - i1_p8
+  - i1_p9
+  - i1_p10
+  - i1_p11
+  - i1_p12
+  - i1_p13
+  - i1_p14
+  - i1_p15
+  - i1_p16
+  - i1_p17
+  - i1_p18
+  - i1_p19
+  - i1_p20
+  - i1_p21
+  - i1_v0
+  - i1_v1
+  - i1_v2
+  - i1_v3
+  - i1_v4
+  - i1_v5
+  - i1_v6
+  - i1_v7
+  - i1_v8
+  - i1_v9
+  - i1_v10
+  - i1_v11
+  - i1_v12
+  - i1_v13
+  - i1_v14
+  - i1_v15
+  - i1_v16
+  - i1_v17
+  - i1_v18
+  - i1_v19
+  - i1_v20
+  - i1_v21
+  - i1_dp0
+  - i1_dp1
+  - i1_dp2
+  - i1_dp3
+  - i1_dv0
+  - i1_dv1
+  - i1_dv2
+  - i1_dv3
+  - a0
+  - a1
+  - a2
+  - a3
+  - a4
+  - a5
+  - a6
+  - a7
+  format_version: 4
+  kind: deeplob
+  states:
+  - input: state_0
+    output: next_state_0
+    shape:
+    - 1
+    - 64
+    - 3
+    - 1
+    dtype: float32
+  - input: state_1
+    output: next_state_1
+    shape:
+    - 1
+    - 64
+    - 3
+    - 1
+    dtype: float32
+  - input: state_2
+    output: next_state_2
+    shape:
+    - 1
+    - 16
+    - 3
+    - 1
+    dtype: float32
+  - input: state_3
+    output: next_state_3
+    shape:
+    - 1
+    - 16
+    - 3
+    - 1
+    dtype: float32
+  - input: state_4
+    output: next_state_4
+    shape:
+    - 1
+    - 64
+    - 2
+    - 1
+    dtype: float32
+  - input: state_5
+    output: next_state_5
+    shape:
+    - 1
+    - 64
+    - 4
+    - 1
+    dtype: float32
+  - input: state_6
+    output: next_state_6
+    shape:
+    - 1
+    - 80
+    - 2
+    - 1
+    dtype: float32
+  - input: state_7
+    output: next_state_7
+    shape:
+    - 1
+    - 1
+    - 64
+    dtype: float32
+  - input: state_8
+    output: next_state_8
+    shape:
+    - 1
+    - 1
+    - 64
+    dtype: float32
+architecture:
+  format: onnx
+  input_size: 112
+  deployment_format: 4
+input_schema:
+  input_size: 112
+  feature_columns:
+  - i0_p0
+  - i0_p1
+  - i0_p2
+  - i0_p3
+  - i0_p4
+  - i0_p5
+  - i0_p6
+  - i0_p7
+  - i0_p8
+  - i0_p9
+  - i0_p10
+  - i0_p11
+  - i0_p12
+  - i0_p13
+  - i0_p14
+  - i0_p15
+  - i0_p16
+  - i0_p17
+  - i0_p18
+  - i0_p19
+  - i0_p20
+  - i0_p21
+  - i0_v0
+  - i0_v1
+  - i0_v2
+  - i0_v3
+  - i0_v4
+  - i0_v5
+  - i0_v6
+  - i0_v7
+  - i0_v8
+  - i0_v9
+  - i0_v10
+  - i0_v11
+  - i0_v12
+  - i0_v13
+  - i0_v14
+  - i0_v15
+  - i0_v16
+  - i0_v17
+  - i0_v18
+  - i0_v19
+  - i0_v20
+  - i0_v21
+  - i0_dp0
+  - i0_dp1
+  - i0_dp2
+  - i0_dp3
+  - i0_dv0
+  - i0_dv1
+  - i0_dv2
+  - i0_dv3
+  - i1_p0
+  - i1_p1
+  - i1_p2
+  - i1_p3
+  - i1_p4
+  - i1_p5
+  - i1_p6
+  - i1_p7
+  - i1_p8
+  - i1_p9
+  - i1_p10
+  - i1_p11
+  - i1_p12
+  - i1_p13
+  - i1_p14
+  - i1_p15
+  - i1_p16
+  - i1_p17
+  - i1_p18
+  - i1_p19
+  - i1_p20
+  - i1_p21
+  - i1_v0
+  - i1_v1
+  - i1_v2
+  - i1_v3
+  - i1_v4
+  - i1_v5
+  - i1_v6
+  - i1_v7
+  - i1_v8
+  - i1_v9
+  - i1_v10
+  - i1_v11
+  - i1_v12
+  - i1_v13
+  - i1_v14
+  - i1_v15
+  - i1_v16
+  - i1_v17
+  - i1_v18
+  - i1_v19
+  - i1_v20
+  - i1_v21
+  - i1_dp0
+  - i1_dp1
+  - i1_dp2
+  - i1_dp3
+  - i1_dv0
+  - i1_dv1
+  - i1_dv2
+  - i1_dv3
+  - a0
+  - a1
+  - a2
+  - a3
+  - a4
+  - a5
+  - a6
+  - a7
+resolved_config: null
+submission_sha256: 1db7f675ed0e5c1d0465583e39b63b2bdda3f072df2d725ac3e5e4ac46c80072
+registry:
+  schema_version: 1
+  artifact_type: submission_zip
+  primary_submission_id: submission-001
+  instance_id: deeplob-v2-20261025-232903-batch-14000-best-mini-val
+  label: DeepLOB v2 · batch 14000 · best mini validation
+  author: user
+  model_ref: models/deeplob/v2
+  registered_at: '2026-11-04T22:46:55.585847+00:00'
+  training_commit: null
+  weights_sha256: d04443b47f9427014590ba164260cf0bc4ea3869d494e84c996b643248cc2422
+  weights_bytes: 639091
+  source_metadata_sha256: cf33a769cfce9acf767bf0a762467d517b2db3c8a1612705d44be84695f254c3
+  artifact_sha256: dfab7c6efb27519497576d9bd40bef99f6196fcfedf616456979c9f0475c8c87
+  submissions:
+  - submission_id: submission-001
+    sha256: 1db7f675ed0e5c1d0465583e39b63b2bdda3f072df2d725ac3e5e4ac46c80072
+    bytes: 581032
+    author: user
+    recorded_at: '2026-11-04T22:46:55.585980+00:00'
+    association: user_reported
+  evaluations:
+  - evaluation_id: test-001
+    revisions:
+    - evaluation_id: test-001
+      source: test_system
+      score: 0.59974
+      execution_seconds: 3000.0
+      note: Тестовый score и время сообщены пользователем. Пиковая RAM, обучающий
+        конфиг и локальный score не предоставлены. Время указано как 50 минут.
+      author: user
+      t0: null
+      t1: null
+      peak_ram_mb: null
+      protocol: competition-test
+      timing_scope: test_system_reported
+      measurement_origin: user_reported
+      metric_origins:
+        score: user_reported
+        execution_seconds: user_reported
+      submission_id: submission-001
+      recorded_at: '2026-11-04T22:46:55.585989+00:00'
+      reason: initial submission registration

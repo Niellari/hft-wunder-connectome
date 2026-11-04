@@ -1,5 +1,20 @@
 # Alfa Connectome: ML competition by Wunder Fund
 
+## Реестр моделей
+
+[HTML-дашборд](model_registry/index.html) показывает зарегистрированные модели,
+локальные и тестовые score, время выполнения и пиковую RAM. Для каждого
+экземпляра сохраняются точные веса, конфиг и история проверок в обычном Git.
+Дашборд открывается локально без сервера.
+
+Для добавления используйте проектный навык `$register-model-result` или
+[команды регистрации](model_registry/README.md). Проверка и пересборка:
+
+```sh
+uv run python -m hft.scripts.workflows registry validate
+uv run python -m hft.scripts.workflows registry build
+```
+
 ## Обучение и оценка моделей в `hft`
 
 Реализован общий контракт `BaseModel`: `fit`, потоковый `predict`, `save`,
