@@ -4,6 +4,28 @@ import pytest
 from omegaconf import OmegaConf
 
 
+def test_gpu_preset_uses_existing_training_contract():
+    # Arrange
+    from hft.configuration import compose_notebook_config
+    from hft.models import TrainingConfig
+
+    root = Path(__file__).resolve().parents[1]
+
+    # Act
+    cfg = compose_notebook_config(
+        root / "src/hft/configs",
+        "workflow",
+        project_root=root,
+        overrides=["training=gpu"],
+    )
+    training = TrainingConfig.from_config(cfg.training)
+
+    # Assert
+    assert training.device == "cuda"
+    assert training.batch_size == 4
+    assert training.chunk_length == 256
+
+
 @pytest.mark.parametrize(
     "version,late,auxiliary,inception,states",
     [

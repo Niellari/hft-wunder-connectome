@@ -78,6 +78,28 @@ uv run python -m hft.scripts.train.train '~models/gru@model' '+models/deeplob@mo
 путь артефакта. Отбор признаков основан на исследовании бустингов;
 качество v4/v5 оценивается отдельным сравнением с v3 на одинаковых данных.
 
+### Обучение на GPU
+
+В окружении с CUDA-сборкой PyTorch выберите `training=gpu`. Пресет задаёт
+`device: cuda`, `batch_size: 4`, `chunk_length: 256`; остальные параметры
+наследуются из `training/default`. Размер группы батчей и чанка можно переопределить.
+Перед запуском проверьте `torch.cuda.is_available()` именно в выбранном окружении.
+Инструкции установки: [PyTorch](https://pytorch.org/get-started/locally/).
+
+`CUDA_PYTHON` в примере — путь к Python отдельного CUDA-окружения с установленным
+пакетом проекта. `--no-project` позволяет использовать это окружение без
+автоматической синхронизации с другим окружением проекта.
+
+```bash
+uv run --no-project --python "$CUDA_PYTHON" python -m hft.scripts.train.train training=gpu '~models/gru@model' '+models/deeplob@model=v4' training.learning_rate=0.0003 outputs.artifact=artifacts/deeplob-v4-cuda
+```
+
+Сеть, чанки и таргеты переносятся на CUDA существующим общим циклом обучения.
+Валидация в текущем workflow использует CPU-снимок сети. Сохранённый артефакт
+загружается на CPU и экспортируется в прежний CPU submission. Для проверки
+ускорения измеряйте весь шаг вместе с вычислением производных признаков:
+последовательное обновление EMA может ограничивать загрузку GPU.
+
 ### Исходная архитектура v1
 
 `hft.models.DeepLOBModel` использует те же `fit`, `save`, `load_model`,
