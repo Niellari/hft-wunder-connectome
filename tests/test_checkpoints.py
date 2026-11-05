@@ -1,4 +1,6 @@
 import dataclasses
+import random
+from copy import deepcopy
 
 import numpy as np
 import pytest
@@ -8,6 +10,204 @@ from omegaconf import OmegaConf
 
 from hft.data import datasets
 from hft.models import artifacts, gru, progress, training
+
+
+def epoch_checkpoint_parts(write_sequences):
+    data, model, state = checkpoint_parts(write_sequences)
+    state = dataclasses.replace(
+        completed_state(data, state), format_version=3, continuation_mode="restore_optimizer"
+    )
+    optimizer = torch.optim.AdamW(model.network.parameters(), lr=0.001)
+    sum(p.square().sum() for p in model.network.parameters()).backward()
+    optimizer.step()
+    payload = training._capture_resume_payload(model.network, optimizer, torch.device("cpu"))
+    return model, state, optimizer, payload
+
+
+def test_epoch_state_roundtrip(write_sequences):
+    # Arrange
+    data, _, state = checkpoint_parts(write_sequences)
+    state = dataclasses.replace(
+        completed_state(data, state), format_version=3, continuation_mode="restore_optimizer"
+    )
+
+    # Act
+    restored = training.TrainingState.from_dict(state.to_dict())
+
+    # Assert
+    assert restored == state
+
+
+def test_epoch_state_rejects_mid_epoch_cursor(write_sequences):
+    # Arrange
+    _, _, state = checkpoint_parts(write_sequences)
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="epoch"):
+        dataclasses.replace(state, format_version=3, continuation_mode="restore_optimizer")
+
+
+def test_optimizer_rng_payload_roundtrip(write_sequences, tmp_path):
+    # Arrange
+    model, state, optimizer, payload = epoch_checkpoint_parts(write_sequences)
+    path = tmp_path / "epoch"
+    expected = (random.random(), np.random.random(), torch.rand(3))
+
+    # Act
+    artifacts.save_model(
+        model,
+        path,
+        training_state=state,
+        best_weights=model.network.state_dict(),
+        resume_payload=payload,
+    )
+    loaded = artifacts.load_model(path)
+    restored = torch.optim.AdamW(loaded.network.parameters(), lr=0.001)
+    training._restore_resume_payload(
+        loaded._resume_payload, loaded.network, restored, torch.device("cpu")
+    )
+    actual = (random.random(), np.random.random(), torch.rand(3))
+
+    # Assert
+    assert {p.name for p in path.iterdir()} == {"weights.pt", "metadata.yaml"}
+    assert read_metadata(path)["format_version"] == 4
+    assert loaded._resume_state == state
+    assert actual[:2] == expected[:2]
+    torch.testing.assert_close(actual[2], expected[2], rtol=0, atol=0)
+    for before, after in zip(optimizer.state.values(), restored.state.values(), strict=True):
+        for name in ("step", "exp_avg", "exp_avg_sq"):
+            torch.testing.assert_close(after[name], before[name], rtol=0, atol=0)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "optimizer",
+        "rng",
+        "names",
+        "shape",
+        "step",
+        "nan",
+        "rng_value",
+        "empty_state",
+        "cuda_rng_length",
+    ],
+)
+def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+    # Arrange
+    model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+    payload = deepcopy(payload)
+    moment = next(iter(payload["optimizer"]["state"].values()))
+    if fault in {"optimizer", "rng"}:
+        payload.pop(fault)
+    elif fault == "names":
+        payload["parameter_names"].reverse()
+    elif fault == "shape":
+        moment["exp_avg"] = torch.zeros(987)
+    elif fault == "step":
+        moment["step"].fill_(-1)
+    elif fault == "nan":
+        moment["exp_avg_sq"].fill_(float("nan"))
+    elif fault == "empty_state":
+        payload["optimizer"]["state"].clear()
+    elif fault == "cuda_rng_length":
+        payload["device"] = dict(type="cuda", index=0, cuda_count=1)
+        payload["rng"]["cuda"] = [torch.tensor([1], dtype=torch.uint8)]
+    else:
+        payload["rng"]["torch"] = torch.tensor([1, 2], dtype=torch.uint8)
+
+    # Act / Assert
+    with pytest.raises(ValueError):
+        artifacts.save_model(
+            model,
+            tmp_path / "bad",
+            training_state=state,
+            best_weights=model.network.state_dict(),
+            resume_payload=payload,
+        )
+    assert not (tmp_path / "bad").exists()
+
+
+@pytest.mark.parametrize("fault", ["empty_state", "cuda_rng_length"])
+def test_corrupted_epoch_file_cannot_be_loaded(write_sequences, tmp_path, fault):
+    # Arrange
+    model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+    path = tmp_path / "epoch"
+    artifacts.save_model(
+        model,
+        path,
+        training_state=state,
+        best_weights=model.network.state_dict(),
+        resume_payload=payload,
+    )
+    weights = torch.load(path / "weights.pt", weights_only=True)
+    if fault == "empty_state":
+        weights["resume"]["optimizer"]["state"].clear()
+    else:
+        weights["resume"]["device"] = dict(type="cuda", index=0, cuda_count=1)
+        weights["resume"]["rng"]["cuda"] = [torch.tensor([1], dtype=torch.uint8)]
+    torch.save(weights, path / "weights.pt")
+
+    # Act / Assert
+    with pytest.raises(ValueError):
+        artifacts.load_model(path)
+
+
+def test_epoch_payload_is_independent_snapshot(write_sequences):
+    # Arrange
+    model, _, optimizer, payload = epoch_checkpoint_parts(write_sequences)
+    original = deepcopy(payload)
+
+    # Act
+    optimizer.step()
+    torch.rand(7)
+    np.random.random(7)
+    random.random()
+
+    # Assert
+    for name, moment in original["optimizer"]["state"].items():
+        for key, tensor in moment.items():
+            torch.testing.assert_close(payload["optimizer"]["state"][name][key], tensor)
+    torch.testing.assert_close(payload["rng"]["torch"], original["rng"]["torch"])
+
+
+def test_epoch_payload_allows_unused_parameter():
+    # Arrange
+    network = torch.nn.Linear(3, 2)
+    optimizer = torch.optim.AdamW(network.parameters())
+    network.weight.sum().backward()
+    optimizer.step()
+
+    # Act
+    payload = training._capture_resume_payload(network, optimizer, torch.device("cpu"))
+    restored = training._validate_resume_payload(payload, network)
+
+    # Assert
+    assert len(restored["optimizer"]["state"]) == 1
+
+
+def test_epoch_payload_publish_is_atomic(write_sequences, tmp_path, monkeypatch):
+    # Arrange
+    model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+    model.save(tmp_path / "previous")
+    before = (tmp_path / "previous/weights.pt").read_bytes()
+
+    def fail_save(*args, **kwargs):
+        raise OSError("interrupted epoch save")
+
+    monkeypatch.setattr(torch, "save", fail_save)
+
+    # Act / Assert
+    with pytest.raises(OSError, match="interrupted"):
+        artifacts.save_model(
+            model,
+            tmp_path / "new",
+            training_state=state,
+            best_weights=model.network.state_dict(),
+            resume_payload=payload,
+        )
+    assert not (tmp_path / "new").exists()
+    assert (tmp_path / "previous/weights.pt").read_bytes() == before
 
 
 def read_metadata(path):

@@ -60,6 +60,33 @@ def test_registration_keeps_loadable_weights_and_original_metadata(tmp_path, art
     assert record["registry"]["training_commit"] is None
 
 
+def test_epoch_checkpoint_can_be_registered(write_sequences, tmp_path, evaluation):
+    # Arrange
+    from test_checkpoints import epoch_checkpoint_parts
+
+    model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+    source = tmp_path / "epoch"
+    artifacts.save_model(
+        model,
+        source,
+        training_state=state,
+        best_weights=model.network.state_dict(),
+        resume_payload=payload,
+    )
+
+    # Act
+    record = register(tmp_path / "registry", source, evaluation)
+    target = tmp_path / "registry/models/gru-v1-run-001"
+    loaded = load_model(target)
+
+    # Assert
+    assert record["format_version"] == 4
+    assert loaded._resume_state.continuation_mode == "restore_optimizer"
+    assert loaded._resume_payload is not None
+    assert (source / "weights.pt").read_bytes() == (target / "weights.pt").read_bytes()
+    assert len(artifacts.read_registry(tmp_path / "registry")) == 1
+
+
 def test_identical_request_is_idempotent(tmp_path, artifact, evaluation):
     # Arrange
     root = tmp_path / "registry"

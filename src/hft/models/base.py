@@ -105,6 +105,7 @@ class PyTorchModel(BaseModel):
         self.resolved_config = {"model": self.architecture}
         self.validation_history = []
         self._resume_state = None
+        self._resume_payload = None
         self._resume_best_weights = None
         self._checkpoint_origin = None
         self._resume_architecture = None

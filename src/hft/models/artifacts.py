@@ -23,6 +23,7 @@ def save_model(
     *,
     training_state: training.TrainingState | None = None,
     best_weights: Mapping[str, torch.Tensor] | None = None,
+    resume_payload: Mapping | None = None,
     validation_report: dict | None = None,
     full_validation_report: dict | None = None,
 ) -> None:
@@ -33,6 +34,7 @@ def save_model(
         path: New or empty output directory.
         training_state: Completed-batch position for continuation, if any.
         best_weights: Previous best epoch-end weights for continuation.
+        resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
         validation_report: Optional mini-validation report.
         full_validation_report: Optional epoch-end validation report.
 
@@ -48,12 +50,19 @@ def save_model(
             raise ValueError("best weights must match best validation state")
     if best_weights is not None:
         validate_best_weights(model, best_weights)
+    restoring = (
+        training_state is not None and training_state.continuation_mode == "restore_optimizer"
+    )
+    if restoring:
+        resume_payload = training._validate_resume_payload(resume_payload, model.network)
+    elif resume_payload is not None:
+        raise ValueError("optimizer/RNG payload requires an epoch checkpoint")
     path = Path(path).resolve()
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
         raise FileExistsError(f"artifact already exists: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     metadata = dict(
-        format_version=3,
+        format_version=4 if restoring else 3,
         kind=model.model_kind,
         architecture=model.architecture,
         input_schema=dict(
@@ -78,6 +87,8 @@ def save_model(
     weights = {"current": {k: v.detach().cpu() for k, v in model.network.state_dict().items()}}
     if best_weights is not None:
         weights["best"] = {k: v.detach().cpu().clone() for k, v in best_weights.items()}
+    if restoring:
+        weights["resume"] = resume_payload
     with tempfile.TemporaryDirectory(dir=path.parent) as staging:
         temporary = Path(staging) / "artifact"
         temporary.mkdir()
@@ -96,7 +107,8 @@ def load_model(path: Path) -> PyTorchModel:
     metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
     if (
         not isinstance(metadata, dict)
-        or metadata.get("format_version") != 3
+        or type(metadata.get("format_version")) is not int
+        or metadata.get("format_version") not in {3, 4}
         or metadata.get("target_columns") != list(TARGET_COLUMNS)
         or metadata.get("weights") != "weights.pt"
     ):
@@ -132,7 +144,12 @@ def load_model(path: Path) -> PyTorchModel:
         if (
             not isinstance(weights, Mapping)
             or "current" not in weights
-            or set(weights) - {"current", "best"}
+            or set(weights)
+            - (
+                {"current", "best", "resume"}
+                if metadata["format_version"] == 4
+                else {"current", "best"}
+            )
         ):
             raise ValueError("invalid artifact weight container")
         model.network.load_state_dict(weights["current"])
@@ -148,6 +165,13 @@ def load_model(path: Path) -> PyTorchModel:
     payload = metadata.get("training_state")
     if payload is not None:
         state = training.TrainingState.from_dict(payload)
+        restoring = state.continuation_mode == "restore_optimizer"
+        if restoring != (metadata["format_version"] == 4):
+            raise ValueError("checkpoint format does not match continuation mode")
+        if restoring:
+            model._resume_payload = training._validate_resume_payload(
+                weights.get("resume"), model.network
+            )
         best = weights.get("best")
         if (state.best_epoch is None) != (best is None):
             raise ValueError("best weights must match best validation state")
@@ -157,6 +181,8 @@ def load_model(path: Path) -> PyTorchModel:
         model._resume_best_weights = best
         model._checkpoint_origin = path
         model._resume_architecture = deepcopy(model.architecture)
+    elif metadata["format_version"] == 4:
+        raise ValueError("epoch checkpoint requires training state")
     return model
 
 

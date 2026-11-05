@@ -334,10 +334,15 @@ model.fit(
 ```
 
 Checkpoint с `training_state` в `metadata.yaml` автоматически продолжает следующий fit:
-веса не инициализируются заново, AdamW создаётся с пустым состоянием.
-Оптимизатор и RNG не сохраняются, поэтому точного совпадения с непрерывным
-запуском нет. Обычный inference artifact без состояния обучения сохраняет
-прежнее поведение: загружается для предсказаний, а fit начинает обучение с нуля.
+веса не инициализируются заново. Чекпоинт конца эпохи восстанавливает AdamW
+и состояния Python, NumPy, PyTorch CPU и CUDA RNG перед обучающим шагом.
+При одинаковом окружении и детерминированных операциях это сохраняет
+непрерывность обучения. При смене устройства восстанавливается применимая
+часть RNG с предупреждением; численные результаты разных устройств могут отличаться.
+
+Прежние чекпоинты и промежуточные сохранения после мини-валидации продолжаются
+с новым AdamW и явным предупреждением. Обычный inference artifact без состояния
+обучения загружается для предсказаний, а его fit начинает обучение с нуля.
 
 Позиция соответствует сохранённым весам. Если последнее сохранение после
 батча №1000, а сбой на №1347, продолжаем с №1001. Пропущенные признаки
@@ -360,6 +365,33 @@ mini-validation.
 В обычном артефакте для предсказаний это поле равно `null`.
 Продолжение требует прежнего `batch_size` и начинает новую группу батчей с нулевого
 состояния. Состояние GRU между чанками не требуется хранить в checkpoint.
+
+### Запуски по одной эпохе
+
+Используйте один train/validation набор и одинаковые training-параметры.
+Для продолжения загружайте каталог из `checkpoint_dir`:
+
+```python
+from dataclasses import replace
+from hydra.utils import instantiate
+from hft.models import TrainingConfig, load_model
+
+settings = replace(TrainingConfig.from_config(cfg.training), epochs=1)
+model = instantiate(cfg.model)
+model.fit(train, val_data=valid, training=settings,
+          checkpoint_dir=project_root / "checkpoints/run-1")
+
+checkpoint = (project_root / "checkpoints/run-1"
+              / f"batch-{len(train.sequence_ids):010d}")
+model = load_model(checkpoint)
+model.fit(train, val_data=valid, training=replace(settings, epochs=2),
+          checkpoint_dir=project_root / "checkpoints/run-2")
+model.save(project_root / "artifacts/after-two-epochs")
+```
+
+Второй fit выполняет эпоху №2. Изменение `epochs` на 3 продолжит обучение
+до третьей эпохи включительно. Последние веса и AdamW берутся из checkpoint;
+итоговый `model.save()` сохраняет выбранные лучшие веса для предсказаний.
 
 Для вызова load через существующий Hydra workflow можно заменить cfg.model:
 
@@ -569,10 +601,15 @@ metadata.yaml
 `weights.pt` содержит CPU-тензоры `current` и, у checkpoint с выбранной лучшей
 эпохой, `best`. Продолжение использует current; best сохраняется отдельно,
 чтобы ухудшение дальнейших эпох не потеряло прежний результат.
+Чекпоинт конца эпохи дополнительно содержит `resume` с AdamW и RNG;
+его `metadata.format_version` равен 4, `training_state.format_version` — 3,
+`continuation_mode` — `restore_optimizer`. Загрузчик также читает прежний формат
+артефакта 3 с `fresh_optimizer`. Отсутствующий или повреждённый payload формата 4
+вызывает ошибку до обновления весов.
 `metadata.yaml` объединяет тип, архитектуру, полный конфиг, историю, схему входа `input_schema`,
-`training_state`, отчёты `validation` и `full_validation`. Оптимизатор и RNG
-не сохраняются. Пара файлов публикуется после полной записи во временный каталог.
-Поддерживается metadata версии 3 и TrainingState версии 2.
+`training_state`, отчёты `validation` и `full_validation`.
+Пара файлов публикуется после полной записи во временный каталог.
+Поддерживаются metadata версий 3/4 и TrainingState версий 2/3.
 
 ZIP содержит только `solution.py`, `model.onnx` и `deployment.json`. Модель
 экспортируется на один шаг с явными состояниями: hidden для GRU, набор тензоров
