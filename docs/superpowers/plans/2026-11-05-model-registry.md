@@ -104,3 +104,24 @@ user-supplied DeepLOB v2 ZIP with score .59974 and execution_seconds=3000.
 - Follow-up review: no important findings. Minor deferred: ONNX/metadata signatures are checked, but DeepLOB state descriptor rank/exact-key restrictions are less strict than the bundled runtime; supplied archive satisfies runtime restrictions.
 - Browser confirmed actual registered test score, time and primary ZIP download; default source selects test_system when no local results exist.
 - Follow-up final suite: 320 passed, 1 skipped, 177 pre-existing ONNX export/tracing warnings in 457.32 seconds. Ruff check/format and skill validator passed; real registry validate reports 1 model. No commit/push performed.
+
+### Follow-up: training data and epochs
+
+- [x] Add failing CLI tests: store/merge a training summary, preserve artifact
+  identity and evaluations; reject invalid counts and unknown instances.
+- [x] Extend existing artifacts.py with validated optional training_summary and
+  a locked mutation; workflows.py with training CLI. No new core modules.
+- [x] Add table columns, detail summary and correct colspan; update README.
+- [x] Record confirmed v3/v4 training facts, leave v2 unknown, rebuild HTML.
+- [x] Run registry tests, ruff, validate and inspect rendered table/details.
+
+Preserve pre-existing optimizer/resume edits and registry entries. No commit,
+push or merge in this follow-up. Counts describe distinct training batches;
+completed epochs must not be inferred from configured maximum epochs.
+
+- Training summary follow-up: regression test observed RED (missing training
+  action), then GREEN; 47 registry/CLI tests passed in 100.82 s. Ruff check
+  and format passed for changed Python files; diff check and registry validate
+  passed (3 models). Browser confirmed v3=1/1, v4=32/2, v2 unknown,
+  v4 selection details and 640000 reported rows. Independent scoped review:
+  no important findings. Original weights and evaluation history preserved.

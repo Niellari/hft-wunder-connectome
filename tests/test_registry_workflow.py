@@ -44,6 +44,88 @@ def cli(root, *args):
     )
 
 
+def test_training_summary_can_be_added_and_supplemented(tmp_path, registry_input):
+    # Arrange
+    source, request = registry_input
+    root = tmp_path / "registry"
+    assert (
+        cli(root, "register", "--artifact", str(source), "--request", str(request)).returncode == 0
+    )
+    before = artifacts.read_registry(root)[0]["registry"]
+
+    # Act
+    added = cli(
+        root,
+        "training",
+        "--id",
+        "gru-v1-run-001",
+        "--batches",
+        "32",
+        "--epochs",
+        "2",
+        "--dataset",
+        "train.parquet; sample seed 42",
+        "--author",
+        "tester",
+    )
+    supplemented = cli(
+        root,
+        "training",
+        "--id",
+        "gru-v1-run-001",
+        "--rows",
+        "640000",
+        "--note",
+        "32 distinct batches reused in both epochs",
+        "--author",
+        "tester",
+    )
+
+    # Assert
+    assert added.returncode == 0, added.stderr
+    assert supplemented.returncode == 0, supplemented.stderr
+    after = artifacts.read_registry(root)[0]["registry"]
+    summary = after["training_summary"]
+    assert (summary["batches"], summary["epochs"], summary["rows"]) == (32, 2, 640000)
+    assert summary["dataset"] == "train.parquet; sample seed 42"
+    assert after["weights_sha256"] == before["weights_sha256"]
+    assert after["artifact_sha256"] == before["artifact_sha256"]
+    assert after["evaluations"] == before["evaluations"]
+    html = (root / "index.html").read_text()
+    assert "Обучающих батчей" in html
+    assert "Эпох" in html
+
+
+@pytest.mark.parametrize("value", ["-1", "1.5"])
+def test_training_summary_rejects_invalid_counts(tmp_path, registry_input, value):
+    # Arrange
+    source, request = registry_input
+    root = tmp_path / "registry"
+    cli(root, "register", "--artifact", str(source), "--request", str(request))
+    before = (root / "models/gru-v1-run-001/metadata.yaml").read_bytes()
+
+    # Act
+    result = cli(
+        root, "training", "--id", "gru-v1-run-001", "--batches", value, "--author", "tester"
+    )
+
+    # Assert
+    assert result.returncode != 0
+    assert (root / "models/gru-v1-run-001/metadata.yaml").read_bytes() == before
+
+
+def test_training_summary_rejects_unknown_instance(tmp_path):
+    # Arrange
+    root = tmp_path / "registry"
+
+    # Act
+    result = cli(root, "training", "--id", "missing", "--epochs", "1", "--author", "tester")
+
+    # Assert
+    assert result.returncode != 0
+    assert "unknown model instance" in result.stderr
+
+
 def test_command_registers_real_artifact_and_generates_safe_offline_html(tmp_path, registry_input):
     # Arrange
     source, request = registry_input

@@ -152,6 +152,7 @@ def registry_main(argv: list[str] | None = None) -> int:
         attach_submission,
         read_registry,
         record_evaluation,
+        record_training_summary,
         register_model,
         registry_lock,
         validate_report_artifact,
@@ -162,7 +163,7 @@ def registry_main(argv: list[str] | None = None) -> int:
     registry_parser = commands.add_parser("registry")
     registry_parser.add_argument("--root", type=Path, default=Path("model_registry"))
     actions = registry_parser.add_subparsers(dest="action", required=True)
-    for name in ("register", "evaluate", "submission", "validate", "build"):
+    for name in ("register", "evaluate", "submission", "training", "validate", "build"):
         sub = actions.add_parser(name)
         if name in {"register", "evaluate"}:
             sub.add_argument(
@@ -202,6 +203,13 @@ def registry_main(argv: list[str] | None = None) -> int:
             sub.add_argument("--file", type=Path, required=True)
             sub.add_argument("--submission-id", required=True)
             sub.add_argument("--author", required=True)
+        elif name == "training":
+            sub.add_argument("--id", dest="instance_id", required=True)
+            sub.add_argument("--author", required=True)
+            for field in ("batches", "epochs", "rows"):
+                sub.add_argument(f"--{field}", type=int)
+            for field in ("dataset", "note"):
+                sub.add_argument(f"--{field}")
     args = parser.parse_args(argv)
     try:
         request, evaluation = {}, {}
@@ -349,6 +357,15 @@ def registry_main(argv: list[str] | None = None) -> int:
                 args.file,
                 submission_id=args.submission_id,
                 author=args.author,
+            )
+        elif args.action == "training":
+            summary = {
+                key: getattr(args, key)
+                for key in ("batches", "epochs", "rows", "dataset", "note")
+                if getattr(args, key) is not None
+            }
+            record = record_training_summary(
+                args.root, args.instance_id, summary, author=args.author
             )
         elif args.action == "validate":
             with registry_lock(args.root):

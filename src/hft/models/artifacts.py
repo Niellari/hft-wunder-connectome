@@ -416,6 +416,59 @@ def registry_lock(root: Path):
         lock.unlink()
 
 
+def _registry_training_summary(value: dict) -> dict:
+    """Validates reported training facts independently of artifact configuration."""
+    allowed = {"batches", "epochs", "rows", "dataset", "note", "author", "recorded_at"}
+    if not isinstance(value, dict) or set(value) - allowed:
+        raise ValueError("invalid training summary fields")
+    for key in ("batches", "epochs", "rows"):
+        count = value.get(key)
+        if count is not None and (type(count) is not int or count < 0):
+            raise ValueError(f"training {key} must be a nonnegative integer")
+    for key in ("dataset", "note", "author", "recorded_at"):
+        if value.get(key) is not None:
+            _registry_text(value[key], f"training {key}")
+    if not any(value.get(key) is not None for key in allowed - {"author", "recorded_at"}):
+        raise ValueError("training summary requires at least one fact")
+    return dict(value)
+
+
+def record_training_summary(root: Path, instance_id: str, summary: dict, *, author: str) -> dict:
+    """Adds or updates known training facts without changing weights or evaluations.
+
+    Args:
+        root: Registry directory.
+        instance_id: Existing trained instance ID.
+        summary: Known batches, completed epochs, rows, dataset or explanatory note.
+        author: Person recording these facts.
+
+    Returns:
+        Updated instance metadata.
+
+    Raises:
+        ValueError: The instance, fields or values are invalid.
+    """
+    _registry_text(author, "author")
+    if set(summary) - {"batches", "epochs", "rows", "dataset", "note"}:
+        raise ValueError("invalid training summary fields")
+    _registry_training_summary(summary)
+    with registry_lock(root):
+        metadata = next(
+            (r for r in read_registry(root) if r["registry"]["instance_id"] == instance_id), None
+        )
+        if metadata is None:
+            raise ValueError(f"unknown model instance: {instance_id}")
+        previous = metadata["registry"].get("training_summary", {})
+        updated = _registry_training_summary(dict(previous, **summary, author=author))
+        if updated != previous:
+            updated["recorded_at"] = _registry_now()
+            metadata["registry"]["training_summary"] = updated
+            _registry_write_metadata(
+                _registry_model_dir(root, instance_id) / "metadata.yaml", metadata
+            )
+        return metadata
+
+
 def read_registry(root: Path) -> list[dict]:
     """Reads records and validates artifact identity, measurements and submissions.
 
@@ -463,6 +516,8 @@ def read_registry(root: Path) -> list[dict]:
                 raise ValueError("unsupported registry schema or instance ID")
             _registry_text(registry["label"], "label")
             _registry_text(registry["author"], "author")
+            if "training_summary" in registry:
+                _registry_training_summary(registry["training_summary"])
             if registry["weights_sha256"] != weights_hash:
                 raise ValueError(f"weights checksum mismatch: {path.name}")
             if registry["weights_bytes"] != weights_bytes:
