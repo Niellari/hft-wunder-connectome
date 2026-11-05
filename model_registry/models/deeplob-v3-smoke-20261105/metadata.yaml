@@ -1,0 +1,343 @@
+format_version: submission-1
+kind: deeplob
+deployment:
+  input_size: 112
+  feature_columns:
+  - i0_p0
+  - i0_p1
+  - i0_p2
+  - i0_p3
+  - i0_p4
+  - i0_p5
+  - i0_p6
+  - i0_p7
+  - i0_p8
+  - i0_p9
+  - i0_p10
+  - i0_p11
+  - i0_p12
+  - i0_p13
+  - i0_p14
+  - i0_p15
+  - i0_p16
+  - i0_p17
+  - i0_p18
+  - i0_p19
+  - i0_p20
+  - i0_p21
+  - i0_v0
+  - i0_v1
+  - i0_v2
+  - i0_v3
+  - i0_v4
+  - i0_v5
+  - i0_v6
+  - i0_v7
+  - i0_v8
+  - i0_v9
+  - i0_v10
+  - i0_v11
+  - i0_v12
+  - i0_v13
+  - i0_v14
+  - i0_v15
+  - i0_v16
+  - i0_v17
+  - i0_v18
+  - i0_v19
+  - i0_v20
+  - i0_v21
+  - i0_dp0
+  - i0_dp1
+  - i0_dp2
+  - i0_dp3
+  - i0_dv0
+  - i0_dv1
+  - i0_dv2
+  - i0_dv3
+  - i1_p0
+  - i1_p1
+  - i1_p2
+  - i1_p3
+  - i1_p4
+  - i1_p5
+  - i1_p6
+  - i1_p7
+  - i1_p8
+  - i1_p9
+  - i1_p10
+  - i1_p11
+  - i1_p12
+  - i1_p13
+  - i1_p14
+  - i1_p15
+  - i1_p16
+  - i1_p17
+  - i1_p18
+  - i1_p19
+  - i1_p20
+  - i1_p21
+  - i1_v0
+  - i1_v1
+  - i1_v2
+  - i1_v3
+  - i1_v4
+  - i1_v5
+  - i1_v6
+  - i1_v7
+  - i1_v8
+  - i1_v9
+  - i1_v10
+  - i1_v11
+  - i1_v12
+  - i1_v13
+  - i1_v14
+  - i1_v15
+  - i1_v16
+  - i1_v17
+  - i1_v18
+  - i1_v19
+  - i1_v20
+  - i1_v21
+  - i1_dp0
+  - i1_dp1
+  - i1_dp2
+  - i1_dp3
+  - i1_dv0
+  - i1_dv1
+  - i1_dv2
+  - i1_dv3
+  - a0
+  - a1
+  - a2
+  - a3
+  - a4
+  - a5
+  - a6
+  - a7
+  format_version: 4
+  kind: deeplob
+  states:
+  - input: state_0
+    output: next_state_0
+    shape:
+    - 1
+    - 64
+    - 3
+    - 1
+    dtype: float32
+  - input: state_1
+    output: next_state_1
+    shape:
+    - 1
+    - 32
+    - 2
+    - 1
+    dtype: float32
+  - input: state_2
+    output: next_state_2
+    shape:
+    - 1
+    - 32
+    - 4
+    - 1
+    dtype: float32
+  - input: state_3
+    output: next_state_3
+    shape:
+    - 1
+    - 80
+    - 2
+    - 1
+    dtype: float32
+  - input: state_4
+    output: next_state_4
+    shape:
+    - 1
+    - 1
+    - 64
+    dtype: float32
+  - input: state_5
+    output: next_state_5
+    shape:
+    - 1
+    - 1
+    - 64
+    dtype: float32
+architecture:
+  format: onnx
+  input_size: 112
+  deployment_format: 4
+input_schema:
+  input_size: 112
+  feature_columns:
+  - i0_p0
+  - i0_p1
+  - i0_p2
+  - i0_p3
+  - i0_p4
+  - i0_p5
+  - i0_p6
+  - i0_p7
+  - i0_p8
+  - i0_p9
+  - i0_p10
+  - i0_p11
+  - i0_p12
+  - i0_p13
+  - i0_p14
+  - i0_p15
+  - i0_p16
+  - i0_p17
+  - i0_p18
+  - i0_p19
+  - i0_p20
+  - i0_p21
+  - i0_v0
+  - i0_v1
+  - i0_v2
+  - i0_v3
+  - i0_v4
+  - i0_v5
+  - i0_v6
+  - i0_v7
+  - i0_v8
+  - i0_v9
+  - i0_v10
+  - i0_v11
+  - i0_v12
+  - i0_v13
+  - i0_v14
+  - i0_v15
+  - i0_v16
+  - i0_v17
+  - i0_v18
+  - i0_v19
+  - i0_v20
+  - i0_v21
+  - i0_dp0
+  - i0_dp1
+  - i0_dp2
+  - i0_dp3
+  - i0_dv0
+  - i0_dv1
+  - i0_dv2
+  - i0_dv3
+  - i1_p0
+  - i1_p1
+  - i1_p2
+  - i1_p3
+  - i1_p4
+  - i1_p5
+  - i1_p6
+  - i1_p7
+  - i1_p8
+  - i1_p9
+  - i1_p10
+  - i1_p11
+  - i1_p12
+  - i1_p13
+  - i1_p14
+  - i1_p15
+  - i1_p16
+  - i1_p17
+  - i1_p18
+  - i1_p19
+  - i1_p20
+  - i1_p21
+  - i1_v0
+  - i1_v1
+  - i1_v2
+  - i1_v3
+  - i1_v4
+  - i1_v5
+  - i1_v6
+  - i1_v7
+  - i1_v8
+  - i1_v9
+  - i1_v10
+  - i1_v11
+  - i1_v12
+  - i1_v13
+  - i1_v14
+  - i1_v15
+  - i1_v16
+  - i1_v17
+  - i1_v18
+  - i1_v19
+  - i1_v20
+  - i1_v21
+  - i1_dp0
+  - i1_dp1
+  - i1_dp2
+  - i1_dp3
+  - i1_dv0
+  - i1_dv1
+  - i1_dv2
+  - i1_dv3
+  - a0
+  - a1
+  - a2
+  - a3
+  - a4
+  - a5
+  - a6
+  - a7
+resolved_config: null
+submission_sha256: 8e86c67d0d30c63daa51132d3073322155109e027f228028e71dcd53082ebbaf
+registry:
+  schema_version: 1
+  artifact_type: submission_zip
+  primary_submission_id: submission-001
+  instance_id: deeplob-v3-smoke-20261105
+  label: DeepLOB v3 · техническая модель · 1 батч
+  author: user
+  model_ref: models/deeplob/v3
+  registered_at: '2026-11-04T23:09:01.451009+00:00'
+  training_commit: null
+  weights_sha256: 9d17a6b6ae74ae4d8675e6e3767928725d8da2ff896834d20b6b6ba43f8d2ae0
+  weights_bytes: 358957
+  source_metadata_sha256: cdc192b17cc533be634097e25310ae077149eeceef6fdccfe05d57f64034721b
+  artifact_sha256: b0331e1dbf55a9a8fe94eecefa5c1c2d66d4c3b79249e86b29a7743917b112b7
+  submissions:
+  - submission_id: submission-001
+    sha256: 8e86c67d0d30c63daa51132d3073322155109e027f228028e71dcd53082ebbaf
+    bytes: 323516
+    author: user
+    recorded_at: '2026-11-04T23:09:01.451128+00:00'
+    association: user_reported
+  evaluations:
+  - evaluation_id: test-001
+    revisions:
+    - evaluation_id: test-001
+      source: test_system
+      score: -0.01392
+      execution_seconds: 2116.0
+      note: 'Техническая модель для проверки времени и RAM; полноценное обучение не
+        проводилось. По локальным метаданным и скрипту подготовки: обучение на одном
+        реальном батче, seed 42, 20 шагов оптимизатора, без validation. Метрика -0.01392,
+        время 35m16s и пиковая RAM 624 MB сообщены пользователем для этого ZIP; связь
+        с отправкой подтверждена пользователем.'
+      author: user
+      peak_ram_mb: 624.0
+      t0: null
+      t1: null
+      protocol: competition-test
+      timing_scope: test_system_reported
+      measurement_origin: user_reported
+      metric_origins:
+        score: user_reported
+        execution_seconds: user_reported
+        peak_ram_mb: user_reported
+      submission_id: submission-001
+      recorded_at: '2026-11-04T23:09:01.451135+00:00'
+      reason: initial submission registration
+  training_summary:
+    batches: 1
+    epochs: 1
+    dataset: data/train.parquet; первый батч, seq_ix 43601
+    note: 'Источник: outputs/deeplob-v4-v5-implementation/prepare.py, results.json
+      и artifacts/v3/metadata.yaml. Техническое обучение на одном реальном батче,
+      seed 42, 20 шагов оптимизатора.'
+    author: user
+    recorded_at: '2026-11-05T00:09:25.415599+00:00'
