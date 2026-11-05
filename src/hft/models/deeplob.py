@@ -179,6 +179,14 @@ class _CausalFeatureBranch(nn.Module):
     def features(
         self, features: torch.Tensor, state: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Vectorize chunks while preserving the original one-event arithmetic."""
+        if features.shape[1] > 1:
+            return self._features_chunk(features, state)
+        return self._features_sequential(features, state)
+
+    def _features_sequential(
+        self, features: torch.Tensor, state: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         """Calculate derivatives before inserting each current observation."""
         with torch.no_grad():
             batch = features.shape[0]
@@ -205,6 +213,49 @@ class _CausalFeatureBranch(nn.Module):
                 valid = torch.cat((torch.ones_like(valid[:, :1]), valid[:, :-1]), dim=1)
             next_state = torch.cat((history.reshape(batch, -1), average, valid), dim=1)
             return torch.stack(outputs, dim=1), next_state[:, None, None]
+
+    def _features_chunk(
+        self, features: torch.Tensor, state: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Gather causal lags and scan EMA without an event-by-event Python loop."""
+        with torch.no_grad():
+            batch, length, _ = features.shape
+            history_end = 16 * self.source_count
+            history = state[:, 0, 0, :history_end].reshape(batch, 16, self.source_count)
+            average = state[:, 0, 0, history_end:-16]
+            valid = state[:, 0, 0, -16:]
+            values = features.index_select(-1, self.source_indices)
+            # Packed history is newest first; gathering uses chronological context.
+            context = torch.cat((history.flip(1), values), dim=1)
+            flags = torch.cat((valid.flip(1), valid.new_ones(batch, length)), dim=1)
+            positions = torch.arange(length, device=values.device) + 16
+            change = (values - context[:, 15 : 15 + length]) * flags[:, 15 : 15 + length, None]
+            lag_positions = positions[:, None] - (self.delta_lags[None] + 1)
+            difference = (
+                values.index_select(-1, self.delta_indices)
+                - context[:, lag_positions, self.delta_indices[None]]
+            ) * flags[:, lag_positions]
+            beta = 1 - self.alpha
+            averages = self.alpha * change.index_select(-1, self.ema_indices)
+            # Inclusive scan sums alpha*change[i]*beta**(t-i) in log2(T) stages.
+            # Multiplying by decaying powers avoids unstable inverse powers.
+            offset = 1
+            while offset < length:
+                averages = torch.cat(
+                    (
+                        averages[:, :offset],
+                        averages[:, offset:] + beta.pow(offset) * averages[:, :-offset],
+                    ),
+                    dim=1,
+                )
+                offset *= 2
+            powers = beta[None, :].pow(torch.arange(1, length + 1, device=values.device)[:, None])
+            averages = averages + powers[None] * average[:, None]
+            result = torch.cat((averages, difference), dim=-1).index_select(-1, self.output_indices)
+            next_history = context[:, -16:].flip(1).reshape(batch, -1)
+            next_valid = flags[:, -16:].flip(1)
+            next_state = torch.cat((next_history, averages[:, -1], next_valid), dim=1)
+            return result, next_state[:, None, None]
 
     def forward(
         self, features: torch.Tensor, state: torch.Tensor

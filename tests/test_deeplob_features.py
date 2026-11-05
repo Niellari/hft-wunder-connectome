@@ -40,6 +40,77 @@ def oracle(raw, names):
     return output
 
 
+@pytest.mark.parametrize("version", ["v4", "v5"])
+def test_chunk_feature_operation_growth_is_sublinear(version):
+    # Arrange
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    from hft.models.deeplob import _CausalFeatureBranch
+
+    class OperationCounter(TorchDispatchMode):
+        def __init__(self):
+            super().__init__()
+            self.count = 0
+
+        def __torch_dispatch__(self, function, types, args=(), kwargs=None):
+            self.count += 1
+            return function(*args, **(kwargs or {}))
+
+    branch = _CausalFeatureBranch(list(preset(version).extra_feature_names))
+    raw = torch.from_numpy(np.random.default_rng(19).normal(size=(2, 512, 112)).astype(np.float32))
+    counts = []
+
+    # Act
+    for length in (64, 512):
+        state = branch.initial_state(2)
+        counter = OperationCounter()
+        with counter:
+            branch.features(raw[:, :length], state)
+        counts.append(counter.count)
+
+    # Assert
+    # An 8x longer chunk must not cause an 8x longer sequence of dispatched
+    # operators. This guards vectorization without timing-dependent assertions.
+    assert counts[1] < 3 * counts[0], counts
+
+
+@pytest.mark.parametrize(
+    "schema",
+    ["v4", "v5", ["p_ema_64_i0_p8"], ["vt_delta_16_i1_v4"]],
+    ids=["v4", "v5", "ema-only", "delta-only"],
+)
+def test_mixed_streaming_and_chunks_match_oracle_and_keep_history(schema):
+    # Arrange
+    from hft.models.deeplob import _CausalFeatureBranch
+
+    names = list(preset(schema).extra_feature_names) if isinstance(schema, str) else schema
+    branch = _CausalFeatureBranch(names)
+    raw = np.random.default_rng(23).normal(2, 0.5, (2, 641, 112)).astype(np.float32)
+    raw[0, :20] = 7
+    values = torch.from_numpy(raw)
+    expected = torch.from_numpy(oracle(raw, names))
+
+    # Act
+    full, full_state = branch.features(values, branch.initial_state(2))
+    state = branch.initial_state(2)
+    pieces = []
+    for part in values.split([1, 3, 7, 16, 64, 256, 1, 128, 165], dim=1):
+        result, state = branch.features(part, state)
+        pieces.append(result)
+    repeated, repeated_state = branch.features(values, branch.initial_state(2))
+    independent, independent_state = branch.features(values[:1], branch.initial_state(1))
+
+    # Assert
+    torch.testing.assert_close(full, expected, rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(torch.cat(pieces, 1), expected, rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(state, full_state, rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(repeated, full, rtol=0, atol=0)
+    torch.testing.assert_close(repeated_state, full_state, rtol=0, atol=0)
+    torch.testing.assert_close(independent, full[:1], rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(independent_state, full_state[:1], rtol=1e-5, atol=1e-6)
+    assert not full.requires_grad and not state.requires_grad
+
+
 @pytest.mark.parametrize("version,count", [("v4", 48), ("v5", 94)])
 def test_selected_features_match_independent_oracle_across_chunks(version, count):
     # Arrange
@@ -62,8 +133,8 @@ def test_selected_features_match_independent_oracle_across_chunks(version, count
     # Assert
     assert len(names) == len(set(names)) == count
     np.testing.assert_allclose(full.numpy(), expected, rtol=1e-5, atol=1e-6)
-    torch.testing.assert_close(torch.cat(pieces, dim=1), full, rtol=0, atol=0)
-    torch.testing.assert_close(state, full_state, rtol=0, atol=0)
+    torch.testing.assert_close(torch.cat(pieces, dim=1), full, rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(state, full_state, rtol=1e-5, atol=1e-6)
     assert not state.requires_grad
     assert torch.isfinite(state).all()
 
