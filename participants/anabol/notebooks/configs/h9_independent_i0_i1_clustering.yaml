@@ -1,0 +1,39 @@
+# H9 fits independent i0 and i1 models using validated H8 TRAIN caches.
+data:
+  path: notebooks/experiments/data1/train.parquet
+  expected_sha256: 4a7756449a4bcf272cf715bb405a2152987041605f6c1cce650243ab2abf4e81
+  windows_per_sequence: 200
+cache:
+  h8_output: data/outputs/H8_dv_window_clustering
+  h8_runner: scripts/research/h8_dv_window_clustering.py
+  h8_config: notebooks/configs/h8_dv_window_clustering.yaml
+  scale_formula_id: H7_pooled_RMS_increment_by_dv_index_equal_weight_over_train_sequences_and_i0_i1
+  window_grid: 16
+  batch_grid: 64
+experiment:
+  seed: 20261102
+  k_values: [1, 2, 3, 4]
+fit:
+  batch_train_max: 1000
+  window_train_sequences: 100
+  windows_per_train_sequence: 50
+  kmedoids_restarts: 3
+  kmedoids_max_iterations: 30
+audit:
+  seed_offset: 90901
+  sequences: 10
+  windows_per_sequence: 2
+  assignment_agreement_min: 0.95
+  rank_correlation_min: 0.99
+validation:
+  silhouette_object_threshold: 1000
+  silhouette_sequences: 100
+  silhouette_objects_per_sequence: 10
+stability:
+  sequence_subsamples: 10
+  anchor_sequences: 100
+  resampled_sequences: 50
+resources:
+  min_free_disk_gb: 3.0
+output:
+  directory: data/outputs/H9_independent_i0_i1_clustering

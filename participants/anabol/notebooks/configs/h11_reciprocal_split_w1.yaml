@@ -1,0 +1,75 @@
+data:
+  path: notebooks/experiments/data1/train.parquet
+  expected_sha256: 4a7756449a4bcf272cf715bb405a2152987041605f6c1cce650243ab2abf4e81
+  expected_row_groups: 10607
+  expected_rows_per_sequence: 20000
+cache:
+  h7_output: data/outputs/H7_trade_feature_window_dynamics
+  h7_runner: scripts/research/h7_trade_feature_window_dynamics.py
+  h7_config: notebooks/configs/h7_trade_feature_window_dynamics.yaml
+  h8_output: data/outputs/H8_dv_window_clustering
+  h8_runner: scripts/research/h8_dv_window_clustering.py
+  h8_config: notebooks/configs/h8_dv_window_clustering.yaml
+  h9_runner: scripts/research/h9_independent_i0_i1_clustering.py
+  h9_config: notebooks/configs/h9_independent_i0_i1_clustering.yaml
+  scale_formula_id: H7_opposite_half_RMS_increment_pooled_equally_over_i0_i1_by_dv_index
+  expected_hashes:
+    h7_runner: 65889e1983d1c2cbb9783dcda98bb124f5cbb175cfafacdfaa55c4170c10f93f
+    h7_config: 5ae29fc4c9c16693cc6f2d3d6aac0c1a1bc139d65a8d1aa9f0ba82de44b4a03c
+    h7_summary: 06f5c122b314c135cfadf2340db9b22cf57d786cadae1c71cc4bb19333f13bbf
+    h7_profiles_npz: 4c2ef1ee38a86edbb5934921d6cf71ddd51e4d7246a2b3c942431fd48d670459
+    h8_runner: 5c3880506e53e4f1aed755f545a562120575f27b0cccc5421cde8b637f1a46fc
+    h8_config: f72b38c186dc416fb504f664a2c38f2146d1c6a1b8f97ec5127bd5728e8371cf
+    h8_summary: a6f1efe5cd4138459c8479abcf085bc8523f6dad4d533daf4c5590ede0961baf
+    h8_full_scales: b8a1edfb0b11968febdfb1e34521b51a70681e7ee0af520859dc99530c63780d
+    h8_batch_profiles: eb7769dcdeed94dd6239e1e6a7862ff3c53bc354551789b01ad7f2e9a642b14d
+    h8_window_profiles: 57eaa17b688439c0e33af2d103477264377b29ef9e840d7e6a6910fe2c08c37c
+    h8_batch_seq: d86297021747d68bc90d27e90d5d4638e96ff906dc0ee74c5cf864bda03a4d81
+    h8_window_seq: cbe9aac074aaf824f7110ff89098fe25657279f28af9da4f29eae35ffc33a75e
+    h8_batch_fold: 3f04cd6bf69f5232ad06f61a0a8573a358a369816d624402f2216552c61b6fb7
+    h8_window_fold: d99f947cf629e1bb56ec80455ef9994ad91144a9bb08fbc293cd5f6752b172fc
+    h8_window_index: 9586b7c5c0b8c2a48c32b6b21a6090687cc1d99bf59559f3c305b4d37299d19c
+    h9_runner: 1b31214a3965c2f4b764216b39bd1ff1cfb2fc93d8b830504516db63758f0a3b
+    h9_config: 2511fd9da6294bb84b166d9b0e0dc3d74c01a320bf0b546dc35fa10c92b938ad
+split:
+  rule: row_group_index % 2
+  A_half: 0
+  B_half: 1
+  directions:
+  - A_to_B
+  - B_to_A
+  sequence_counts:
+  - 5304
+  - 5303
+experiment:
+  seed: 20261104
+  k_values:
+  - 1
+  - 2
+  - 3
+  - 4
+  window_rows: 100
+  fixed_grids:
+    batch: 64
+    window: 16
+  use_h10_approximation_gate: false
+fit:
+  batch_train_max: 1000
+  window_train_sequences: 100
+  windows_per_train_sequence: 50
+  kmedoids_restarts: 3
+  kmedoids_max_iterations: 30
+silhouette:
+  heldout_object_threshold: 1000
+  heldout_sequences: 100
+  objects_per_sequence: 10
+  k1: not_applicable
+stability:
+  resamples: 10
+  train_sequences_per_resample: 50
+  anchor_sequences: 100
+  window_anchor_windows_per_sequence: 10
+output:
+  directory: data/outputs/H11_reciprocal_split_w1
+resources:
+  minimum_free_disk_gb: 3.0

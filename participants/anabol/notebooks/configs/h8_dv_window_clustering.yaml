@@ -1,0 +1,38 @@
+data:
+  path: notebooks/experiments/data1/train.parquet
+  expected_sha256: 4a7756449a4bcf272cf715bb405a2152987041605f6c1cce650243ab2abf4e81
+  expected_row_groups: 10607
+  expected_rows_per_sequence: 20000
+experiment:
+  seed: 20261102
+  window_rows: 100
+  k_values: [1, 2, 3, 4]
+pilot:
+  sequences: 500
+  heldout_sequences: 100
+  batch_train_max: 400
+  selection: evenly_spaced_row_group_indices
+  window_quantile_grid: 16
+  batch_quantile_grid: 64
+scale:
+  formula: H7_pooled_RMS_increment_by_dv_index_equal_weight_over_train_sequences_and_i0_i1
+  shared_between_instruments: true
+w1:
+  window_quantile_grid: 16
+  batch_quantile_grid: 64
+  assignment_agreement_min: 0.95
+  rank_correlation_min: 0.99
+fit:
+  window_train_sequences: 100
+  windows_per_train_sequence: 50
+  batch_train_max: 1000
+  kmedoids_restarts: 3
+  kmedoids_max_iterations: 30
+stability:
+  sequence_subsamples: 10
+  anchor_sequences: 100
+  resampled_sequences: 50
+output:
+  directory: data/outputs/H8_dv_window_clustering
+resources:
+  full_min_free_disk_gb: 3.0

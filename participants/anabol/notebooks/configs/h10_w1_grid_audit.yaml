@@ -1,0 +1,40 @@
+data:
+  path: notebooks/experiments/data1/train.parquet
+  expected_sha256: 4a7756449a4bcf272cf715bb405a2152987041605f6c1cce650243ab2abf4e81
+cache:
+  h8_output: data/outputs/H8_dv_window_clustering
+  h8_runner: scripts/research/h8_dv_window_clustering.py
+  h8_config: notebooks/configs/h8_dv_window_clustering.yaml
+  h9_output: data/outputs/H9_independent_i0_i1_clustering
+  h9_runner: scripts/research/h9_independent_i0_i1_clustering.py
+  h9_config: notebooks/configs/h9_independent_i0_i1_clustering.yaml
+  expected_scale_formula_id: H7_pooled_RMS_increment_by_dv_index_equal_weight_over_train_sequences_and_i0_i1
+sampling:
+  seed: 20261103
+  sequences_per_fold: 40
+  windows_per_sequence: 4
+  exclude_h8_pilot_heldout: true
+  exclude_h9_exact_audit_sequences: true
+  reuse_sample_csv: data/outputs/H10_w1_grid_audit_attempt3/fresh_sample.csv
+  reuse_sample_sha256: 00eedfa316c81b21e5209fce822e32fc91915c13c8b627db0fbce12d9e2401fe
+stress:
+  windows_per_sequence_scan: 200
+  choose_minimum_grid_margin_window_per_sequence_coin_k: true
+  batch_fraction_lowest_grid_margin: 0.2
+w1:
+  batch_grid: 64
+  window_grid: 16
+  k_values:
+  - 2
+  - 3
+  - 4
+  rho_gate: 0.99
+  assignment_agreement_gate: 0.95
+  tie_tolerance: 1.0e-12
+bootstrap:
+  replicates: 500
+  confidence_level: 0.95
+resources:
+  minimum_free_disk_gb: 3.0
+output:
+  directory: data/outputs/H10_w1_grid_audit_final
