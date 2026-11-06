@@ -34,6 +34,11 @@ GRU `v3` использует готовый baseline ONNX и отдельную
 Команда, возобновление и сравнение на verification описаны в
 [инструкции GRU v3](docs/model_workflows.md#gru-v3-калибровка-baseline).
 
+GRU `v4` — обученная с нуля GRU128×2 с weighted MSE и дообучением с меньшим
+learning rate, без калибровки. Лучшие веса, submission и локальный результат
+хранятся в [реестре GRU v4](model_registry/models/gru-v4-weighted-mse-20261106/metadata.yaml).
+Выбор пресета и рецепт описаны в [инструкции GRU v4](docs/model_workflows.md#gru-v4-обучение-с-нуля).
+
 Реализован общий контракт `BaseModel`: `fit`, потоковый `predict`, `save`,
 `load`, `create_predictor`. Первый адаптер  — обучаемая PyTorch GRU.
 Пошаговый предиктор хранит собственную память и сбрасывает её между `seq_ix`.

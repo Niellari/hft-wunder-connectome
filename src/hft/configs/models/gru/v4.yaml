@@ -1,0 +1,4 @@
+# GRU trained from scratch; the trained instance and recipe are in model_registry.
+defaults:
+  - /models/gru/base@_here_
+  - _self_
