@@ -250,7 +250,11 @@ def registry_main(argv: list[str] | None = None) -> int:
                 if report.get("artifact"):
                     if args.action == "register":
                         # Registration has not published its instance yet.
-                        from hft.models.artifacts import _registry_core_hash, _registry_hash
+                        from hft.models.artifacts import (
+                            _artifact_weights,
+                            _registry_core_hash,
+                            _registry_hash,
+                        )
 
                         report_artifact = Path(report["artifact"])
                         report_meta = OmegaConf.to_container(
@@ -259,8 +263,10 @@ def registry_main(argv: list[str] | None = None) -> int:
                         source_meta = OmegaConf.to_container(
                             OmegaConf.load(args.artifact / "metadata.yaml"), resolve=True
                         )
-                        if _registry_hash(report_artifact / "weights.pt") != _registry_hash(
-                            args.artifact / "weights.pt"
+                        if _registry_hash(
+                            report_artifact / _artifact_weights(report_meta)
+                        ) != _registry_hash(
+                            args.artifact / _artifact_weights(source_meta)
                         ) or _registry_core_hash(report_meta) != _registry_core_hash(source_meta):
                             raise ValueError("report artifact does not match registration artifact")
                     else:
@@ -413,5 +419,264 @@ def registry_main(argv: list[str] | None = None) -> int:
         parser.error(str(error))
 
 
+def calibration_split(ids, seed):
+    """Split whole batches by the published deterministic BLAKE2b protocol."""
+    import hashlib
+
+    if type(seed) is not int or seed < 0 or len(ids) < 2 or len(set(ids)) != len(ids):
+        raise ValueError("calibration split needs a nonnegative seed and distinct batch IDs")
+    if any(type(i) is not int for i in ids):
+        raise ValueError("calibration batch IDs must be integers")
+    ordered = sorted(
+        ids,
+        key=lambda i: (
+            hashlib.blake2b(f"{seed}:split:{i}".encode(), digest_size=16).digest(),
+            i,
+        ),
+    )
+    return ordered[: len(ids) // 2], ordered[len(ids) // 2 :]
+
+
+def _calibration_digest(value):
+    import hashlib
+
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    ).hexdigest()
+
+
+def _calibration_cache(path, identity, phase, seq_ix, compute):
+    """Publish complete batch statistics atomically; verify identity on reuse."""
+    if path.exists():
+        item = json.loads(path.read_text())
+        checksum = item.pop("checksum", None)
+        if checksum != _calibration_digest(item) or any(
+            item.get(k) != v for k, v in dict(identity=identity, phase=phase, seq_ix=seq_ix).items()
+        ):
+            raise ValueError(f"invalid calibration cache: {path}")
+        return item
+    from time import perf_counter
+
+    started = perf_counter()
+    stats = compute()
+    item = dict(
+        identity=identity,
+        phase=phase,
+        seq_ix=seq_ix,
+        stats=stats,
+        elapsed_seconds=perf_counter() - started,
+    )
+    item["checksum"] = _calibration_digest(item)
+    write_report(path, item)
+    return item
+
+
+def calibrate_from_config(cfg: DictConfig) -> dict:
+    """Fit on discovery only, then compare both paths on verification once.
+
+    Small per-batch records are content-addressed by source/data/mask/protocol.
+    Verification records additionally bind the exact stored float32 coefficients.
+    """
+    import platform
+    import resource
+    from time import perf_counter
+
+    import numpy as np
+    import onnxruntime as ort
+
+    from hft.evaluation.evaluator import CalibrationComparison, calibration_predictions
+    from hft.models import PretrainedGRUModel
+    from hft.models.artifacts import _registry_hash
+    from hft.models.training import AffineCalibrationStats
+
+    started = perf_counter()
+    root = Path(cfg.project_root).resolve()
+    data = _dataset(cfg, "valid")
+    model_cfg = OmegaConf.to_container(cfg.model, resolve=True)
+    if model_cfg.get("_target_") != "hft.models.gru.PretrainedGRUModel":
+        raise ValueError("calibrate requires the frozen GRU v3 preset")
+    model_cfg["source"] = str(resolve_path(root, model_cfg["source"]))
+    model = instantiate(OmegaConf.create(model_cfg))
+    discovery, verification = calibration_split(list(data.sequence_ids), cfg.calibration.seed)
+    protocol = dict(
+        version="weighted-affine-centered-v1",
+        split_algorithm="blake2b(seed:split:seq_ix),digest_size=16;bytes-order,id-tiebreak;floor-half",
+        seed=cfg.calibration.seed,
+        discovery=discovery,
+        verification=verification,
+        label_clip=[-2, 2],
+        weight="abs(clipped_label)",
+        raw_predictions="unclipped",
+        variance_threshold=1e-12,
+        coefficient_dtype="float32",
+        application="float32 multiply then float32 add",
+        source_sha256=model.source_sha256,
+        data_sha256=_registry_hash(data.path),
+        mask_sha256=_registry_hash(data.mask_path) if data.mask_path else None,
+        feature_columns=list(data.feature_columns),
+        python=platform.python_version(),
+        numpy=np.__version__,
+        onnxruntime=ort.__version__,
+    )
+    identity = _calibration_digest(protocol)
+    cache = resolve_path(root, cfg.calibration.cache) / identity
+    write_manifest = cache / "manifest.json"
+    if not write_manifest.exists():
+        write_report(write_manifest, dict(identity=identity, protocol=protocol))
+    elif json.loads(write_manifest.read_text()) != dict(identity=identity, protocol=protocol):
+        raise ValueError("calibration manifest mismatch")
+    predictor = model.create_predictor(raw=True)
+    stats = AffineCalibrationStats()
+    elapsed = dict(discovery=0.0, verification=0.0)
+    every = cfg.calibration.get("log_every_batches", 10)
+    if type(every) is not int or every < 0:
+        raise ValueError("log_every_batches must be nonnegative")
+
+    def discover(batch):
+        predictions = calibration_predictions(model, predictor, batch)
+        value = AffineCalibrationStats()
+        value.add(batch.targets, predictions, batch.need_prediction & batch.is_scored)
+        return value.to_dict()
+
+    pending_discovery = [
+        seq
+        for seq in data.select(discovery).sequence_ids
+        if not (cache / "discovery" / f"{seq}.json").exists()
+    ]
+    discovery_batches = iter(data.select(pending_discovery))
+    for count, seq in enumerate(data.select(discovery).sequence_ids, 1):
+        item = _calibration_cache(
+            cache / "discovery" / f"{seq}.json",
+            identity,
+            "discovery",
+            seq,
+            lambda: discover(next(discovery_batches)),
+        )
+        stats.merge(AffineCalibrationStats.from_dict(item["stats"]))
+        elapsed["discovery"] += item["elapsed_seconds"]
+        if every and (count % every == 0 or count == len(discovery)):
+            print(
+                json.dumps(
+                    dict(
+                        phase="discovery",
+                        batches=count,
+                        total=len(discovery),
+                        elapsed_seconds=elapsed["discovery"],
+                    )
+                ),
+                flush=True,
+            )
+    model.calibration = stats.fit()
+    model.provenance = dict(
+        identity=identity, protocol=protocol, discovery_statistics=stats.to_dict()
+    )
+    model.resolved_config = OmegaConf.to_container(cfg, resolve=True)
+    artifact = resolve_path(root, cfg.outputs.artifact)
+    if artifact.exists() and any(artifact.iterdir()):
+        existing = load_model(artifact)
+        if (
+            not isinstance(existing, PretrainedGRUModel)
+            or existing.source_sha256 != model.source_sha256
+            or existing.calibration != model.calibration
+            or existing.provenance != model.provenance
+        ):
+            raise ValueError("existing artifact differs from calibration experiment")
+    else:
+        model.save(artifact)
+    verification_identity = _calibration_digest(
+        dict(identity=identity, calibration=model.calibration)
+    )
+    comparison = CalibrationComparison()
+
+    def verify(batch):
+        raw = calibration_predictions(model, predictor, batch)
+        value = CalibrationComparison()
+        value.add(batch, raw, model.calibration)
+        return value.to_dict()
+
+    pending_verification = [
+        seq
+        for seq in data.select(verification).sequence_ids
+        if not (cache / "verification" / verification_identity / f"{seq}.json").exists()
+    ]
+    verification_batches = iter(data.select(pending_verification))
+    for count, seq in enumerate(data.select(verification).sequence_ids, 1):
+        item = _calibration_cache(
+            cache / "verification" / verification_identity / f"{seq}.json",
+            verification_identity,
+            "verification",
+            seq,
+            lambda: verify(next(verification_batches)),
+        )
+        comparison.merge(CalibrationComparison.from_dict(item["stats"]))
+        elapsed["verification"] += item["elapsed_seconds"]
+        if every and (count % every == 0 or count == len(verification)):
+            print(
+                json.dumps(
+                    dict(
+                        phase="verification",
+                        batches=count,
+                        total=len(verification),
+                        elapsed_seconds=elapsed["verification"],
+                    )
+                ),
+                flush=True,
+            )
+    report = dict(
+        identity=identity,
+        verification_identity=verification_identity,
+        artifact=str(artifact),
+        split="valid-verification",
+        protocol=protocol,
+        calibration=model.calibration,
+        **comparison.result(),
+        elapsed_seconds=perf_counter() - started,
+        inference_and_statistics_seconds=elapsed,
+        peak_ram_mb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024 / 1e6,
+        verification_note=(
+            "This official validation was previously used in the project; "
+            "verification does not refit calibration."
+        ),
+    )
+    # Expose the calibrated metric for the existing registry --report importer.
+    report.update({k: report["calibrated"][k] for k in ("weighted_pearson", "t0", "t1")})
+    report_path = resolve_path(root, cfg.outputs.report)
+    if report_path.exists():
+        existing = json.loads(report_path.read_text())
+        if any(
+            existing.get(k) != report[k]
+            for k in ("identity", "verification_identity", "raw", "calibrated", "calibration")
+        ):
+            raise ValueError("existing calibration report differs")
+        return existing
+    write_report(report_path, report)
+    return report
+
+
+def main(argv=None):
+    import argparse
+    import sys
+
+    from hft.configuration import compose_notebook_config
+
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv or argv[0] != "calibrate":
+        return registry_main(argv)
+    parser = argparse.ArgumentParser(description="Frozen GRU calibration with Hydra overrides")
+    parser.add_argument("--config-dir", type=Path, default=Path(__file__).parents[1] / "configs")
+    parser.add_argument("--config-name", default="workflow")
+    parser.add_argument("--project-root", type=Path, default=Path.cwd())
+    parser.add_argument("overrides", nargs="*")
+    args = parser.parse_args(argv[1:])
+    cfg = compose_notebook_config(
+        args.config_dir,
+        args.config_name,
+        project_root=args.project_root,
+        overrides=["models/gru@model=v3", "+calibration=default", *args.overrides],
+    )
+    print(json.dumps(calibrate_from_config(cfg), ensure_ascii=False))
+    return 0
+
+
 if __name__ == "__main__":
-    raise SystemExit(registry_main())
+    raise SystemExit(main())

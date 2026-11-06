@@ -17,11 +17,12 @@ class PredictionModel:
         root = Path(__file__).resolve().parent
         metadata = json.loads((root / "deployment.json").read_text(encoding="utf-8"))
         version = metadata.get("format_version")
-        if type(version) is not int or version not in (2, 3, 4, 5, 6):
+        if type(version) is not int or version not in (2, 3, 4, 5, 6, 7):
             raise ValueError("unsupported deployment format")
         self.input_size = metadata.get("input_size")
         if type(self.input_size) is not int or self.input_size <= 0:
             raise ValueError("invalid deployment input size")
+        self.calibration = None
         self.boosting = version in (5, 6)
         if self.boosting:
             names = metadata.get("feature_names")
@@ -62,6 +63,48 @@ class PredictionModel:
                 if parameter_hash != metadata.get("feature_parameters_sha256"):
                     raise ValueError("invalid feature parameter hash")
             self.state_specs = []
+        elif version == 7:
+            canonical = [
+                f"i{i}_{group}{j}"
+                for i in range(2)
+                for group, count in (("p", 22), ("v", 22), ("dp", 4), ("dv", 4))
+                for j in range(count)
+            ] + [f"a{i}" for i in range(8)]
+            self.state_specs = [
+                dict(
+                    input=f"hidden_{i}",
+                    output=f"next_hidden_{i}",
+                    shape=[1, 1, 128],
+                    dtype="float32",
+                )
+                for i in range(2)
+            ]
+            calibration = metadata.get("calibration")
+            if (
+                metadata.get("kind") != "gru"
+                or metadata.get("engine") != "onnxruntime"
+                or metadata.get("model_ref") != "models/gru/v3"
+                or self.input_size != 112
+                or metadata.get("feature_columns") != canonical
+                or metadata.get("states") != self.state_specs
+                or not isinstance(calibration, dict)
+                or set(calibration) != {"a", "b"}
+            ):
+                raise ValueError("invalid pretrained GRU deployment schema")
+            for values in calibration.values():
+                if (
+                    not isinstance(values, list)
+                    or len(values) != 2
+                    or any(type(v) not in (int, float) for v in values)
+                ):
+                    raise ValueError("invalid calibration coefficients")
+            self.calibration = tuple(np.asarray(calibration[k], np.float32) for k in ("a", "b"))
+            if not all(np.isfinite(v).all() for v in self.calibration):
+                raise ValueError("nonfinite calibration coefficients")
+            if hashlib.sha256((root / "model.onnx").read_bytes()).hexdigest() != metadata.get(
+                "source_sha256"
+            ):
+                raise ValueError("ONNX source checksum mismatch")
         elif version == 2:
             if any(
                 type(metadata.get(key)) is not int or metadata[key] <= 0
@@ -137,7 +180,7 @@ class PredictionModel:
             self.hidden = self.states[0]
         self.current_seq_ix = None
         self.previous_step = None
-        self.bound = version == 4
+        self.bound = version in (4, 7)
         if self.bound:
             self._initialize_buffers()
         self._boosting_bound = self.boosting and recipe == "micro4-b-v1"
@@ -207,9 +250,15 @@ class PredictionModel:
         target = 1 - self._source
         if not np.isfinite(self.prediction).all() or not np.isfinite(self._storage[target]).all():
             raise ValueError("invalid model prediction or state")
+        value = self.prediction[0, 0]
+        if self.calibration is not None:
+            value = value * self.calibration[0]
+            value = value + self.calibration[1]
+            if not np.isfinite(value).all():
+                raise ValueError("nonfinite calibrated prediction")
         self._source = target
         self.states = self._banks[target]
-        return self.prediction[0, 0]
+        return value
 
     def predict(self, data_point):
         seq, step = int(data_point.seq_ix), int(data_point.step_in_seq)

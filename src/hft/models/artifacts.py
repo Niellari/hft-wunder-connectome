@@ -44,7 +44,12 @@ def save_model(
         ValueError: The model type, state or best weights are inconsistent.
     """
     from .boosting import XGBoostModel
+    from .gru import PretrainedGRUModel
 
+    if isinstance(model, PretrainedGRUModel):
+        if any(v is not None for v in (training_state, best_weights, resume_payload)):
+            raise ValueError("frozen ONNX does not accept checkpoint state")
+        return _save_pretrained_gru(model, path)
     if isinstance(model, XGBoostModel):
         if any(value is not None for value in (training_state, best_weights, resume_payload)):
             raise ValueError("boosting does not accept PyTorch checkpoint state")
@@ -112,6 +117,8 @@ def load_model(path: Path) -> BaseModel:
     if not (path / "metadata.yaml").exists():
         raise ValueError("unsupported artifact layout: metadata.yaml is required")
     metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
+    if isinstance(metadata, dict) and metadata.get("format_version") == 7:
+        return _load_pretrained_gru(path, metadata)
     if isinstance(metadata, dict) and (
         metadata.get("kind") == "boosting" or metadata.get("format_version") == 5
     ):
@@ -518,9 +525,11 @@ def read_registry(root: Path) -> list[dict]:
                     raise ValueError("submission family mismatch")
                 if not any(s["submission_id"] == primary for s in registry["submissions"]):
                     raise ValueError("primary submission is missing from registry")
-            elif artifact_type in {"pytorch", "xgboost"}:
+            elif artifact_type in {"pytorch", "xgboost", "onnx"}:
                 if (artifact_type == "xgboost") != (metadata.get("kind") == "boosting"):
                     raise ValueError("registry artifact type does not match model kind")
+                if (artifact_type == "onnx") != (metadata.get("engine") == "onnxruntime"):
+                    raise ValueError("registry artifact type does not match engine")
                 weights = _registry_file(path / _artifact_weights(metadata))
                 weights_hash, weights_bytes = _registry_hash(weights), weights.stat().st_size
             else:
@@ -569,7 +578,7 @@ def read_registry(root: Path) -> list[dict]:
                         raise ValueError("unknown submission ID")
             if not evaluations:
                 raise ValueError("registered models require an evaluation")
-            if artifact_type in {"pytorch", "xgboost"}:
+            if artifact_type in {"pytorch", "xgboost", "onnx"}:
                 loaded = load_model(path)
                 if artifact_type == "pytorch" and not all(
                     torch.isfinite(v).all() for v in loaded.network.state_dict().values()
@@ -634,7 +643,13 @@ def register_model(
         training_commit=training_commit,
         weights_sha256=_registry_hash(source / weight_name),
         weights_bytes=(source / weight_name).stat().st_size,
-        artifact_type="xgboost" if metadata["kind"] == "boosting" else "pytorch",
+        artifact_type=(
+            "onnx"
+            if metadata.get("engine") == "onnxruntime"
+            else "xgboost"
+            if metadata["kind"] == "boosting"
+            else "pytorch"
+        ),
         source_metadata_sha256=_registry_hash(source / "metadata.yaml"),
         artifact_sha256=_registry_core_hash(metadata),
         submissions=[],
@@ -901,6 +916,22 @@ def _registry_submission_info(source: Path) -> dict:
                     input="hidden", output="next_hidden", shape=[layers, 1, hidden], dtype="float32"
                 )
             ]
+        elif version == 7:
+            from .gru import pretrained_gru_states, validate_affine_calibration
+
+            kind = "gru"
+            specs = pretrained_gru_states()
+            if (
+                deployment.get("kind") != "gru"
+                or deployment.get("engine") != "onnxruntime"
+                or deployment.get("model_ref") != "models/gru/v3"
+                or width != 112
+                or deployment.get("feature_columns") != list(FEATURE_COLUMNS)
+                or deployment.get("states") != specs
+                or hashlib.sha256(model_bytes).hexdigest() != deployment.get("source_sha256")
+            ):
+                raise ValueError("invalid pretrained GRU deployment schema or checksum")
+            validate_affine_calibration(deployment.get("calibration"))
         elif version in (5, 6) and deployment.get("kind") == "boosting":
             from .boosting import (
                 A192FeatureState,
@@ -1145,6 +1176,14 @@ def _register_submission_model(
 
 def _artifact_weights(metadata: dict) -> str:
     """Resolve only known artifact layouts, never arbitrary metadata paths."""
+    if metadata.get("format_version") == 7:
+        if (
+            metadata.get("engine") != "onnxruntime"
+            or metadata.get("kind") != "gru"
+            or metadata.get("weights") != "weights.onnx"
+        ):
+            raise ValueError("invalid ONNX artifact layout")
+        return "weights.onnx"
     if metadata.get("kind") == "boosting":
         if (
             metadata.get("format_version") not in (5, 6)
@@ -1285,4 +1324,69 @@ def _load_boosting(path, metadata):
     model.training_state = deepcopy(metadata["training_state"])
     model.validation_report = deepcopy(metadata.get("validation"))
     model.resolved_config = deepcopy(metadata["resolved_config"])
+    return model
+
+
+def _save_pretrained_gru(model, path):
+    import hashlib
+
+    from .gru import pretrained_gru_states, validate_affine_calibration
+
+    if hashlib.sha256(model.onnx_bytes).hexdigest() != model.source_sha256:
+        raise ValueError("ONNX source checksum mismatch")
+    path = Path(path).resolve()
+    if path.exists() and (not path.is_dir() or any(path.iterdir())):
+        raise FileExistsError(f"artifact already exists: {path}")
+    metadata = dict(
+        format_version=7,
+        kind="gru",
+        engine="onnxruntime",
+        model_ref=model.model_ref,
+        weights="weights.onnx",
+        source_sha256=model.source_sha256,
+        input_schema=dict(input_size=112, feature_columns=list(model.feature_columns)),
+        target_columns=list(TARGET_COLUMNS),
+        states=pretrained_gru_states(),
+        calibration=validate_affine_calibration(model.calibration),
+        provenance=model.provenance,
+        resolved_config=model.resolved_config,
+        history=[],
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+        temporary = Path(staging) / "artifact"
+        temporary.mkdir()
+        (temporary / "weights.onnx").write_bytes(model.onnx_bytes)
+        OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
+        _load_pretrained_gru(temporary, metadata)
+        if path.exists():
+            path.rmdir()
+        temporary.rename(path)
+
+
+def _load_pretrained_gru(path, metadata):
+    from hft.utils import FEATURE_COLUMNS
+
+    from .gru import PretrainedGRUModel, pretrained_gru_states, validate_affine_calibration
+
+    if (
+        type(metadata.get("format_version")) is not int
+        or metadata["format_version"] != 7
+        or metadata.get("kind") != "gru"
+        or metadata.get("engine") != "onnxruntime"
+        or metadata.get("model_ref") != "models/gru/v3"
+        or metadata.get("weights") != "weights.onnx"
+        or metadata.get("target_columns") != list(TARGET_COLUMNS)
+        or metadata.get("input_schema")
+        != dict(input_size=112, feature_columns=list(FEATURE_COLUMNS))
+        or metadata.get("states") != pretrained_gru_states()
+    ):
+        raise ValueError("invalid pretrained GRU artifact schema")
+    calibration = validate_affine_calibration(metadata.get("calibration"))
+    weights = _registry_file(Path(path) / "weights.onnx")
+    if _registry_hash(weights) != metadata.get("source_sha256"):
+        raise ValueError("ONNX source checksum mismatch")
+    model = PretrainedGRUModel(weights, calibration=calibration)
+    model.provenance = metadata.get("provenance", {})
+    model.resolved_config = metadata.get("resolved_config", {})
     return model

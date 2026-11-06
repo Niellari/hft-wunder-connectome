@@ -968,3 +968,105 @@ def fit(
         model.fitted = False
         raise
     return model
+
+
+class AffineCalibrationStats:
+    """Mergeable float64 sufficient statistics for weighted affine least squares.
+
+    Labels are clipped to the official metric range; predictions remain raw.
+    Each target is weighted by the absolute clipped label independently.
+    """
+
+    def __init__(self):
+        self.moments = np.zeros((6, 2), np.float64)
+        self.selected_rows = 0
+
+    def add(self, targets, predictions, mask):
+        y, p, mask = np.asarray(targets), np.asarray(predictions), np.asarray(mask)
+        if (
+            y.ndim != 2
+            or y.shape[1] != 2
+            or p.shape != y.shape
+            or mask.shape != (len(y),)
+            or mask.dtype != np.bool_
+        ):
+            raise ValueError("expected two-target arrays and a boolean row mask")
+        y = np.clip(y[mask].astype(np.float64), -2, 2)
+        p = p[mask].astype(np.float64)
+        if not np.isfinite(y).all() or not np.isfinite(p).all():
+            raise ValueError("nonfinite calibration values")
+        w = np.abs(y)
+        other = type(self)()
+        weight = w.sum(0)
+        mean_p = np.divide((w * p).sum(0), weight, out=np.zeros(2), where=weight > 0)
+        mean_y = np.divide((w * y).sum(0), weight, out=np.zeros(2), where=weight > 0)
+        pc, yc = p - mean_p, y - mean_y
+        other.moments = np.stack(
+            [
+                weight,
+                mean_p,
+                mean_y,
+                (w * pc * pc).sum(0),
+                (w * pc * yc).sum(0),
+                (w * yc * yc).sum(0),
+            ]
+        )
+        other.selected_rows = len(y)
+        self.merge(other)
+
+    def merge(self, other):
+        weight, mp, my, m2p, cross, m2y = self.moments
+        ow, op, oy, om2p, ocross, om2y = other.moments
+        total = weight + ow
+        ratio = np.divide(ow, total, out=np.zeros(2), where=total > 0)
+        correction = weight * ratio
+        dp, dy = op - mp, oy - my
+        self.moments = np.stack(
+            [
+                total,
+                mp + dp * ratio,
+                my + dy * ratio,
+                m2p + om2p + dp * dp * correction,
+                cross + ocross + dp * dy * correction,
+                m2y + om2y + dy * dy * correction,
+            ]
+        )
+        self.selected_rows += other.selected_rows
+
+    def to_dict(self):
+        return dict(
+            encoding="centered-weighted-v1",
+            moments=self.moments.tolist(),
+            selected_rows=self.selected_rows,
+        )
+
+    @classmethod
+    def from_dict(cls, value):
+        result = cls()
+        result.moments = np.asarray(value["moments"], np.float64)
+        result.selected_rows = value["selected_rows"]
+        if (
+            value.get("encoding") != "centered-weighted-v1"
+            or result.moments.shape != (6, 2)
+            or not np.isfinite(result.moments).all()
+            or (result.moments[0] < 0).any()
+            or type(result.selected_rows) is not int
+            or result.selected_rows < 0
+        ):
+            raise ValueError("invalid affine statistics")
+        return result
+
+    def fit(self):
+        weight, mp, my, m2p, cross, _ = self.moments
+        if (weight <= 0).any():
+            raise ValueError("calibration requires positive weight for each target")
+        variance = m2p / weight
+        if (variance <= 1e-12).any():
+            raise ValueError("calibration prediction variance must exceed 1e-12")
+        a = cross / m2p
+        b = my - a * mp
+        with np.errstate(over="ignore"):
+            a, b = a.astype(np.float32), b.astype(np.float32)
+        if not np.isfinite(a).all() or not np.isfinite(b).all():
+            raise ValueError("nonfinite calibration coefficients")
+        return dict(a=a.tolist(), b=b.tolist())

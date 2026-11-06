@@ -10,9 +10,9 @@ import numpy as np
 from omegaconf import DictConfig
 
 from hft.configuration import resolve_path
-from hft.models import DeepLOBModel, GRUModel, XGBoostModel, load_model
+from hft.models import DeepLOBModel, GRUModel, PretrainedGRUModel, XGBoostModel, load_model
 
-from .export import export_boosting, export_deeplob, export_gru
+from .export import export_boosting, export_deeplob, export_gru, export_pretrained_gru
 
 MAX_SUBMISSION_BYTES = 20_000_000
 
@@ -23,13 +23,15 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
     if output.exists():
         raise FileExistsError(f"submission already exists: {output}")
     model = load_model(artifact)
-    if not isinstance(model, (GRUModel, DeepLOBModel, XGBoostModel)):
+    if not isinstance(model, (GRUModel, PretrainedGRUModel, DeepLOBModel, XGBoostModel)):
         raise ValueError("submission export supports GRU, DeepLOB and XGBoost")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as staging:
         root = Path(staging)
         exporter = (
-            export_boosting
+            export_pretrained_gru
+            if isinstance(model, PretrainedGRUModel)
+            else export_boosting
             if isinstance(model, XGBoostModel)
             else export_deeplob
             if isinstance(model, DeepLOBModel)
@@ -78,6 +80,18 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
                     feature_parameters=model.feature_parameters,
                     feature_parameters_sha256=_parameter_hash(model.feature_parameters),
                 )
+        elif isinstance(model, PretrainedGRUModel):
+            from hft.models.gru import pretrained_gru_states
+
+            metadata.update(
+                format_version=7,
+                kind="gru",
+                engine="onnxruntime",
+                model_ref=model.model_ref,
+                states=pretrained_gru_states(),
+                source_sha256=model.source_sha256,
+                calibration=model.calibration,
+            )
         elif isinstance(model, DeepLOBModel):
             metadata.update(
                 format_version=4,

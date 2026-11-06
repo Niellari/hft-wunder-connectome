@@ -822,3 +822,39 @@ PyTorch и пакет hft в проверяющей системе этому ZI
 проверяет warmup, сброс истории, повторяемость, совпадение с нативной моделью
 и размер ZIP до 20 MB. Изолированная проверка не доказывает время полного
 скрытого теста.
+
+## GRU v3: калибровка baseline
+
+`models/gru@model=v3` загружает готовый `baseline.onnx`. Команда `calibrate`
+подбирает отдельные коэффициенты `a` и `b` для каждого таргета и сохраняет
+исходные веса вместе с ними в `weights.onnx` и `metadata.yaml`.
+
+```sh
+uv run python -m hft.scripts.workflows calibrate \
+  data.valid_mask=data/valid_mask.parquet \
+  outputs.artifact=outputs/gru-v3/artifact \
+  outputs.report=outputs/gru-v3/report.json \
+  calibration.cache=outputs/gru-v3/cache
+```
+
+Путь к исходным весам задаётся через `model.source`. Настройки калибровки
+находятся в `src/hft/configs/calibration/default.yaml`. Все пути разрешаются относительно
+`--project-root`; по умолчанию это текущий каталог.
+
+Батчи validation детерминированно делятся пополам по BLAKE2b с seed 20261105.
+Discovery используется для взвешенной аффинной регрессии по официальной маске,
+verification — для сравнения исходного и откалиброванного прогноза.
+Коэффициенты хранятся в float32 и применяются как умножение, затем сложение.
+Отчёт содержит оба WP, t0/t1, списки батчей, SHA-256 входных файлов, время и RAM.
+Этот validation ранее использовался в экспериментах проекта.
+
+Повтор той же команды возобновляет расчёт по завершённым батчам. Кеш привязан
+к содержимому весов, данных, маски и протоколу; verification дополнительно
+учитывает коэффициенты. Изменённый эксперимент сохраняйте в новый путь
+артефакта и отчёта. Файл `manifest.json` и статистики в кеше описывают запуск.
+
+Сборка использует общий API `build_submission(artifact, output, project_root=...)`
+или `python -m hft.scripts.build_submission.build_submission` с путями в конфиге. ZIP хранит
+исходный ONNX, deployment7 и автономный runtime с постоянными CPU-буферами.
+Для добавления в реестр используется обычная команда `registry register`
+с `--model-ref models/gru/v3`; тип native-артефакта — `onnx`.

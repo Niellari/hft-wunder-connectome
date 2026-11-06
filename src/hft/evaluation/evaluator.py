@@ -104,3 +104,84 @@ def evaluate_validation(
     finally:
         np.random.set_state(numpy_rng)
         random.setstate(python_rng)
+
+
+def calibration_predictions(model, predictor, batch):
+    """Run one complete batch once, retaining raw predictions for both scores."""
+    model.validate_batch(batch)
+    if batch.targets is None or batch.is_scored is None:
+        raise ValueError("calibration requires targets and official is_scored mask")
+    predictor.reset()
+    predictions = np.empty((len(batch.steps), 2), np.float32)
+    for i, features in enumerate(batch.features):
+        predictions[i] = predictor.predict_step(features)
+    return predictions
+
+
+class CalibrationComparison:
+    """Raw and affine-calibrated official scores from one inference pass."""
+
+    _counts = ("blocks_seen", "selected_rows", "nonempty_blocks")
+    _arrays = ("weight", "mean_y", "mean_p", "m2_y", "m2_p", "cross")
+
+    def __init__(self):
+        self.raw, self.calibrated = GlobalAccumulator(), GlobalAccumulator()
+
+    def add(self, batch, raw, calibration):
+        from hft.models.gru import validate_affine_calibration
+
+        calibration = validate_affine_calibration(calibration)
+        mask = batch.need_prediction & batch.is_scored
+        adjusted = raw * np.asarray(calibration["a"], np.float32)
+        adjusted = adjusted + np.asarray(calibration["b"], np.float32)
+        self.raw.add(batch.targets, raw, mask)
+        self.calibrated.add(batch.targets, adjusted, mask)
+
+    def merge(self, other):
+        for name in ("raw", "calibrated"):
+            a, b = getattr(self, name), getattr(other, name)
+            total = a.weight + b.weight
+            ratio = np.divide(b.weight, total, out=np.zeros(2), where=total > 0)
+            correction = a.weight * ratio
+            dy, dp = b.mean_y - a.mean_y, b.mean_p - a.mean_p
+            a.m2_y += b.m2_y + dy * dy * correction
+            a.m2_p += b.m2_p + dp * dp * correction
+            a.cross += b.cross + dy * dp * correction
+            a.mean_y += dy * ratio
+            a.mean_p += dp * ratio
+            a.weight = total
+            for key in self._counts:
+                setattr(a, key, getattr(a, key) + getattr(b, key))
+
+    def to_dict(self):
+        return {
+            name: {
+                **{k: getattr(getattr(self, name), k) for k in self._counts},
+                **{k: getattr(getattr(self, name), k).tolist() for k in self._arrays},
+            }
+            for name in ("raw", "calibrated")
+        }
+
+    @classmethod
+    def from_dict(cls, value):
+        result = cls()
+        for name in ("raw", "calibrated"):
+            accumulator = getattr(result, name)
+            for key in cls._counts:
+                count = value[name][key]
+                if type(count) is not int or count < 0:
+                    raise ValueError("invalid comparison statistics count")
+                setattr(accumulator, key, count)
+            for key in cls._arrays:
+                array = np.asarray(value[name][key], np.float64)
+                if (
+                    array.shape != (2,)
+                    or not np.isfinite(array).all()
+                    or (key in ("weight", "m2_y", "m2_p") and (array < 0).any())
+                ):
+                    raise ValueError("invalid comparison statistics moments")
+                setattr(accumulator, key, array)
+        return result
+
+    def result(self):
+        return dict(raw=self.raw.result(), calibrated=self.calibrated.result())

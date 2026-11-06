@@ -30,6 +30,10 @@ CUDA-обучение GRU и DeepLOB переносит статистику и 
 Устройство и выбор пресета описаны в
 [инструкции v6](docs/model_workflows.md#прямой-путь-к-прогнозу-v6).
 
+GRU `v3` использует готовый baseline ONNX и отдельную калибровку по discovery.
+Команда, возобновление и сравнение на verification описаны в
+[инструкции GRU v3](docs/model_workflows.md#gru-v3-калибровка-baseline).
+
 Реализован общий контракт `BaseModel`: `fit`, потоковый `predict`, `save`,
 `load`, `create_predictor`. Первый адаптер  — обучаемая PyTorch GRU.
 Пошаговый предиктор хранит собственную память и сбрасывает её между `seq_ix`.

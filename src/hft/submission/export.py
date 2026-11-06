@@ -167,3 +167,17 @@ def export_boosting(model, output: Path) -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
     onnx.save(graph_model, output)
     return output
+
+
+def export_pretrained_gru(model, output: Path) -> Path:
+    """Copy the validated original graph without changing its arithmetic."""
+    from hft.models.gru import PretrainedGRUModel
+
+    if not isinstance(model, PretrainedGRUModel):
+        raise ValueError("expected frozen pretrained GRU")
+    model.create_predictor()
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("xb") as stream:
+        stream.write(model.onnx_bytes)
+    return output
