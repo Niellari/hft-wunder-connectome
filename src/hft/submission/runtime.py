@@ -140,6 +140,17 @@ class PredictionModel:
         self.bound = version == 4
         if self.bound:
             self._initialize_buffers()
+        self._boosting_bound = self.boosting and recipe == "micro4-b-v1"
+        if self._boosting_bound:
+            self._boosting_features = np.empty((1, len(names)), np.float32)
+            self._boosting_prediction = np.empty((1, 2), np.float32)
+            self._boosting_binding = self.session.io_binding()
+            self._boosting_references = (
+                ort.OrtValue.ortvalue_from_numpy(self._boosting_features),
+                ort.OrtValue.ortvalue_from_numpy(self._boosting_prediction),
+            )
+            self._boosting_binding.bind_ortvalue_input("features", self._boosting_references[0])
+            self._boosting_binding.bind_ortvalue_output("prediction", self._boosting_references[1])
 
     def _initialize_buffers(self):
         """Bind fixed input/output memory once; alternate disjoint state banks."""
@@ -217,9 +228,15 @@ class PredictionModel:
                 self.feature_state.reset()
             features = self.feature_state.update(state)
             if data_point.need_prediction:
-                value = np.asarray(
-                    self.session.run(["prediction"], {"features": features[None]})[0][0], np.float32
-                )
+                if self._boosting_bound:
+                    self._boosting_features[0] = features
+                    self.session.run_with_iobinding(self._boosting_binding)
+                    value = self._boosting_prediction[0]
+                else:
+                    value = np.asarray(
+                        self.session.run(["prediction"], {"features": features[None]})[0][0],
+                        np.float32,
+                    )
                 if value.shape != (2,) or not np.isfinite(value).all():
                     raise ValueError("invalid boosting prediction")
                 value = value.copy()

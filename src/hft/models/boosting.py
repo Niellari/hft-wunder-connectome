@@ -245,6 +245,13 @@ class BoostingFeatureState:
             self.base = A192FeatureState(self.feature_names[:192])
         self.price = np.r_[0:22, 52:74]
         self.other = np.setdiff1d(np.arange(112), self.price)
+        if recipe == "micro4-b-v1":
+            # Calibration is fixed for the lifetime of this feature generator.
+            self._micro4_groups = self.groups("micro4")
+            self._micro4_means = np.asarray(self.parameters["means"], np.float32)
+            self._micro4_components = np.asarray(self.parameters["components"], np.float32)
+            self._micro4_event_scale = np.asarray(self.parameters["event_scale"], np.float32)
+            self._micro4_buffer = np.empty(732, np.float32)
         self.reset()
 
     @staticmethod
@@ -435,32 +442,37 @@ class BoostingFeatureState:
             alpha = np.float32(2 / (h + 1))
             self.averages[h] = alpha * change + (np.float32(1) - alpha) * self.averages[h]
         if self.recipe == "micro4-b-v1":
-            parts = [current]
+            buffer = self._micro4_buffer
+            buffer[:112] = current
+            position = 112
             for h in (1, 4, 16, 64):
-                parts.append(
-                    current[self.price] - self.history[(self.count - h) % 512, self.price]
-                    if self.count >= h
-                    else np.zeros(44, np.float32)
-                )
-            parts.extend(self.averages[h][self.price] for h in (4, 16, 64))
+                target = buffer[position : position + 44]
+                if self.count >= h:
+                    target[:] = (
+                        current[self.price] - self.history[(self.count - h) % 512, self.price]
+                    )
+                else:
+                    target.fill(0)
+                position += 44
+            for h in (4, 16, 64):
+                buffer[position : position + 44] = self.averages[h][self.price]
+                position += 44
             for h in (4, 16):
-                parts.append(
-                    current[self.other] - self.history[(self.count - h) % 512, self.other]
-                    if self.count >= h
-                    else np.zeros(68, np.float32)
-                )
-            parts.extend(self.averages[h][self.other] for h in (4, 16))
-            params = self.parameters
-            groups = self.groups("micro4")
-            parts.append(
-                np.concatenate(
-                    [
-                        (current[g] - np.asarray(m, np.float32)) @ np.asarray(c, np.float32).T
-                        for g, m, c in zip(groups, params["means"], params["components"])
-                    ]
-                )
-            )
-            events = []
+                target = buffer[position : position + 68]
+                if self.count >= h:
+                    target[:] = (
+                        current[self.other] - self.history[(self.count - h) % 512, self.other]
+                    )
+                else:
+                    target.fill(0)
+                position += 68
+            for h in (4, 16):
+                buffer[position : position + 68] = self.averages[h][self.other]
+                position += 68
+            groups = self._micro4_groups
+            for g, m, c in zip(groups, self._micro4_means, self._micro4_components):
+                buffer[position : position + 4] = (current[g] - m) @ c.T
+                position += 4
             signed = np.asarray([change[g].mean() for g in groups], np.float32)
             alpha = np.float32(2 / 33)
             self.event_ema = (
@@ -468,24 +480,22 @@ class BoostingFeatureState:
                 + (np.float32(1) - alpha) * self.event_ema
             )
             for i, g in enumerate(groups):
-                hit = (
-                    np.abs(change[g]) > np.asarray(params["event_scale"], np.float32)[g]
-                ).mean() > 0.25
+                hit = (np.abs(change[g]) > self._micro4_event_scale[g]).mean() > 0.25
                 self.event_age[i] = 0 if hit else (self.event_age[i] + 1 if self.count else 0)
                 self.event_run[i] = self.event_run[i] + 1 if hit and self.count else float(hit)
                 self.event_count[i] = 0.95 * self.event_count[i] + float(hit)
-                events.extend(
-                    (
-                        self.event_age[i],
-                        self.event_run[i],
-                        self.event_count[i],
-                        np.abs(change[g]).mean(),
-                        signed[i],
-                        self.event_ema[i],
-                    )
+                buffer[position : position + 6] = (
+                    self.event_age[i],
+                    self.event_run[i],
+                    self.event_count[i],
+                    np.abs(change[g]).mean(),
+                    signed[i],
+                    self.event_ema[i],
                 )
+                position += 6
             self.event_signed = signed
-            parts.append(events)
+            # Keep each returned row independent of future updates and resets.
+            result = buffer.copy()
         else:
             level = np.asarray([np.median(current[g]) for g in self.groups("price")], np.float32)
             oldlevel = self.levels[(self.count - 1) % 512].copy()
@@ -515,7 +525,7 @@ class BoostingFeatureState:
                 self._pca(current, "volume_pca", "volume"),
                 self._pca(current, "price_pca", "price"),
             ]
-        result = np.concatenate([np.asarray(p, np.float32).ravel() for p in parts])
+            result = np.concatenate([np.asarray(p, np.float32).ravel() for p in parts])
         if not np.isfinite(result).all():
             raise ValueError("nonfinite generated features")
         self.history[self.count % 512] = current
