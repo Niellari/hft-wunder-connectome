@@ -12,13 +12,17 @@ import torch
 from test_deeplob import small_model
 
 
-@pytest.mark.parametrize("version", ["v4", "v5"])
+@pytest.mark.parametrize("version", ["v4", "v5", "v6"])
 def test_augmented_zip_matches_all_states_and_rejects_invalid_events(tmp_path, version):
     # Arrange
     from hydra.utils import instantiate
     from test_deeplob_features import preset
 
     model = instantiate(preset(version))
+    if version == "v6":
+        with torch.no_grad():
+            model.network.fast_head[-1].weight.fill_(0.1)
+            model.network.fast_head[-1].bias.fill_(0.2)
     module, _, report, _, _ = deploy_model(model, tmp_path)
     runtime = module.PredictionModel()
     rows = np.random.default_rng(43).normal(1, 0.3, (131, 112)).astype(np.float32)
