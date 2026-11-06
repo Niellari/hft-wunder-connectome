@@ -12,6 +12,7 @@ from hft.data.datasets import SequenceBatch
 from hft.utils import FEATURE_COLUMNS
 
 if TYPE_CHECKING:
+    from .boosting import BoostingTrainingConfig
     from .training import BatchTrainingResult, TrainingConfig
 
 
@@ -44,7 +45,7 @@ class BaseModel(ABC):
         train_data: Iterable[SequenceBatch],
         *,
         val_data: Iterable[SequenceBatch] | None = None,
-        training: "TrainingConfig",
+        training: "TrainingConfig | BoostingTrainingConfig",
         checkpoint_dir: Path | None = None,
     ) -> Self: ...
 

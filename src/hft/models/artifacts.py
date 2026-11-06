@@ -1,4 +1,4 @@
-"""Atomic two-file artifacts for registered PyTorch models."""
+"""Atomic two-file model artifacts and the shared model registry."""
 
 import json
 import pickle
@@ -7,18 +7,19 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import asdict
+from math import isfinite
 from pathlib import Path
 
 import torch
 from omegaconf import OmegaConf
 
 from hft.models import training
-from hft.models.base import PyTorchModel
+from hft.models.base import BaseModel, PyTorchModel
 from hft.utils import TARGET_COLUMNS
 
 
 def save_model(
-    model: PyTorchModel,
+    model: BaseModel,
     path: Path,
     *,
     training_state: training.TrainingState | None = None,
@@ -30,7 +31,7 @@ def save_model(
     """Publishes current/best tensors and one metadata dictionary atomically.
 
     Args:
-        model: Registered PyTorch model holding the current weights.
+        model: Model holding native boosting weights or registered PyTorch tensors.
         path: New or empty output directory.
         training_state: Completed-batch position for continuation, if any.
         best_weights: Previous best epoch-end weights for continuation.
@@ -42,6 +43,12 @@ def save_model(
         FileExistsError: The directory contains an existing artifact.
         ValueError: The model type, state or best weights are inconsistent.
     """
+    from .boosting import XGBoostModel
+
+    if isinstance(model, XGBoostModel):
+        if any(value is not None for value in (training_state, best_weights, resume_payload)):
+            raise ValueError("boosting does not accept PyTorch checkpoint state")
+        return _save_boosting(model, path)
     if PyTorchModel.registry.get(model.model_kind) is not type(model):
         raise ValueError("model kind must identify its registered class")
     if training_state is not None:
@@ -99,12 +106,16 @@ def save_model(
         temporary.rename(path)
 
 
-def load_model(path: Path) -> PyTorchModel:
+def load_model(path: Path) -> BaseModel:
     """Loads the current format and its fixed external feature schema."""
     path = Path(path).resolve()
     if not (path / "metadata.yaml").exists():
         raise ValueError("unsupported artifact layout: metadata.yaml is required")
     metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
+    if isinstance(metadata, dict) and (
+        metadata.get("kind") == "boosting" or metadata.get("format_version") == 5
+    ):
+        return _load_boosting(path, metadata)
     if (
         not isinstance(metadata, dict)
         or type(metadata.get("format_version")) is not int
@@ -507,8 +518,10 @@ def read_registry(root: Path) -> list[dict]:
                     raise ValueError("submission family mismatch")
                 if not any(s["submission_id"] == primary for s in registry["submissions"]):
                     raise ValueError("primary submission is missing from registry")
-            elif artifact_type == "pytorch":
-                weights = _registry_file(path / "weights.pt")
+            elif artifact_type in {"pytorch", "xgboost"}:
+                if (artifact_type == "xgboost") != (metadata.get("kind") == "boosting"):
+                    raise ValueError("registry artifact type does not match model kind")
+                weights = _registry_file(path / _artifact_weights(metadata))
                 weights_hash, weights_bytes = _registry_hash(weights), weights.stat().st_size
             else:
                 raise ValueError("unsupported registry artifact type")
@@ -556,9 +569,11 @@ def read_registry(root: Path) -> list[dict]:
                         raise ValueError("unknown submission ID")
             if not evaluations:
                 raise ValueError("registered models require an evaluation")
-            if artifact_type == "pytorch":
+            if artifact_type in {"pytorch", "xgboost"}:
                 loaded = load_model(path)
-                if not all(torch.isfinite(v).all() for v in loaded.network.state_dict().values()):
+                if artifact_type == "pytorch" and not all(
+                    torch.isfinite(v).all() for v in loaded.network.state_dict().values()
+                ):
                     raise ValueError("nonfinite model weights")
         except (KeyError, TypeError, AttributeError) as error:
             raise ValueError(f"invalid registry metadata: {path.name}") from error
@@ -577,7 +592,7 @@ def register_model(
     label: str | None = None,
     training_commit: str | None = None,
 ) -> dict:
-    """Copies a PyTorch artifact or complete deployment ZIP with an initial evaluation."""
+    """Copies a native model artifact or complete deployment ZIP with an initial evaluation."""
     import shutil
 
     root, source = Path(root).absolute(), Path(source).absolute()
@@ -595,12 +610,15 @@ def register_model(
     target = _registry_model_dir(root, instance_id)
     _registry_text(author, "author")
     _registry_text(label or instance_id, "label")
-    for name in ("weights.pt", "metadata.yaml"):
-        _registry_file(source / name)
+    _registry_file(source / "metadata.yaml")
     metadata = OmegaConf.to_container(OmegaConf.load(source / "metadata.yaml"), resolve=True)
+    weight_name = _artifact_weights(metadata)
+    _registry_file(source / weight_name)
     metadata.pop("registry", None)
     loaded = load_model(source)
-    if not all(torch.isfinite(v).all() for v in loaded.network.state_dict().values()):
+    if isinstance(loaded, PyTorchModel) and not all(
+        torch.isfinite(v).all() for v in loaded.network.state_dict().values()
+    ):
         raise ValueError("nonfinite model weights")
     _registry_preset(model_ref, metadata["kind"])
     initial = _registry_evaluation(evaluation, default_author=author)
@@ -614,8 +632,9 @@ def register_model(
         model_ref=model_ref,
         registered_at=_registry_now(),
         training_commit=training_commit,
-        weights_sha256=_registry_hash(source / "weights.pt"),
-        weights_bytes=(source / "weights.pt").stat().st_size,
+        weights_sha256=_registry_hash(source / weight_name),
+        weights_bytes=(source / weight_name).stat().st_size,
+        artifact_type="xgboost" if metadata["kind"] == "boosting" else "pytorch",
         source_metadata_sha256=_registry_hash(source / "metadata.yaml"),
         artifact_sha256=_registry_core_hash(metadata),
         submissions=[],
@@ -660,9 +679,9 @@ def register_model(
         with tempfile.TemporaryDirectory(dir=root, prefix=".register-") as staging:
             temporary = Path(staging) / "artifact"
             temporary.mkdir()
-            shutil.copyfile(source / "weights.pt", temporary / "weights.pt")
+            shutil.copyfile(source / weight_name, temporary / weight_name)
             OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
-            if _registry_hash(temporary / "weights.pt") != registry["weights_sha256"]:
+            if _registry_hash(temporary / weight_name) != registry["weights_sha256"]:
                 raise ValueError("source weights changed while copying")
             load_model(temporary)
             temporary.rename(target)
@@ -822,9 +841,9 @@ def validate_report_artifact(root: Path, instance_id: str, source: Path) -> None
     if record is None:
         raise ValueError(f"unknown model instance: {instance_id}")
     try:
-        weights = _registry_file(source / "weights.pt")
         metadata_path = _registry_file(source / "metadata.yaml")
         metadata = OmegaConf.to_container(OmegaConf.load(metadata_path), resolve=True)
+        weights = _registry_file(source / _artifact_weights(metadata))
         matches = (
             _registry_hash(weights) == record["registry"]["weights_sha256"]
             and _registry_core_hash(metadata) == record["registry"]["artifact_sha256"]
@@ -882,6 +901,37 @@ def _registry_submission_info(source: Path) -> dict:
                     input="hidden", output="next_hidden", shape=[layers, 1, hidden], dtype="float32"
                 )
             ]
+        elif version in (5, 6) and deployment.get("kind") == "boosting":
+            from .boosting import (
+                A192FeatureState,
+                BoostingFeatureState,
+                _parameter_hash,
+                _schema_hash,
+                boosting_feature_names,
+            )
+
+            kind = "boosting"
+            names = deployment.get("feature_names")
+            recipe = deployment.get("feature_recipe") if version == 6 else "a192-v1"
+            expected_names = boosting_feature_names(recipe)
+            if (
+                width != 112
+                or deployment.get("feature_columns") != list(FEATURE_COLUMNS)
+                or deployment.get("engine") != "xgboost_onnx"
+                or not isinstance(names, list)
+                or tuple(names) != expected_names
+                or deployment.get("feature_schema_sha256") != _schema_hash(names)
+            ):
+                raise ValueError("invalid boosting deployment schema")
+            if version == 5:
+                A192FeatureState(names)
+            else:
+                if recipe == "a192-v1":
+                    raise ValueError("extended deployment requires extended recipe")
+                state = BoostingFeatureState(recipe, names, deployment.get("feature_parameters"))
+                if deployment.get("feature_parameters_sha256") != _parameter_hash(state.parameters):
+                    raise ValueError("invalid feature parameter hash")
+            specs = []
         elif version in {3, 4} and deployment.get("kind") == "deeplob":
             kind = "deeplob"
             if width != 112 or deployment.get("feature_columns") != list(FEATURE_COLUMNS):
@@ -896,6 +946,27 @@ def _registry_submission_info(source: Path) -> dict:
             raise ValueError("unsupported deployment format")
         graph = onnx.load_model_from_string(model_bytes)
         onnx.checker.check_model(graph)
+        if kind == "boosting":
+            from onnx import AttributeProto, numpy_helper
+
+            for node in graph.graph.node:
+                for attribute in node.attribute:
+                    if attribute.type == AttributeProto.FLOAT:
+                        values = [attribute.f]
+                    elif attribute.type == AttributeProto.FLOATS:
+                        values = attribute.floats
+                    elif attribute.type == AttributeProto.TENSOR:
+                        values = numpy_helper.to_array(attribute.t).flat
+                    elif attribute.type == AttributeProto.TENSORS:
+                        values = (
+                            v
+                            for tensor in attribute.tensors
+                            for v in numpy_helper.to_array(tensor).flat
+                        )
+                    else:
+                        continue
+                    if not all(isfinite(float(value)) for value in values):
+                        raise ValueError("boosting ONNX attributes must be finite")
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
         options.inter_op_num_threads = 1
@@ -909,7 +980,9 @@ def _registry_submission_info(source: Path) -> dict:
             *(s["output"] for s in specs),
         }:
             raise ValueError("ONNX input/output names do not match deployment")
-        if inputs["features"].shape != [1, 1, width] or outputs["prediction"].shape != [1, 1, 2]:
+        if inputs["features"].shape != (
+            ["N", len(names)] if kind == "boosting" else [1, 1, width]
+        ) or outputs["prediction"].shape != (["N", 2] if kind == "boosting" else [1, 1, 2]):
             raise ValueError("ONNX feature or prediction shape does not match deployment")
         if (
             inputs["features"].type != "tensor(float)"
@@ -1068,3 +1141,148 @@ def _register_submission_model(
             OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
             temporary.rename(target)
     return metadata
+
+
+def _artifact_weights(metadata: dict) -> str:
+    """Resolve only known artifact layouts, never arbitrary metadata paths."""
+    if metadata.get("kind") == "boosting":
+        if (
+            metadata.get("format_version") not in (5, 6)
+            or metadata.get("engine") != "xgboost"
+            or metadata.get("weights") != "weights.json"
+        ):
+            raise ValueError("invalid boosting artifact layout")
+        return "weights.json"
+    if metadata.get("format_version") not in (3, 4) or metadata.get("weights") != "weights.pt":
+        raise ValueError("invalid PyTorch artifact layout")
+    return "weights.pt"
+
+
+def _validate_boosting_metadata(metadata):
+    from hft.utils import FEATURE_COLUMNS
+
+    from .boosting import BoostingFeatureState, XGBoostModel, _parameter_hash, _schema_hash
+
+    try:
+        _artifact_weights(metadata)
+        json.dumps(metadata, allow_nan=False)
+        if metadata["target_columns"] != list(TARGET_COLUMNS) or metadata["input_schema"] != {
+            "input_size": 112,
+            "feature_columns": list(FEATURE_COLUMNS),
+        }:
+            raise ValueError("invalid boosting input/target schema")
+        model = XGBoostModel(**metadata["architecture"])
+        if metadata["format_version"] == 5:
+            if model.feature_recipe != "a192-v1":
+                raise ValueError("legacy boosting format requires A-192")
+        else:
+            if (
+                model.feature_recipe == "a192-v1"
+                or metadata["feature_recipe"] != model.feature_recipe
+            ):
+                raise ValueError("invalid feature recipe")
+            model.feature_parameters = BoostingFeatureState.validate_parameters(
+                model.feature_recipe, metadata["feature_parameters"]
+            )
+            if metadata["feature_parameters_sha256"] != _parameter_hash(model.feature_parameters):
+                raise ValueError("invalid feature parameter hash")
+        if metadata["feature_schema_sha256"] != _schema_hash(model.feature_names):
+            raise ValueError("invalid internal feature schema hash")
+        total, best = metadata["trained_rounds"], metadata["best_round"]
+        if type(total) is not int or type(best) is not int or not 1 <= best <= total:
+            raise ValueError("invalid boosting round counts")
+        if not isinstance(metadata["history"], list) or len(metadata["history"]) != total:
+            raise ValueError("invalid boosting history")
+        return model
+    except (KeyError, TypeError, OverflowError) as error:
+        raise ValueError("invalid boosting artifact metadata") from error
+
+
+def _save_boosting(model, path):
+    from .boosting import _parameter_hash, _schema_hash
+
+    if not model.fitted or model.booster is None:
+        raise ValueError("fit or load boosting before saving")
+    path = Path(path).resolve()
+    if path.exists() and (not path.is_dir() or any(path.iterdir())):
+        raise FileExistsError(f"artifact already exists: {path}")
+    metadata = dict(
+        format_version=5 if model.feature_recipe == "a192-v1" else 6,
+        kind="boosting",
+        engine="xgboost",
+        weights="weights.json",
+        architecture=model.architecture,
+        input_schema=dict(input_size=112, feature_columns=list(model.feature_columns)),
+        target_columns=list(TARGET_COLUMNS),
+        feature_schema_sha256=_schema_hash(model.feature_names),
+        resolved_config=model.resolved_config,
+        trained_rounds=model.trained_rounds,
+        best_round=model.best_round,
+        history=model.history,
+        training_state=model.training_state,
+        validation=model.validation_report,
+    )
+    if model.feature_recipe != "a192-v1":
+        metadata.update(
+            feature_recipe=model.feature_recipe,
+            feature_parameters=model.feature_parameters,
+            feature_parameters_sha256=_parameter_hash(model.feature_parameters),
+        )
+    _validate_boosting_metadata(metadata)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+        temporary = Path(staging) / "artifact"
+        temporary.mkdir()
+        model.booster.save_model(temporary / "weights.json")
+        OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
+        _load_boosting(temporary, metadata)
+        if path.exists():
+            path.rmdir()
+        temporary.rename(path)
+
+
+def _load_boosting(path, metadata):
+    from .boosting import _native_library
+
+    model = _validate_boosting_metadata(metadata)
+    weights = path / "weights.json"
+    if weights.is_symlink() or weights.resolve().parent != path.resolve():
+        raise ValueError("invalid boosting weight path")
+    xgb = _native_library()
+    try:
+        raw = json.loads(weights.read_text())
+        json.dumps(raw, allow_nan=False)
+        learner = raw["learner"]
+        if learner.get("feature_names") != list(model.feature_names):
+            raise ValueError("native boosting feature schema mismatch")
+        if learner["objective"]["name"] != "reg:squarederror":
+            raise ValueError("unsupported boosting objective")
+        forest = learner["gradient_booster"]
+        if forest["name"] != "gbtree" or any(
+            int(tree["tree_param"]["size_leaf_vector"]) != 2
+            or any(value != 0 for value in tree["split_type"])
+            for tree in forest["model"]["trees"]
+        ):
+            raise ValueError("expected numerical vector-leaf gbtree")
+        base = json.loads(learner["learner_model_param"]["base_score"])
+        if len(base) != 2 or not all(isfinite(float(v)) for v in base):
+            raise ValueError("invalid vector intercept")
+        model.booster = xgb.Booster(params={"device": "cpu", "nthread": 1})
+        model.booster.load_model(weights)
+        if (
+            model.booster.num_features() != len(model.feature_names)
+            or model.booster.num_boosted_rounds() != metadata["trained_rounds"]
+            or int(learner["learner_model_param"]["num_target"]) != 2
+        ):
+            raise ValueError("native boosting dimensions/rounds mismatch")
+    except (OSError, KeyError, TypeError, IndexError, xgb.core.XGBoostError) as error:
+        raise ValueError("invalid native boosting weights") from error
+    model.booster.set_param({"device": "cpu", "nthread": 1})
+    model.fitted = model._loaded = True
+    model.best_round = metadata["best_round"]
+    model.trained_rounds = metadata["trained_rounds"]
+    model.history = deepcopy(metadata["history"])
+    model.training_state = deepcopy(metadata["training_state"])
+    model.validation_report = deepcopy(metadata.get("validation"))
+    model.resolved_config = deepcopy(metadata["resolved_config"])
+    return model

@@ -1,10 +1,15 @@
 """Copied as solution.py; imports only deployment dependencies."""
 
+import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
+
+A192FeatureState = None  # __BOOSTING_FEATURE_STATE__
+BoostingFeatureState = None  # __EXTENDED_BOOSTING_STATE__
+BOOSTING_SCHEMAS = {}  # __BOOSTING_SCHEMAS__
 
 
 class PredictionModel:
@@ -12,12 +17,52 @@ class PredictionModel:
         root = Path(__file__).resolve().parent
         metadata = json.loads((root / "deployment.json").read_text(encoding="utf-8"))
         version = metadata.get("format_version")
-        if type(version) is not int or version not in (2, 3, 4):
+        if type(version) is not int or version not in (2, 3, 4, 5, 6):
             raise ValueError("unsupported deployment format")
         self.input_size = metadata.get("input_size")
         if type(self.input_size) is not int or self.input_size <= 0:
             raise ValueError("invalid deployment input size")
-        if version == 2:
+        self.boosting = version in (5, 6)
+        if self.boosting:
+            names = metadata.get("feature_names")
+            recipe = metadata.get("feature_recipe") if version == 6 else "a192-v1"
+            expected_hash = (
+                "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
+                if version == 5
+                else BOOSTING_SCHEMAS.get(recipe)
+            )
+            if (
+                A192FeatureState is None
+                or metadata.get("kind") != "boosting"
+                or metadata.get("engine") != "xgboost_onnx"
+                or self.input_size != 112
+                or metadata.get("feature_columns") != A192FeatureState.canonical_columns()
+                or not isinstance(names, list)
+                or expected_hash is None
+                or hashlib.sha256(json.dumps(names, separators=(",", ":")).encode()).hexdigest()
+                != expected_hash
+                or metadata.get("feature_schema_sha256") != expected_hash
+            ):
+                raise ValueError("invalid boosting deployment schema")
+            if version == 5:
+                self.feature_state = A192FeatureState(names)
+            else:
+                if BoostingFeatureState is None:
+                    raise ValueError("missing feature implementation")
+                parameters = metadata.get("feature_parameters")
+                self.feature_state = BoostingFeatureState(recipe, names, parameters)
+                parameter_hash = hashlib.sha256(
+                    json.dumps(
+                        self.feature_state.parameters,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        allow_nan=False,
+                    ).encode()
+                ).hexdigest()
+                if parameter_hash != metadata.get("feature_parameters_sha256"):
+                    raise ValueError("invalid feature parameter hash")
+            self.state_specs = []
+        elif version == 2:
             if any(
                 type(metadata.get(key)) is not int or metadata[key] <= 0
                 for key in ("num_layers", "hidden_size")
@@ -75,9 +120,10 @@ class PredictionModel:
         if (
             set(inputs) != {"features", *[s["input"] for s in self.state_specs]}
             or set(outputs) != {"prediction", *[s["output"] for s in self.state_specs]}
-            or inputs["features"].shape != [1, 1, self.input_size]
+            or inputs["features"].shape
+            != (["N", len(names)] if self.boosting else [1, 1, self.input_size])
             or inputs["features"].type != "tensor(float)"
-            or outputs["prediction"].shape != [1, 1, 2]
+            or outputs["prediction"].shape != (["N", 2] if self.boosting else [1, 1, 2])
             or outputs["prediction"].type != "tensor(float)"
         ):
             raise ValueError("deployment does not match ONNX interface")
@@ -166,6 +212,21 @@ class PredictionModel:
         state = np.asarray(data_point.state, np.float32)
         if state.shape != (self.input_size,) or not np.isfinite(state).all():
             raise ValueError(f"expected {self.input_size} finite features")
+        if self.boosting:
+            if new_sequence:
+                self.feature_state.reset()
+            features = self.feature_state.update(state)
+            if data_point.need_prediction:
+                value = np.asarray(
+                    self.session.run(["prediction"], {"features": features[None]})[0][0], np.float32
+                )
+                if value.shape != (2,) or not np.isfinite(value).all():
+                    raise ValueError("invalid boosting prediction")
+                value = value.copy()
+            else:
+                value = None
+            self.current_seq_ix, self.previous_step = seq, step
+            return value
         if self.bound:
             value = self._predict_bound(state, new_sequence)
             self.current_seq_ix, self.previous_step = seq, step

@@ -16,7 +16,15 @@ from omegaconf import DictConfig, OmegaConf
 from hft.configuration import resolve_path
 from hft.data import SequenceDataset
 from hft.evaluation import evaluate
-from hft.models import BaseModel, DeepLOBModel, PyTorchModel, TrainingConfig, load_model
+from hft.models import (
+    BaseModel,
+    BoostingTrainingConfig,
+    DeepLOBModel,
+    PyTorchModel,
+    TrainingConfig,
+    XGBoostModel,
+    load_model,
+)
 
 
 def write_report(path: Path, report: dict):
@@ -88,7 +96,11 @@ def train_from_config(cfg: DictConfig) -> Path:
     model.fit(
         train_data,
         val_data=_dataset(cfg, "valid") if validation_enabled else None,
-        training=TrainingConfig.from_config(cfg.training),
+        training=(
+            BoostingTrainingConfig.from_config(cfg.training)
+            if isinstance(model, XGBoostModel)
+            else TrainingConfig.from_config(cfg.training)
+        ),
         checkpoint_dir=resolve_path(root, checkpoint_path) if checkpoint_path else None,
     )
     model.save(artifact)

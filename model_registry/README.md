@@ -3,7 +3,7 @@
 Откройте [дашборд](index.html) после получения репозитория. Он работает без
 сервера и интернета. Веса зарегистрированных моделей хранятся в обычном Git.
 Каждая папка `models/<instance_id>/` содержит `metadata.yaml` и веса: либо
-`weights.pt`, либо исходный submission ZIP с `model.onnx` внутри.
+`weights.pt`, `weights.json` для XGBoost, либо исходный submission ZIP с `model.onnx` внутри.
 
 ## Регистрация
 
@@ -181,3 +181,8 @@ uv run python -m hft.scripts.workflows registry build
 по правилам проекта. Каждый файл должен быть меньше 100 MiB; команда проверяет
 этот предел. После разрешения конфликтов metadata выполните validate и build.
 Исходные данные и промежуточные checkpoints сохраняются вне реестра.
+
+Нативные XGBoost-артефакты используют семейство `boosting`, пресеты
+`models/boosting/v1`, `v2`, `v3` и `weights.json`. Их загрузку и операции реестра с ними
+запускайте из Python 3.12 окружения бустинга. В training summary записывайте
+фактические `batches`/`rows`, а число boosting rounds — в `note`.

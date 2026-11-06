@@ -702,9 +702,105 @@ metadata.yaml
 
 ZIP содержит только `solution.py`, `model.onnx` и `deployment.json`. Модель
 экспортируется на один шаг с явными состояниями: hidden для GRU, набор тензоров
-по архитектуре для DeepLOB (v1/v2/v3/v4/v5: 23/9/6/7/7). PyTorch и ONNX сравниваются
+по архитектуре для DeepLOB (v1/v2/v3/v4/v5/v6: 23/9/6/7/7/7). PyTorch и ONNX сравниваются
 с допусками float32. Распакованный callback запускается независимо, проверяются
 прогрев, сброс памяти, повторяемость и размер до 20 000 000 байт.
 В сообщении сборщика есть численная погрешность и скорость проверочного прогона.
 Полный скрытый тест и целевая Linux-среда проверяются отдельно.
 Для экспорта используется TorchScript-экспортёр PyTorch.
+
+## Семейство бустингов XGBoost
+
+`models/boosting/v1` выбирает одну нативную XGBoost-модель с совместным
+предсказанием `t0` и `t1`. Внешний вход — канонические 112 колонок, внутренний —
+фиксированные 192 признака: 98 исходных, 31 price EMA, 51 volume/trade EMA и
+12 лаговых разностей. История обновляется на каждом событии и сбрасывается
+между батчами; терминология — в [Termins.md](../Termins.md).
+
+Версия выбирает подготовку признаков перед общим XGBoost:
+
+| Конфиг | Рецепт | Внутренние признаки |
+|---|---|---:|
+| `models/boosting/v1` | A-192 | 192 |
+| `models/boosting/v2` | B-252: A-192, RESID, LEAD, DETREND, BOCPD, групповые PCA | 252 |
+| `models/boosting/v3` | MICRO4 B: собственный F2, групповые PCA, события | 732 |
+
+Для v2 BOCPD калибруется по соседним изменениям полных выбранных train-батчей,
+а PCA — по выбранным обучающим строкам. Для v3 параметры PCA и пороги событий
+рассчитываются на первых выбранных train-батчах: по умолчанию
+`model.feature_calibration.max_train_batches=64` и
+`model.feature_calibration.rows_per_batch=256`. Порог событий повторяет
+исходный MICRO4: q90 разностей конкатенации выбранных строк. На validation
+и в submission используются сохранённые параметры. При fresh fit они
+рассчитываются заново на выбранном train.
+
+v2 наследует параметры деревьев v1. v3 задаёт depth 6 и доли строк/признаков
+0.8. Число раундов и learning rate выбираются отдельно через training;
+для исходного режима MICRO4 задайте `training.rounds=256`
+и `training.learning_rate=0.05`. Все три версии обучаются с обычным MSE.
+
+Нативные обучение, загрузка и операции реестра с XGBoost требуют Python 3.12.
+Python 3.11 остаётся поддерживаемым для прежних моделей и автономного ONNX ZIP.
+Для отдельного окружения проекта:
+
+```sh
+UV_PROJECT_ENVIRONMENT=.venv-boosting uv sync --locked --python 3.12 --no-default-groups
+UV_PROJECT_ENVIRONMENT=.venv-boosting uv run --locked python -m hft.scripts.train.train \
+  training=boosting '~models/gru@model' '+models/boosting@model=v1' \
+  data.valid_mask=data/valid_mask.parquet \
+  outputs.artifact=artifacts/boosting-v1 outputs.checkpoints=outputs/boosting-v1-checkpoints
+```
+
+Для B-252 замените `+models/boosting@model=v1` на
+`+models/boosting@model=v2`, для MICRO4 B — на `+models/boosting@model=v3`.
+Укажите отдельные пути артефактов, checkpoint и отчёта для каждого запуска.
+
+По умолчанию обучение выбирает 512 train-батчей с seed 42 и по 1024
+равномерных post-warmup строки на батч. Признаки рассчитываются по полному
+батчу до выбора строк. `training.max_train_batches=null` выбирает все
+train-батчи; `training.rows_per_batch=null` — все допустимые строки.
+`data.max_sequences` дополнительно ограничивает источник, включая validation.
+Размер матрицы увеличивается вместе с обоими training-лимитами.
+
+`training.device=cuda` — значение по умолчанию, `cpu` или `cuda:N` задаются
+явно. Недоступная CUDA и OOM прерывают запуск; размер выборки и устройство
+автоматически не меняются. `training.rounds=300` задаёт число boosting rounds,
+`training.learning_rate` — шаг бустинга. Параметры дерева находятся в model.
+Эпохи, AdamW, gradient clipping и размер группы recurrent-обучения к этому
+пресету не применяются.
+
+`training.early_stopping_rounds=null` отключает раннюю остановку. Положительное
+значение включает мониторинг глобального WP на фиксированной выборке до
+`training.validation_sample_batches=32` validation-батчей. Используются только
+официально оцениваемые строки; выборка задаётся `validation_sample_seed`.
+В prediction и ONNX экспортируется префикс до лучшего раунда. Итоговый WP
+вычисляется потоково на всём переданном validation-источнике и хранится
+отдельно от мониторного значения.
+
+Артефакт содержит `metadata.yaml` и нативный `weights.json`. Метаданные
+включают точную схему/хеш, параметры, выбранные train IDs/строки, историю
+раундов и итоговую оценку. `checkpoint_dir` сохраняет финальный checkpoint
+в `round-XXXXXX/`. Первая версия поддерживает fresh fit; попытка fit загруженной
+модели явно отклоняется. Для нового обучения создайте новый экземпляр модели.
+
+v2/v3 сохраняют также рецепт, параметры калибровки и их хеш. Старые артефакты
+и ZIP v1 загружаются прежним путём. Весам разных рецептов соответствуют разные
+внутренние схемы, поэтому версия выбирается до обучения.
+
+Оценка и сборка submission используют прежние команды:
+
+```sh
+UV_PROJECT_ENVIRONMENT=.venv-boosting uv run --locked python -m hft.scripts.validate.validate \
+  data.valid_mask=data/valid_mask.parquet \
+  outputs.artifact=artifacts/boosting-v1 outputs.report=outputs/boosting-v1-valid.json
+UV_PROJECT_ENVIRONMENT=.venv-boosting uv run --locked python -m hft.scripts.build_submission.build_submission \
+  outputs.artifact=artifacts/boosting-v1 outputs.submission=outputs/boosting-v1.zip
+```
+
+ZIP содержит `solution.py`, `model.onnx` и `deployment.json`. Самодостаточный
+NumPy-генератор признаков включается из того же исходника, что используется
+локально; деревья выполняет ONNX Runtime на одном CPU-потоке. XGBoost,
+PyTorch и пакет hft в проверяющей системе этому ZIP не нужны. Сборщик
+проверяет warmup, сброс истории, повторяемость, совпадение с нативной моделью
+и размер ZIP до 20 MB. Изолированная проверка не доказывает время полного
+скрытого теста.
