@@ -18,7 +18,7 @@ def test_fixed_three_way_split_and_selected_dataset(write_sequences, tmp_path):
     assert set(split.selection).isdisjoint(split.holdout)
     assert len(set(split.train) | set(split.selection) | set(split.holdout)) == 10
     assert load_local_split(split_path, path) == split
-    observed = {batch.seq_ix for batch in SequenceDataset(path, sequence_ids=split.ids("holdout"))}
+    observed = {batch.seq_ix for batch in SequenceDataset(path, seq_ids=split.ids("holdout"))}
     assert observed == set(split.holdout)
 
 

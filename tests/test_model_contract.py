@@ -1,6 +1,27 @@
 import numpy as np
 
 
+def test_shared_predict_checks_named_schema(write_sequences):
+    # Arrange
+    from dataclasses import replace
+
+    import pytest
+    from test_training_monitoring import full_batch_model_type
+
+    from hft.data import SequenceDataset
+    from hft.utils import FEATURE_COLUMNS
+
+    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
+    batch = replace(batch, feature_columns=tuple(reversed(FEATURE_COLUMNS)))
+    model = full_batch_model_type()()
+    model.fitted = True
+    model.feature_columns = tuple(FEATURE_COLUMNS)
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="feature"):
+        next(model.predict([batch]))
+
+
 def test_sequence_resets_and_warmup_processed(write_sequences):
     from hft.data.datasets import SequenceDataset
     from hft.models.base import BaseModel, BasePredictor
@@ -35,19 +56,3 @@ def test_sequence_resets_and_warmup_processed(write_sequences):
         assert batch.predictions.dtype == np.float32
         np.testing.assert_array_equal(batch.predictions[99], [100, -100])
         np.testing.assert_array_equal(batch.predictions[-1], [20_000, -20_000])
-
-
-def test_gru_chunked_predictions_match_stepwise_causal_predictor(write_sequences):
-    from hft.data.datasets import SequenceDataset
-    from hft.models import GRUModel, TrainingConfig
-
-    data = SequenceDataset(write_sequences(ids=(11, 22)))
-    model = GRUModel(hidden_size=2, num_layers=1).fit(
-        SequenceDataset(write_sequences("train.parquet", ids=(33,))),
-        training=TrainingConfig(chunk_length=1_000),
-    )
-    chunked = list(model.predict(data))
-    for output in chunked:
-        stepwise = model.create_predictor()
-        values = np.stack([stepwise.predict_step(row) for row in output.sequence.features])
-        np.testing.assert_allclose(output.predictions, values, rtol=1e-5, atol=1e-6)

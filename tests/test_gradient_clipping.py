@@ -10,6 +10,7 @@ from hft.models.training import TrainingConfig
 
 
 def test_fit_handles_large_finite_gradients(monkeypatch, caplog):
+    # Arrange
     network_type = gru_module.GRUNetwork
 
     class LargeGradientNetwork(network_type):
@@ -44,11 +45,13 @@ def test_fit_handles_large_finite_gradients(monkeypatch, caplog):
         need_prediction=steps >= 99,
         is_scored=None,
     )
-    with caplog.at_level(logging.DEBUG, logger="hft.models.gru"):
+    # Act
+    with caplog.at_level(logging.DEBUG, logger="hft.models.training"):
         model = gru_module.GRUModel(hidden_size=2, num_layers=1).fit(
             [batch], training=TrainingConfig(chunk_length=1000)
         )
 
+    # Assert
     assert len(observed_norms) == 20
     assert model.fitted
     assert np.isfinite(model.history[0].training_mse)
@@ -57,7 +60,7 @@ def test_fit_handles_large_finite_gradients(monkeypatch, caplog):
     assert "loss=" in caplog.text
     assert "grad_norm=" in caplog.text
     first_message = next(
-        record.getMessage() for record in caplog.records if record.name == "hft.models.gru"
+        record.getMessage() for record in caplog.records if record.name == "hft.models.training"
     )
     assert float(first_message.split("grad_norm=")[1]) > 1e21
 

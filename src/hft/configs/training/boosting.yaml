@@ -1,0 +1,12 @@
+rounds: 300
+learning_rate: 0.05099941750366501
+device: cuda
+seed: 42
+threads: 4
+max_train_batches: 512
+rows_per_batch: 1024
+early_stopping_rounds: null
+validation_sample_batches: 32
+validation_sample_seed: 42
+log_every_rounds: 10
+objective: squared_error

@@ -1,210 +1,122 @@
-# Обучение, оценка и submission
+# Обучение, оценка и сборка модели
 
-Первый этап поддерживает PyTorch GRU. Математические ячейки берутся из
-`torch.nn.GRU`, выходная голова — `Linear(hidden_size, 2)`. Два слоя и 128
-скрытых компонент — параметры v1; v2 использует 64 компоненты. Это новая
-обучаемая модель, а не восстановленное обучение ONNX baseline.
+Вся воспроизводимая логика находится в `src/hft`. Эксперимент выбирает конфиг,
+данные и seed, но не содержит собственной копии модели или метрики.
 
 ## Общий контракт
 
-`BaseModel.fit(train_data, val_data=None, training=...)` обучает модель и
-возвращает её. Источники train и validation должны поддерживать повторный обход.
-`SequenceDataset` читает Parquet по одной полной последовательности, не
-загружая весь датасет. Батч в терминах проекта — один `seq_ix` из 20 000 строк.
+- один батч — одна независимая `seq_ix`;
+- строки внутри батча обрабатываются в порядке `step_in_seq`;
+- состояние причинной модели сбрасывается между батчами;
+- шаги warm-up обновляют состояние, но не входят в loss и оценку;
+- official validation использует `need_prediction & is_scored`;
+- Global Weighted Pearson считается после объединения выбранных строк, а не как
+  среднее корреляций отдельных последовательностей.
 
-`model.predict(data)` возвращает итератор `PredictionBatch`. В каждом элементе
-есть `sequence` и `predictions` формы `(20000, 2)`, включая прогрев.
-Собирать все предсказания большого датасета в один массив не требуется.
+`SequenceDataset` читает по одной полной последовательности. `BaseModel.predict`
+возвращает поток `PredictionBatch`, поэтому весь набор не нужно держать в памяти.
+Порядок входных признаков сохраняется в метаданных артефакта.
 
-`model.create_predictor()` создаёт независимый снимок весов и памяти.
-`predictor.predict_step(features)` принимает `(112,)` и возвращает `(2,)`;
-`predictor.reset()` начинает новую последовательность. Изменение исходной
-модели через fit не изменяет уже созданный предиктор.
+## Конфигурации
 
-`save(path)` сохраняет новую или пустую директорию артефакта; `GRUModel.load`
-или `load_model(path)` восстанавливает веса. Необученную модель сохранять
-и использовать для предсказаний нельзя.
-
-## Конфигурация Hydra
-
-Общие конфиги установлены вместе с `hft`:
+Общие Hydra-конфиги лежат в `src/hft/configs`:
 
 ```text
-configs/workflow.yaml
-configs/data/connectome.yaml
-configs/training/default.yaml
-configs/models/base.yaml
-configs/models/gru/base.yaml
-configs/models/gru/v1.yaml
-configs/models/gru/v2.yaml
+workflow.yaml
+data/connectome.yaml
+training/{default,gpu,boosting}.yaml
+models/gru/*.yaml
+models/deeplob/*.yaml
+models/boosting/*.yaml
 ```
 
-Композиция идёт от общей базы через базу семейства к версии. Версии содержат
-только отличия. Выбранная модель находится в `cfg.model`:
-
-```sh
-uv run python -m hft.scripts.train.train "models/gru@model=v2" data.max_sequences=1
-```
-
-Посмотреть итоговый конфиг без обучения:
+Версия модели содержит только отличия от базового конфига. Итоговую композицию
+можно посмотреть без запуска:
 
 ```sh
 uv run python -m hft.scripts.train.train --cfg job
 ```
 
-Конфиг участника может добавлять `pkg://hft.configs` в `hydra.searchpath`,
-переопределяя локальные версии. Ядро не знает структуры participants.
-Все относительные пути данных и артефактов отсчитываются от `project_root`,
-а не от директории YAML. Скрипты по умолчанию запускаются из корня репозитория;
-из другой директории передавайте `project_root` явно. В ноутбуке helper получает
-этот корень аргументом.
+Все относительные пути считаются от `project_root`, а не от текущей директории.
 
-## Пример ноутбука
+## Быстрая проверка
 
-```python
-from pathlib import Path
-from hydra.utils import instantiate
-from hft.configuration import compose_notebook_config, resolve_path
-from hft.data import SequenceDataset
-from hft.evaluation import evaluate
-from hft.models import TrainingConfig, load_model
-
-project_root = next(
-    p
-    for p in (Path.cwd(), *Path.cwd().parents)
-    if (p / "pyproject.toml").is_file() and (p / "src/hft").is_dir()
-)
-cfg = compose_notebook_config(
-    project_root / "participants/nikita/notebooks/configs",
-    "model",
-    project_root=project_root,
-    overrides=["data.max_sequences=1", "model.hidden_size=16"],
-)
-train = SequenceDataset(resolve_path(project_root, cfg.data.train), max_sequences=1)
-valid = SequenceDataset(resolve_path(project_root, cfg.data.valid), max_sequences=1)
-model = instantiate(cfg.model)
-model.fit(train, val_data=valid, training=TrainingConfig.from_config(cfg.training))
-model.save(resolve_path(project_root, cfg.outputs.artifact))
-loaded = load_model(resolve_path(project_root, cfg.outputs.artifact))
-
-# Только одна выбранная последовательность собирается в NumPy.
-batch = next(loaded.predict(valid))
-predictions = batch.predictions
-targets = batch.sequence.targets
-report = evaluate(loaded, valid, split="valid", max_sequences=1)
-report
-```
-
-При повторном эксперименте задавайте новый `outputs.artifact`: существующий
-непустой артефакт не перезаписывается. Предсказания не обрезаются; обрезка
-до `[-2, 2]` применяется только внутри официальной метрики.
-
-## Обучение и метрика
-
-Обучение использует AdamW и MSE по исходным таргетам. Последовательность
-обрабатывается соседними фрагментами `training.chunk_length`. Память между
-ними переносится, история градиентов обрывается через detach. Шаги 0–98
-влияют на память, но исключаются из loss. Между последовательностями память
-сбрасывается. Каждый fit начинает обучение заново с заданным seed.
-
-Если validation включён, после каждой эпохи рассчитывается глобальная метрика
-и восстанавливаются веса лучшей эпохи. Без validation сохраняется последняя.
-Артефакт предназначен для инференса: продолжение состояния оптимизатора
-и early stopping пока не реализованы.
-
-### Прогресс обучения GRU
-
-`training.log_every_sequences=5` выводит строку после каждых пяти полных
-батчей: один батч — одна полная последовательность `seq_ix` из 20 000 строк.
-Последний неполный интервал тоже выводится. Значение `0`
-отключает прогресс и сбор его статистики. Настройка работает и в ноутбуке,
-и в CLI; конфигурация Python logger для этого не требуется.
-
-Пример формата с условными числами:
-
-```text
-epoch=1/5 seq=15 | loss=0.842 wp_t0=0.091000 wp_t1=0.063000 weighted_pearson=0.077000 | grad_norm_max=8.4 clipped=30.0% | elapsed=02:15:30
-```
-
-- `seq` — количество обработанных последовательностей в текущей эпохе,
-  а не идентификатор `seq_ix`.
-- `loss` — MSE по исходным таргетам за интервал с учётом числа выбранных строк.
-- `wp_t0`, `wp_t1`, `weighted_pearson` — метрика с обрезкой до `[-2, 2]`
-  по всем строкам `need_prediction` интервала. Корреляции отдельных
-  последовательностей не усредняются. Train-статистика использует прогнозы
-  из обучения, когда веса меняются, поэтому это диагностика, а не оценка
-  одной фиксированной версии модели. Маска `is_scored` применяется к validation.
-- `grad_norm_max` — максимальная общая норма градиентов до clipping за интервал.
-- `clipped` — процент обновлений весов, на которых градиенты были уменьшены;
-  это частота срабатывания clipping, а не величина уменьшения.
-- `elapsed` — время с начала текущего `fit` в формате `HH:MM:SS`, включая
-  завершённую валидацию. Оно не сбрасывается между эпохами.
-
-Строка `epoch_end` содержит loss и Pearson train за всю эпоху с префиксом `train_`,
-а также статистику градиентов за эпоху,
-валидационные `valid_wp_t0`, `valid_wp_t1`, `valid_weighted_pearson`, если
-validation передан, и `best_epoch`. Для train не требуется дополнительный
-проход по данным: хранятся прогнозы только текущей последовательности
-и взвешенные моменты интервала и эпохи.
-
-Для поиска всплесков градиентов можно дополнительно включить DEBUG у logger
-`hft.models.gru`: сообщения содержат `seq_ix`, границы фрагмента, loss и норму
-до clipping. Этот подробный вывод независим от `log_every_sequences`.
-
-Например, вывод каждые 10 последовательностей:
-
-```sh
-uv run python -m hft.scripts.train.train training.log_every_sequences=10
-```
-
-Официальная оценка выбирает `need_prediction & is_scored`, объединяет
-взвешенные моменты по всем последовательностям и усредняет две корреляции
-по таргетам. Средние корреляции отдельных последовательностей не используются.
-Внешняя маска сопоставляется по `(seq_ix, step_in_seq)`; при наличии встроенной
-маски значения должны совпасть. Для диагностической оценки train явно задайте:
-
-```sh
-uv run python -m hft.scripts.evaluate.evaluate data.split=train data.scoring_policy=need_prediction data.max_sequences=1 outputs.report=outputs/train-diagnostic.json
-```
-
-## Полный запуск одной экспериментальной версии
+Перед полным запуском используется одна настоящая последовательность и тот же код:
 
 ```sh
 uv sync --locked
-uv run python -m hft.scripts.train.train data.max_sequences=1 outputs.artifact=artifacts/experiment-01
-uv run python -m hft.scripts.validate.validate data.max_sequences=1 outputs.artifact=artifacts/experiment-01 outputs.report=outputs/experiment-01-valid.json
-uv run python -m hft.scripts.build_submission.build_submission outputs.artifact=artifacts/experiment-01 outputs.submission=outputs/experiment-01.zip
+uv run python -m hft.scripts.train.train \
+  data.max_sequences=1 outputs.artifact=artifacts/smoke
+uv run python -m hft.scripts.validate.validate \
+  data.max_sequences=1 outputs.artifact=artifacts/smoke \
+  outputs.report=outputs/smoke-valid.json
 ```
 
-`data.max_sequences=1` — проверка на одной последовательности, а не полный
-validation score. Уберите ограничение для полного эксперимента. CUDA можно
-выбрать через `training.device=cuda`, если она доступна; submission работает на CPU.
+`data.max_sequences=1` проверяет путь выполнения, но не даёт сопоставимую оценку
+качества. Для подтверждённого результата ограничение снимают, а запись добавляют в
+`experiments/runs.jsonl` вместе с протоколом, split, seed и хэшем конфига.
 
-Артефакт содержит `manifest.json`, `resolved_config.yaml` и CPU `model.pt`.
-Формат манифеста — версия 1; поддерживаемый kind — gru. Сохраняются архитектура,
-порядок признаков/таргетов, конфиг, seed и история эпох. Загружается state_dict
-через `weights_only=True`, а не произвольный объект Python.
+## Модели
 
-ZIP содержит только `solution.py`, `model.onnx` и `deployment.json`. Модель
-экспортируется на один шаг с явным входом hidden; PyTorch и ONNX сравниваются
-с допусками float32. Распакованный callback запускается независимо, проверяются
-прогрев, сброс памяти, повторяемость и размер до 20 000 000 байт.
-В сообщении сборщика есть численная погрешность и скорость проверочного прогона.
-Это не измерение всего скрытого теста; запуск в целевой Linux-среде также
-нужно проверять отдельно. Для экспорта выбран проверенный legacy-экспортёр
-PyTorch; его предупреждение об устаревании известно.
+### GRU и DeepLOB
 
-## Следующие адаптеры
+Обе модели обучаются причинно соседними фрагментами одной последовательности.
+Скрытое состояние переносится между фрагментами и отсоединяется от старого графа;
+между `seq_ix` оно сбрасывается. Доступны checkpoint и точное продолжение обучения
+при наличии состояния оптимизатора и RNG.
 
-Локальный reproducible split и формат результатов для исследовательских веток
-описаны в [локальной оценке](local_evaluation.md). Он не заменяет official
-validation и использует все required rows train как явно маркированную локальную
-маску.
+Выбор DeepLOB вместо GRU:
 
-LSTM, tsai, CatBoost, XGBoost, LightGBM и ансамбли ещё не реализованы.
-Они будут соблюдать тот же контракт модели. Stacking располагается в
-`ensembles/`, но реализует BaseModel и выбирается через группу models/stacking.
-Конфиг ансамбля подключает версии компонентов через Hydra defaults с отдельными
-packages; параметры компонентов не копируются целиком.
-Метамодель должна обучаться на out-of-fold предсказаниях с разбиением по seq_ix.
-Официальный validation не используется для обучения метамодели.
+```sh
+uv run python -m hft.scripts.train.train \
+  '~models/gru@model' '+models/deeplob@model=v3'
+```
+
+### XGBoost
+
+Boosting использует причинные рецепты A-192, B-252 или MICRO4 B. Поддерживаются
+обычный squared error и competition-weighted objective. Схема признаков и её хэш
+обязательны; перестановка столбцов считается несовместимой моделью.
+
+```sh
+uv run python -m hft.scripts.train.train \
+  '~models/gru@model' '+models/boosting@model=v1' training=boosting
+```
+
+Опциональные зависимости для Optuna/LightGBM:
+
+```sh
+uv sync --locked --group boosting
+```
+
+## Артефакты и submission
+
+Сохранение модели публикует новый каталог атомарно и не перезаписывает непустой
+артефакт. Метаданные содержат архитектуру, точный порядок признаков, историю,
+конфиг и сведения о validation. Тяжёлые веса и прогнозы не коммитятся.
+
+Сборка submission:
+
+```sh
+uv run python -m hft.scripts.build_submission.build_submission \
+  outputs.artifact=artifacts/run-01 \
+  outputs.submission=outputs/run-01.zip
+```
+
+Для нейросетей сборщик экспортирует ONNX и сравнивает его с PyTorch. Для boosting
+сохраняются нативная модель и автономный runtime. ZIP проверяется в изолированной
+директории: состав, warm-up, сброс состояния, конечность прогнозов и лимит размера.
+
+## Что считать завершённым экспериментом
+
+1. Конфиг и код находятся в Git.
+2. Smoke проходит тем же кодом, что полный запуск.
+3. Split, маска и порядок признаков зафиксированы.
+4. Метрика рассчитана на заявленном протоколе.
+5. Существенный запуск записан одной строкой в `experiments/runs.jsonl`.
+6. Нужные веса сохранены вне Git и связаны с конфигом/коммитом.
+7. Для submission пройдена автономная проверка ZIP и измерен целевой runtime.
+
+Результаты разных split или масок нельзя объединять в один рейтинг. Значения на
+32 старых dev-последовательностях служат исследовательской диагностикой и не
+заменяют verification полного validation.

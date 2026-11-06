@@ -177,7 +177,7 @@ def evaluate_local_run(
     prediction_dir = output_dir / "predictions"
     if save_predictions:
         prediction_dir.mkdir()
-    dataset = SequenceDataset(Path(data_path), sequence_ids=split.ids(role))
+    dataset = SequenceDataset(Path(data_path), seq_ids=tuple(split.ids(role)))
     sequence_count = 0
     for output in model.predict(dataset):
         batch, predictions = output.sequence, np.asarray(output.predictions, dtype=np.float32)

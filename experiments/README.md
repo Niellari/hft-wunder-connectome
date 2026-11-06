@@ -1,19 +1,26 @@
 # Эксперименты
 
-Каждый каталог — воспроизводимый запуск или связанная серия. `runs.jsonl` — канонический реестр фактически полученных результатов; крупные веса и прогнозы остаются вне Git.
+Каждый каталог отвечает на один вопрос. Внутри — только короткий `README.md` и, когда это часть контракта, малая схема. Исполняемый код находится в `src/hft`, все подтверждённые запуски — в едином [`runs.jsonl`](runs.jsonl). Веса, прогнозы и кэши остаются во внешнем хранилище.
 
-| Каталог | Вопрос |
+| Эксперимент | Что проверяли |
 | --- | --- |
-| [`market-data-structure`](market-data-structure/README.md) | Проверяли форму независимых последовательностей, warm-up и допустимость причинной обработки; это основа протокола, а не результат модели. |
-| [`micro4-pca-events`](micro4-pca-events/README.md) | F2 дополняли train-only group PCA и причинными событиями; Events выиграли внутри отдельного MICRO 4 split, но не сопоставимы с прежними сериями. Historical directional change сохранён, но исключён из выводов из-за future leakage. |
-| [`causal-baselines`](causal-baselines/README.md) | Сравнили текущие 112 значений с простыми причинными лагами и MLP; лаги не улучшили baseline. |
-| [`feature-family-comparison`](feature-family-comparison/README.md) | Сравнили пять точных семейств: стандартизацию, разности/EMA, сводные группы и взаимодействия. Причинный F2 выиграл у CatBoost и MLP на одном dev. |
-| [`f2-component-ablation`](f2-component-ablation/README.md) | К текущим 112 входам добавляли разности на лагах и EMA этих изменений для price-like, volume-like и trade-like групп. Полный F2 улучшил локальный F0, но вывод ограничен одним dev split. |
-| [`data-regime-scaling`](data-regime-scaling/README.md) | Меняли число независимых train-последовательностей и строк на последовательность; 512×4 096 дало лучшую точку в этой серии. |
-| [`snapshot-event-features`](snapshot-event-features/README.md) | Из текущих групп анонимизированных входов считали квантили, концентрацию, PCA-остатки, а из причинных разностей — события, их возраст и частоту. S02 и E04 activity control дали положительные dev-оценки, но controls и интервалы ограничивают вывод. |
-| [`temporal-history-features`](temporal-history-features/README.md) | Проверяли дальнюю историю, event-время, CUSUM, Haar и recurrence; ни один вариант не дал устойчивого выигрыша над F2. |
-| [`temporal-pattern-features`](temporal-pattern-features/README.md) | Проверяли entropy, path signatures, causal kernels и motifs с matched controls; положительные точки не подтвердились. |
-| [`learned-representations`](learned-representations/README.md) | Проверяли learned encoders против PCA/random/static controls; лучшая точка PCA, но ни один вывод не независим. |
-| [`landscape-dynamics`](landscape-dynamics/README.md) | Wave 6: восемь динамических hypotheses и controls; только G1 номинально положителен, Stage C не подтвердил комбинацию. |
-| [`capacity-data-feature-scaling`](capacity-data-feature-scaling/README.md) | Матрица 24 запусков ёмкости/данных/признаков; максимум 0.386733, но historical параметры M0/M1 частично не опубликованы. |
-| [`compute-backend-preflight`](compute-backend-preflight/README.md) | Технические CPU/GPU preflight, не научные оценки качества моделей. |
+| [`market-data-structure`](market-data-structure/README.md) | Форму батчей, warm-up и причинный порядок обработки. |
+| [`causal-baselines`](causal-baselines/README.md) | Простые причинные CatBoost/MLP baseline. |
+| [`feature-family-comparison`](feature-family-comparison/README.md) | F0–F4 и выбор причинного F2. |
+| [`f2-component-ablation`](f2-component-ablation/README.md) | Вклад групп разностей и EMA в F2. |
+| [`f2-core-selection-192`](f2-core-selection-192/README.md) | Сжатие F2-660 до замороженного ядра A-192. |
+| [`feature-ab-36`](feature-ab-36/README.md) | 37 изолированных добавок к A-192 и совместный B-252. |
+| [`boosting-weighted-objective`](boosting-weighted-objective/README.md) | Weighted objective и ёмкость XGBoost. |
+| [`phase-behavior`](phase-behavior/README.md) | Поведение GRU и F2 в причинных фазах. |
+| [`joint-inference`](joint-inference/README.md) | Качество и one-CPU стоимость ONNX + XGBoost. |
+| [`micro4-pca-events`](micro4-pca-events/README.md) | Group PCA и причинные MICRO4-события. |
+| [`data-regime-scaling`](data-regime-scaling/README.md) | Масштаб данных при фиксированном протоколе. |
+| [`snapshot-event-features`](snapshot-event-features/README.md) | Snapshot- и event-признаки с controls. |
+| [`temporal-history-features`](temporal-history-features/README.md) | Длинную историю, event-time, CUSUM, Haar и recurrence. |
+| [`temporal-pattern-features`](temporal-pattern-features/README.md) | Entropy, signatures, kernels и motifs. |
+| [`learned-representations`](learned-representations/README.md) | Learned encoders против PCA/random controls. |
+| [`landscape-dynamics`](landscape-dynamics/README.md) | Динамические гипотезы Wave 6. |
+| [`capacity-data-feature-scaling`](capacity-data-feature-scaling/README.md) | Совместное изменение ёмкости, данных и признаков. |
+| [`compute-backend-preflight`](compute-backend-preflight/README.md) | Только технический CPU/GPU preflight. |
+
+Global WP всегда публикуется вместе с протоколом. Результаты разных split нельзя объединять в общий рейтинг.
