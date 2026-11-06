@@ -247,3 +247,251 @@ def test_group_rejects_late_named_schema(write_sequences):
             training=TrainingConfig(batch_size=3, chunk_length=10000, log_every_sequences=0),
         )
     assert not forwards
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+@pytest.mark.parametrize("family", ["gru", "deeplob"])
+def test_cuda_reporting_transfers_are_bounded_per_group(write_sequences, family):
+    # Arrange
+    import logging
+
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    from hft.models import DeepLOBModel, GRUModel
+    from hft.models.training import fit_recurrent_batch
+
+    class Transfers(TorchDispatchMode):
+        def __init__(self):
+            self.copies = self.scalars = 0
+
+        def __torch_dispatch__(self, function, types, args=(), kwargs=None):
+            kwargs = kwargs or {}
+            if args and isinstance(args[0], torch.Tensor) and args[0].device.type == "cuda":
+                if (
+                    function == torch.ops.aten._to_copy.default
+                    and str(kwargs.get("device")) == "cpu"
+                ):
+                    self.copies += 1
+                if function == torch.ops.aten._local_scalar_dense.default:
+                    self.scalars += 1
+            return function(*args, **kwargs)
+
+    batches = tuple(SequenceDataset(write_sequences(ids=(11,))))
+    results, transfers = [], []
+    previous = logging.getLogger("hft.models.training").level
+    logging.getLogger("hft.models.training").setLevel(logging.WARNING)
+
+    # Act
+    try:
+        for chunk in (1000, 5000):
+            model = (
+                GRUModel(hidden_size=2, num_layers=1)
+                if family == "gru"
+                else DeepLOBModel(
+                    conv_channels=2,
+                    instrument_channels=2,
+                    auxiliary_channels=2,
+                    inception_channels=2,
+                    hidden_size=2,
+                    early_temporal_layers=0,
+                    late_temporal_layers=1,
+                    auxiliary_encoder="mlp",
+                    grouped_instruments=True,
+                    extra_feature_names=["p_ema_4_i0_p0"],
+                    feature_compile="off",
+                )
+            )
+            model.network.cuda().train()
+            optimizer = torch.optim.AdamW(model.network.parameters())
+            counter = Transfers()
+            with counter:
+                result = fit_recurrent_batch(
+                    model.network,
+                    batches,
+                    optimizer=optimizer,
+                    training=TrainingConfig(device="cuda", chunk_length=chunk),
+                )
+            results.append(result)
+            transfers.append((counter.copies, counter.scalars, 20000 // chunk))
+    finally:
+        logging.getLogger("hft.models.training").setLevel(previous)
+
+    # Assert
+    for result, (copies, scalars, chunks) in zip(results, transfers, strict=True):
+        assert result.statistics.elements == 39802
+        assert result.statistics.updates == chunks
+        assert result.predictions[0].shape == (20000, 2)
+        assert np.isfinite(result.predictions[0]).all()
+        assert copies <= 4, transfers
+        # Preserve mask/loss/norm/clipping decisions, but avoid three additional
+        # scalar reporting reads on every chunk.
+        assert scalars <= 4 * chunks, transfers
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+@pytest.mark.parametrize("family", ["gru", "deeplob"])
+@pytest.mark.parametrize("collect", [False, True])
+def test_cuda_group_returns_complete_detached_reporting(
+    write_sequences, monkeypatch, family, collect
+):
+    # Arrange
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    from hft.models import DeepLOBModel, GRUModel, training
+
+    class Allocations(TorchDispatchMode):
+        def __init__(self):
+            self.prediction_buffers = 0
+
+        def __torch_dispatch__(self, function, types, args=(), kwargs=None):
+            kwargs = kwargs or {}
+            if function == torch.ops.aten.empty.memory_format and list(args[0]) == [2, 20000, 2]:
+                if torch.device(kwargs.get("device", "cpu")).type == "cuda":
+                    self.prediction_buffers += 1
+            return function(*args, **kwargs)
+
+    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
+    batches = (batch, replace(batch, seq_ix=22, features=-batch.features, targets=-batch.targets))
+    model = (
+        GRUModel(hidden_size=2, num_layers=1)
+        if family == "gru"
+        else DeepLOBModel(
+            conv_channels=2,
+            instrument_channels=2,
+            auxiliary_channels=2,
+            inception_channels=2,
+            hidden_size=2,
+            early_temporal_layers=0,
+            late_temporal_layers=1,
+            auxiliary_encoder="mlp",
+            grouped_instruments=True,
+            extra_feature_names=["p_ema_4_i0_p0"],
+            feature_compile="off",
+        )
+    )
+    model.network.cuda().train()
+    optimizer = torch.optim.AdamW(model.network.parameters())
+    chunks, norms = [], []
+    model.network.register_forward_hook(
+        lambda net, args, result: chunks.append(result[0].detach().cpu().numpy().copy())
+    )
+    clip = training._clip_grad_norm_float64_
+
+    def observe_norm(*args, **kwargs):
+        result = clip(*args, **kwargs)
+        norms.append(float(result))
+        return result
+
+    monkeypatch.setattr(training, "_clip_grad_norm_float64_", observe_norm)
+    counter = Allocations()
+
+    # Act
+    with counter:
+        result = training.fit_recurrent_batch(
+            model.network,
+            batches,
+            optimizer=optimizer,
+            training=TrainingConfig(device="cuda", batch_size=2, chunk_length=64),
+            collect_predictions=collect,
+        )
+
+    # Assert
+    # First chunk is warmup only; the last chunk has32 events.
+    assert len(chunks) == 313 and len(norms) == 312
+    assert result.statistics.updates == 312
+    assert result.statistics.elements == 2 * 39802
+    assert result.statistics.grad_norm_max == max(norms)
+    assert result.statistics.clipped_updates == sum(value + 1e-6 > 1 for value in norms)
+    assert isinstance(result.statistics.loss_total, float)
+    assert result.statistics.loss_total > 0
+    assert counter.prediction_buffers == int(collect)
+    if collect:
+        observed = np.concatenate(chunks, axis=1)
+        for i, prediction in enumerate(result.predictions):
+            np.testing.assert_array_equal(prediction, observed[i])
+            assert prediction.dtype == np.float32 and prediction.flags.owndata
+        assert not np.shares_memory(*result.predictions)
+    else:
+        assert result.predictions is None
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+@pytest.mark.parametrize("fault", ["loss", "gradient", "optimizer"])
+def test_cuda_reporting_preserves_failure_before_update(write_sequences, fault):
+    # Arrange
+    from hft.models.gru import GRUModel
+    from hft.models.training import fit_recurrent_batch
+
+    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
+    if fault == "loss":
+        batch = replace(batch, targets=np.full_like(batch.targets, 1e38))
+    model = GRUModel(hidden_size=2, num_layers=1)
+    model.network.cuda().train()
+    optimizer = torch.optim.AdamW(model.network.parameters())
+    updates = []
+    optimizer.register_step_post_hook(lambda *args: updates.append(True))
+    if fault == "gradient":
+        next(model.network.parameters()).register_hook(
+            lambda gradient: torch.full_like(gradient, float("inf"))
+        )
+    if fault == "optimizer":
+
+        def fail(*args):
+            raise RuntimeError("test optimizer failure")
+
+        optimizer.register_step_pre_hook(fail)
+    before = {name: value.detach().clone() for name, value in model.network.state_dict().items()}
+    error = ValueError if fault == "loss" else RuntimeError
+    message = (
+        "nonfinite training loss"
+        if fault == "loss"
+        else "non-finite"
+        if fault == "gradient"
+        else "test optimizer failure"
+    )
+
+    # Act / Assert
+    with pytest.raises(error, match=message):
+        fit_recurrent_batch(
+            model.network,
+            (batch,),
+            optimizer=optimizer,
+            training=TrainingConfig(device="cuda", chunk_length=256),
+        )
+    assert not updates
+    for name, value in model.network.state_dict().items():
+        torch.testing.assert_close(value, before[name], rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("device", ["cpu", "cuda"])
+def test_debug_reporting_keeps_each_selected_chunk(write_sequences, caplog, device):
+    # Arrange
+    import logging
+
+    from hft.models.gru import GRUModel
+    from hft.models.training import fit_recurrent_batch
+
+    if device == "cuda" and not torch.cuda.is_available():
+        pytest.skip("CUDA required")
+    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
+    model = GRUModel(hidden_size=2, num_layers=1)
+    model.network.to(device)
+    optimizer = torch.optim.AdamW(model.network.parameters())
+
+    # Act
+    with caplog.at_level(logging.DEBUG, logger="hft.models.training"):
+        result = fit_recurrent_batch(
+            model.network,
+            (batch,),
+            optimizer=optimizer,
+            training=TrainingConfig(device=device, chunk_length=5000),
+            epoch=3,
+        )
+
+    # Assert
+    messages = [
+        record.message for record in caplog.records if record.message.startswith("Recurrent chunk:")
+    ]
+    assert len(messages) == 4
+    assert all("epoch=3" in message and "grad_norm=" in message for message in messages)
+    assert result.statistics.updates == 4

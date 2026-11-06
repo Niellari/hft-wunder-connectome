@@ -17,6 +17,10 @@ uv run python -m hft.scripts.workflows registry build
 
 ## Обучение и оценка моделей в `hft`
 
+CUDA-обучение GRU и DeepLOB переносит статистику и предсказания на CPU после
+каждой группы батчей; подробнее в
+[инструкции по отчётности](docs/model_workflows.md#отчётность-при-обучении-на-cuda).
+
 Реализован общий контракт `BaseModel`: `fit`, потоковый `predict`, `save`,
 `load`, `create_predictor`. Первый адаптер  — обучаемая PyTorch GRU.
 Пошаговый предиктор хранит собственную память и сбрасывает её между `seq_ix`.
