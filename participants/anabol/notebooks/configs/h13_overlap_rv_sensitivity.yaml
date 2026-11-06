@@ -1,0 +1,63 @@
+data:
+  path: notebooks/experiments/data1/train.parquet
+  expected_sha256: 4a7756449a4bcf272cf715bb405a2152987041605f6c1cce650243ab2abf4e81
+  expected_row_groups: 10607
+  rows_per_sequence: 20000
+  window_rows: 100
+  fields:
+  - i0_dv0
+  - i0_dv1
+  - i0_dv2
+  - i0_dv3
+  - i1_dv0
+  - i1_dv1
+  - i1_dv2
+  - i1_dv3
+cache:
+  h8_runner: scripts/research/h8_dv_window_clustering.py
+  h8_summary: data/outputs/H8_dv_window_clustering/full_train/full_summary.json
+  h8_rv: data/outputs/H8_dv_window_clustering/full_train/full_features/window_rv_by_scale.npy
+  h8_scales: data/outputs/H8_dv_window_clustering/full_train/full_rms_scales_by_fold.npy
+  h12_summary: data/outputs/H12_joint_trade_state/summary.json
+experiment:
+  seed: 20261105
+  fold_rule: int64(row_group_index) % 5
+  ab_split:
+    A_first_row_groups:
+    - 0
+    - 5302
+    B_second_row_groups:
+    - 5303
+    - 10606
+  k: 2
+  units:
+  - i0
+  - i1
+  metrics:
+  - ARI
+  - NMI
+  - label-aligned disagreement
+  - cluster shares
+  - nearest-medoid distance
+  - silhouette
+fit:
+  train_sequences: 100
+  windows_per_sequence: 50
+  fit_cap: 5000
+  kmedoids_restarts: 3
+  kmedoids_max_iterations: 30
+  shared_scaling_reference: nonoverlap training sample, same within split across arms
+sampling:
+  nonoverlap_stride: 100
+  overlap_stride: 1
+  overlap_run_endpoints_per_group: 50
+  valid_endpoint_min: 99
+  valid_endpoint_max: 19999
+  overlap_rows_covered_per_group: 149
+  nonoverlap_unique_rows_covered_max: 5000
+  cv_rolling_test_groups: 100
+  cv_rolling_test_endpoints_per_group: 10
+  cv_primary_silhouette_groups: 100
+  cv_primary_silhouette_windows_per_group: 10
+output:
+  directory: data/outputs/H13_overlap_rv_sensitivity

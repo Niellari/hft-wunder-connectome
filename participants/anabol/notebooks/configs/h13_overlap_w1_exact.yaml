@@ -1,0 +1,27 @@
+data:
+  path: notebooks/experiments/data1/train.parquet
+  expected_sha256: 4a7756449a4bcf272cf715bb405a2152987041605f6c1cce650243ab2abf4e81
+  expected_row_groups: 10607
+  rows_per_group: 20000
+  windows_per_group: 200
+  window_rows: 100
+cache:
+  h8_runner: scripts/research/h8_dv_window_clustering.py
+sampling:
+  h13_config: notebooks/configs/h13_overlap_rv_sensitivity.yaml
+  manifest: data/outputs/H13_overlap_rv_sensitivity/sample_manifest.csv
+  manifest_sha256: 4276d0250f31730510dcb6a47e4b7cf4d63f405f8710f6c38457b3d908c98313
+  fit_manifest_contract: Reuse H13 exact object IDs and endpoints; no resampling
+experiment:
+  seed: 20261105
+  folds: 5
+  fold_rule: int64(row_group_index) % 5
+  k: 2
+  fit_windows_per_arm: 5000
+  kmedoids_restarts: 3
+  kmedoids_max_iterations: 30
+  W1_formula: mean across 4 channels of empirical W1 over sorted 100 raw values divided
+    by frozen channelwise train RMS increments
+  coordinate_standardization: none
+output:
+  base_directory: data/outputs/H13_overlap_rv_sensitivity
