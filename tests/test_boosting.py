@@ -92,6 +92,151 @@ def test_versioned_features_causality_and_reset(recipe):
     np.testing.assert_array_equal(alternate[:280], expected[:280])
 
 
+@pytest.mark.parametrize("warmup", [0, 37, 600])
+@pytest.mark.parametrize("strided", [False, True])
+def test_micro4_batch_matches_steps_and_mixed_state(warmup, strided, monkeypatch):
+    # Arrange: dense PCA also exercises rounding beyond identity components.
+    from hft.models.boosting import BoostingFeatureState, boosting_feature_names
+
+    rng = np.random.default_rng(123)
+    parameters = fixed_feature_parameters("micro4-b-v1")
+    parameters["means"] = rng.normal(size=(4, 22)).tolist()
+    parameters["components"] = rng.normal(size=(4, 4, 22)).tolist()
+    parameters["event_scale"] = rng.uniform(0.1, 2.0, size=112).tolist()
+    names = boosting_feature_names("micro4-b-v1")
+    reference = BoostingFeatureState("micro4-b-v1", names, parameters)
+    actual = BoostingFeatureState("micro4-b-v1", names, parameters)
+    values = rng.normal(size=(warmup + 1400, 112)).astype(np.float32)
+    if strided:
+        values = values[:, ::-1]
+    for row in values[:warmup]:
+        reference.update(row)
+        actual.update(row)
+    original_update = actual.update
+
+    def forbidden_step(_):
+        raise AssertionError("transform must not dispatch each row through update")
+
+    monkeypatch.setattr(actual, "update", forbidden_step)
+    retained = []
+    start = warmup
+    # Includes empty input, lag boundaries and multiple ring-buffer wraps.
+    for size in (0, 1, 4, 16, 64, 513, 0, 691):
+        part = values[start : start + size]
+        expected = np.asarray([reference.update(row) for row in part], np.float32).reshape(-1, 732)
+
+        # Act
+        result = actual.transform(part)
+
+        # Assert
+        np.testing.assert_array_equal(result, expected)
+        assert result.dtype == np.float32
+        for key in (
+            "history",
+            "count",
+            "event_age",
+            "event_run",
+            "event_count",
+            "event_signed",
+            "event_ema",
+            "_micro4_buffer",
+        ):
+            if key == "_micro4_buffer" and not reference.count:
+                continue
+            np.testing.assert_array_equal(getattr(actual, key), getattr(reference, key))
+        for horizon in (4, 16, 64):
+            np.testing.assert_array_equal(actual.averages[horizon], reference.averages[horizon])
+        for old, frozen in retained:
+            np.testing.assert_array_equal(old, frozen)
+        retained.append((result, result.copy()))
+        start += size
+        # Interleave a single step without resetting state.
+        np.testing.assert_array_equal(
+            original_update(values[start]), reference.update(values[start])
+        )
+        start += 1
+    actual.reset()
+    reference.reset()
+    np.testing.assert_array_equal(
+        actual.transform(values[:80]), np.stack([reference.update(r) for r in values[:80]])
+    )
+
+
+@pytest.mark.parametrize("fault", ["nan", "inf", "width", "rank"])
+def test_micro4_batch_invalid_input_preserves_state(fault):
+    # Arrange
+    import copy
+
+    from hft.models.boosting import BoostingFeatureState, boosting_feature_names
+
+    state = BoostingFeatureState(
+        "micro4-b-v1",
+        boosting_feature_names("micro4-b-v1"),
+        fixed_feature_parameters("micro4-b-v1"),
+    )
+    state.update(np.ones(112, np.float32))
+    before = copy.deepcopy(state.__dict__)
+    values = np.ones((20, 112), np.float32)
+    if fault in ("nan", "inf"):
+        values[-1, 0] = np.nan if fault == "nan" else np.inf
+    elif fault == "width":
+        values = values[:, :-1]
+    else:
+        values = values[0]
+
+    # Act / Assert
+    with pytest.raises(ValueError):
+        state.transform(values)
+    for key in (
+        "history",
+        "count",
+        "event_age",
+        "event_run",
+        "event_count",
+        "event_signed",
+        "event_ema",
+    ):
+        np.testing.assert_array_equal(getattr(state, key), before[key])
+    for horizon in (4, 16, 64):
+        np.testing.assert_array_equal(state.averages[horizon], before["averages"][horizon])
+
+
+def test_micro4_batch_overflow_preserves_stepper_failure_state():
+    # Arrange: finite raw rows overflow the derived group statistics.
+    from hft.models.boosting import BoostingFeatureState, boosting_feature_names
+
+    names = boosting_feature_names("micro4-b-v1")
+    parameters = fixed_feature_parameters("micro4-b-v1")
+    reference = BoostingFeatureState("micro4-b-v1", names, parameters)
+    actual = BoostingFeatureState("micro4-b-v1", names, parameters)
+    values = np.zeros((4, 112), np.float32)
+    values[2] = np.finfo(np.float32).max
+    values[3] = -np.finfo(np.float32).max
+
+    # Act
+    with np.errstate(over="ignore", invalid="ignore"):
+        with pytest.raises(ValueError, match="nonfinite generated"):
+            for row in values:
+                reference.update(row)
+        with pytest.raises(ValueError, match="nonfinite generated"):
+            actual.transform(values)
+
+    # Assert: stop at the same failed row, including its partial statistics.
+    for key in (
+        "history",
+        "count",
+        "event_age",
+        "event_run",
+        "event_count",
+        "event_signed",
+        "event_ema",
+        "_micro4_buffer",
+    ):
+        np.testing.assert_array_equal(getattr(actual, key), getattr(reference, key))
+    for horizon in (4, 16, 64):
+        np.testing.assert_array_equal(actual.averages[horizon], reference.averages[horizon])
+
+
 @pytest.mark.parametrize("recipe", ["b252-v1", "micro4-b-v1"])
 def test_versioned_features_constant_and_window_boundaries(recipe):
     # Arrange

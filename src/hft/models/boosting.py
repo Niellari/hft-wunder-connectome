@@ -536,9 +536,101 @@ class BoostingFeatureState:
         values = np.asarray(features, np.float32)
         if values.ndim != 2 or values.shape[1] != 112 or not np.isfinite(values).all():
             raise ValueError("expected [N,112] finite features")
+        if self.recipe == "micro4-b-v1":
+            return self._transform_micro4(values)
         return np.asarray([self.update(row) for row in values], np.float32).reshape(
             len(values), len(self.feature_names)
         )
+
+    def _transform_micro4(self, values: np.ndarray) -> np.ndarray:
+        """Compute a chunk with the same arithmetic and final state as update."""
+        size = len(values)
+        output = np.empty((size, 732), np.float32)
+        if not size:
+            return output
+        count = self.count
+        output[:, :112] = values
+        prefix = min(count, 64)
+        history = self.history[np.arange(count - prefix, count) % 512]
+        extended = np.concatenate((history, values))
+        for columns, horizons, position in (
+            (self.price, (1, 4, 16, 64), 112),
+            (self.other, (4, 16), 420),
+        ):
+            for lag in horizons:
+                width = len(columns)
+                target = output[:, position : position + width]
+                target.fill(0)
+                start = max(0, lag - count)
+                if start < size:
+                    target[start:] = (
+                        values[start:, columns]
+                        - extended[prefix + start - lag : prefix + size - lag, columns]
+                    )
+                position += width
+        changes = np.empty_like(values)
+        changes[0] = values[0] - self.history[(count - 1) % 512] if count else 0
+        changes[1:] = values[1:] - values[:-1]
+        averages = {}
+        for horizon, price_position in ((4, 288), (16, 332), (64, 376)):
+            alpha = np.float32(2 / (horizon + 1))
+            scaled = alpha * changes
+            average = self.averages[horizon]
+            for i in range(size):
+                average = scaled[i] + (np.float32(1) - alpha) * average
+                output[i, price_position : price_position + 44] = average[self.price]
+                if horizon != 64:
+                    offset = 556 if horizon == 4 else 624
+                    output[i, offset : offset + 68] = average[self.other]
+            averages[horizon] = average
+        signed = np.empty((size, 4), np.float32)
+        magnitude = np.empty_like(signed)
+        hits = np.empty((size, 4), bool)
+        for group, (columns, mean, components) in enumerate(
+            zip(self._micro4_groups, self._micro4_means, self._micro4_components)
+        ):
+            group_changes = np.ascontiguousarray(changes[:, columns])
+            signed[:, group] = group_changes.mean(axis=1)
+            magnitude[:, group] = np.abs(group_changes).mean(axis=1)
+            hits[:, group] = (np.abs(group_changes) > self._micro4_event_scale[columns]).mean(
+                axis=1
+            ) > 0.25
+            centered = np.ascontiguousarray(values[:, columns] - mean)
+            output[:, 692 + group * 4 : 696 + group * 4] = (centered[:, None, :] @ components.T)[
+                :, 0, :
+            ]
+        alpha = np.float32(2 / 33)
+        events = output[:, 708:].reshape(size, 4, 6)
+        age, run, event_count = self.event_age, self.event_run, self.event_count
+        event_signed, event_ema = self.event_signed, self.event_ema
+        for i in range(size):
+            event_ema = (
+                alpha * (signed[i] - event_signed if count + i else np.zeros(4, np.float32))
+                + (np.float32(1) - alpha) * event_ema
+            )
+            age = np.where(hits[i], 0, age + 1 if count + i else 0).astype(np.float32)
+            run = np.where(hits[i], run + 1 if count + i else 1, 0).astype(np.float32)
+            event_count = 0.95 * event_count + hits[i]
+            events[i, :, 0] = age
+            events[i, :, 1] = run
+            events[i, :, 2] = event_count
+            events[i, :, 3] = magnitude[i]
+            events[i, :, 4] = signed[i]
+            events[i, :, 5] = event_ema
+            event_signed = signed[i].copy()
+        if not np.isfinite(output).all():
+            # Replay from the untouched initial state to preserve both the
+            # original failure position and its partially updated statistics.
+            return np.asarray([self.update(row) for row in values], np.float32)
+        self.averages.update(averages)
+        self.event_age, self.event_run, self.event_count = age, run, event_count
+        self.event_signed, self.event_ema = event_signed, event_ema
+        retained = min(size, 512)
+        indices = (count + np.arange(size - retained, size)) % 512
+        self.history[indices] = values[-retained:]
+        self.count += size
+        self._micro4_buffer[:] = output[-1]
+        return output
 
 
 def fit_boosting_features(recipe: str, source, steps: np.ndarray, calibration: Mapping) -> dict:
