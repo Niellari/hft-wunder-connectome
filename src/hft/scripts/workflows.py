@@ -16,7 +16,7 @@ from omegaconf import DictConfig, OmegaConf
 from hft.configuration import resolve_path
 from hft.data import SequenceDataset
 from hft.evaluation import evaluate
-from hft.models import BaseModel, PyTorchModel, TrainingConfig, load_model
+from hft.models import BaseModel, DeepLOBModel, PyTorchModel, TrainingConfig, load_model
 
 
 def write_report(path: Path, report: dict):
@@ -60,10 +60,15 @@ def train_from_config(cfg: DictConfig) -> Path:
         and isinstance(owner, type)
         and issubclass(owner, BaseModel)
     )
+    runtime_override = None
     if target is load_model or is_model_loader:
         if not model_config.get("path"):
             raise ValueError("model.path is required for artifact loading")
         model_config.path = str(resolve_path(root, model_config.path))
+        if "feature_compile" in model_config:
+            runtime_override = model_config.pop("feature_compile")
+            if type(runtime_override) is not str:
+                raise ValueError("model.feature_compile must be a string")
     elif isinstance(target, type) and issubclass(target, PyTorchModel):
         width = len(train_data.feature_columns)
         configured = model_config.get("input_size")
@@ -71,6 +76,10 @@ def train_from_config(cfg: DictConfig) -> Path:
             raise ValueError("model input_size does not match data feature columns")
         model_config.input_size = width
     model = instantiate(model_config)
+    if runtime_override is not None:
+        if not isinstance(model, DeepLOBModel):
+            raise ValueError("model.feature_compile requires DeepLOB")
+        model.feature_compile = runtime_override
     model.resolved_config = {**model.resolved_config, **OmegaConf.to_container(cfg, resolve=True)}
     validation_enabled = cfg.data.get("valid") is not None and cfg.data.get(
         "validation_during_fit", True

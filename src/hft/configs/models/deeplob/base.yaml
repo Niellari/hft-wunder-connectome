@@ -20,3 +20,6 @@ grouped_instruments: false # true | false; independent weights in groups=2.
 extra_feature_names: []
 extra_hidden_size: 32
 extra_output_size: 16
+
+# CUDA training of complete feature chunks: off | compile | compile_cuda_graphs.
+feature_compile: compile

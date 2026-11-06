@@ -2,6 +2,49 @@
 
 ## DeepLOB
 
+### Компиляция дополнительных признаков
+
+`model.feature_compile` задаёт способ расчёта дополнительных признаков при
+обучении на CUDA. Семейный конфиг DeepLOB по умолчанию использует `compile`.
+
+| Значение | Выполнение |
+|---|---|
+| `"off"` | Обычный векторизованный расчёт |
+| `compile` | `torch.compile` в стандартном режиме |
+| `compile_cuda_graphs` | `torch.compile` с `reduce-overhead` и CUDA Graphs, где поддерживаются |
+
+Компилируется полный чанк полной группы батчей, заданных `training.chunk_length`
+и `training.batch_size`. Короткие чанки, неполные группы батчей, CPU, validation,
+prediction и ONNX используют обычный расчёт. У версий без дополнительных признаков
+эта настройка не запускает компилятор. Первый подходящий чанк включает подготовку
+компиляции; ускорение зависит от устройства и доли расчёта признаков в обучении.
+В логах `requested` показывает выбранный режим, `effective` — фактический.
+
+```yaml
+model:
+  feature_compile: compile
+```
+
+При загрузке сохраняется режим из `resolved_config.runtime.feature_compile`.
+Артефакты без этой настройки используют `"off"`. Режим можно изменить перед
+продолжением через `loaded.feature_compile = "compile"`, сохранив веса и AdamW.
+Для workflow с загрузчиком доступны такие overrides:
+
+```sh
+uv run python -m hft.scripts.train.train \
+  '~models/gru@model' \
+  '+model={_target_:hft.models.load_model,path:outputs/run/checkpoints/batch-0000000001,feature_compile:compile}' \
+  training.epochs=2 outputs.artifact=outputs/continued/artifact \
+  outputs.checkpoints=outputs/continued/checkpoints
+```
+
+Настройки данных и обучения при продолжении должны соответствовать исходному
+запуску; `training.epochs` задаёт общее число эпох. Изменение режима компиляции
+допускается, но побитовое совпадение дальнейшего обучения между режимами
+не гарантируется. Ошибка подготовки или выполнения компиляции выводит
+предупреждение и отключает её до следующего `fit`; обновления оптимизатора
+не повторяются. CUDA OOM и ошибки CUDA-контекста прерывают запуск.
+
 ### Настройка архитектуры
 
 Пресеты `models/deeplob@model=v2` и `v3` используют ту же модель и общий
