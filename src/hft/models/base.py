@@ -1,7 +1,10 @@
+import random
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Self
 
@@ -14,6 +17,24 @@ from hft.utils import FEATURE_COLUMNS
 if TYPE_CHECKING:
     from .boosting import BoostingTrainingConfig
     from .training import BatchTrainingResult, TrainingConfig
+
+
+@contextmanager
+def _preserve_rng(device: str | torch.device = "cpu"):
+    """Restores caller RNG streams even when snapshot inference raises."""
+    numpy_rng, python_rng = np.random.get_state(), random.getstate()
+    target = torch.device(device)
+    devices = (
+        list(range(torch.cuda.device_count()))
+        if torch.cuda.is_initialized() or target.type == "cuda"
+        else []
+    )
+    try:
+        with torch.random.fork_rng(devices=devices):
+            yield
+    finally:
+        np.random.set_state(numpy_rng)
+        random.setstate(python_rng)
 
 
 class BasePredictor(ABC):
@@ -105,8 +126,12 @@ class PyTorchModel(BaseModel):
         self.selected_epoch = None
         self.resolved_config = {"model": self.architecture}
         self.validation_history = []
+        self.train_history = []
+        self.stage_id = "legacy"
+        self.provenance = {}
         self._resume_state = None
         self._resume_payload = None
+        self._training_payload = None
         self._resume_best_weights = None
         self._checkpoint_origin = None
         self._resume_architecture = None
@@ -163,6 +188,64 @@ class PyTorchModel(BaseModel):
             if not np.isfinite(predictions).all():
                 raise ValueError("model produced nonfinite predictions")
             yield PredictionBatch(batch, predictions)
+
+    def predict_on_device(
+        self,
+        data: Iterable[SequenceBatch],
+        *,
+        device: str | torch.device,
+        batch_size: int = 1,
+        chunk_length: int = 512,
+    ) -> Iterator[PredictionBatch]:
+        """Predicts groups of batches using an isolated network snapshot.
+
+        Each batch starts with independent state and includes all warmup rows.
+        Results are copied to CPU after a group of batches. Caller RNG streams,
+        autograd context and the live network are unchanged at every yield.
+
+        Args:
+            data: Batches in the required output order.
+            device: Device used by the snapshot.
+            batch_size: Maximum number of batches processed together.
+            chunk_length: Number of rows processed per forward call.
+        """
+        if not self.fitted:
+            raise ValueError("fit or load the model before prediction")
+        for name, value in (("batch_size", batch_size), ("chunk_length", chunk_length)):
+            if type(value) is not int or value <= 0:
+                raise ValueError(f"{name} must be a positive integer")
+        device = torch.device(device)
+        with _preserve_rng(device):
+            network = deepcopy(self.network).to(device).eval()
+            source = iter(data)
+        seen = set()
+        while True:
+            with _preserve_rng(device):
+                batches = tuple(islice(source, batch_size))
+                if not batches:
+                    break
+                for batch in batches:
+                    self.validate_batch(batch)
+                    if batch.seq_ix in seen:
+                        raise ValueError("duplicate sequence ID")
+                    seen.add(batch.seq_ix)
+                with torch.inference_mode():
+                    features = torch.from_numpy(np.stack([b.features for b in batches])).to(device)
+                    state = network.initial_state(len(batches))
+                    predictions = torch.empty(
+                        len(batches), features.shape[1], 2, device=device, dtype=torch.float32
+                    )
+                    for start in range(0, features.shape[1], chunk_length):
+                        stop = min(start + chunk_length, features.shape[1])
+                        output, state = network(features[:, start:stop], state)
+                        if output.shape != (len(batches), stop - start, 2):
+                            raise ValueError("model must return two predictions per row")
+                        predictions[:, start:stop] = output
+                    values = predictions.cpu().numpy()
+                if not np.isfinite(values).all():
+                    raise ValueError("model produced nonfinite predictions")
+            for batch, predictions in zip(batches, values, strict=True):
+                yield PredictionBatch(batch, predictions)
 
     def fit(
         self,

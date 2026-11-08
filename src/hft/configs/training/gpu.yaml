@@ -2,7 +2,7 @@ defaults:
   - default
   - _self_
 
-# Conservative starting point; measure VRAM and throughput on the target GPU.
 device: cuda
-batch_size: 4
-chunk_length: 256
+batch_size: 16
+loader:
+  num_workers: 2

@@ -229,3 +229,134 @@ def test_training_scores_preserve_float_predictions_with_integer_targets(monkeyp
 def test_logging_interval_rejects_invalid_values(value):
     with pytest.raises(ValueError, match="log_every_sequences"):
         TrainingConfig(log_every_sequences=value)
+
+
+def test_statistics_format_all_skipped_updates_and_legacy_state():
+    # Arrange
+    from hft.models.progress import TrainingStatistics
+
+    legacy = TrainingStatistics().to_state()
+    for name in (
+        "attempts",
+        "skipped_updates",
+        "skip_reasons",
+        "state_resets",
+        "events",
+        "dropped_events",
+    ):
+        legacy.pop(name, None)
+    statistics = TrainingStatistics.from_state(legacy)
+
+    # Act
+    statistics.add_skip("nonfinite_prediction", {"attempt": 1}, state_reset=True)
+    rendered = statistics.format()
+    restored = TrainingStatistics.from_state(statistics.to_state())
+
+    # Assert
+    assert restored.attempts == 1
+    assert restored.updates == 0
+    assert restored.skipped_updates == 1
+    assert restored.skip_reasons == {"nonfinite_prediction": 1}
+    assert restored.state_resets == 1
+    assert "loss=null" in rendered
+    assert "weighted_pearson=null" in rendered
+    assert "clipped=0.0%" in rendered
+
+
+def test_statistics_bounds_event_details_without_losing_counters():
+    # Arrange
+    from hft.models.progress import TrainingStatistics
+
+    statistics = TrainingStatistics()
+
+    # Act
+    for index in range(1003):
+        statistics.add_skip("gradient", {"attempt": index})
+    restored = TrainingStatistics.from_state(statistics.to_state())
+
+    # Assert
+    assert restored.attempts == restored.skipped_updates == 1003
+    assert restored.skip_reasons == {"gradient": 1003}
+    assert len(restored.events) == 1000
+    assert restored.events[0] == {"attempt": 3}
+    assert restored.events[-1] == {"attempt": 1002}
+    assert restored.dropped_events == 3
+
+
+@pytest.mark.parametrize("explicit_mask", [False, True])
+def test_progress_excludes_failed_prediction_rows(explicit_mask):
+    # Arrange
+    from types import SimpleNamespace
+
+    from hft.models.progress import TrainingProgress, TrainingStatistics
+
+    batch = training_batches(1)[0]
+    prediction = batch.targets.copy()
+    prediction[100:120] = float("nan")
+    mask = batch.need_prediction.copy()
+    mask[100:130] = False
+    result = SimpleNamespace(predictions=(prediction,), statistics=TrainingStatistics())
+    if explicit_mask:
+        result.prediction_masks = (mask,)
+    tracker = TrainingProgress(TrainingConfig(log_every_sequences=0), emit=False)
+    tracker.start_epoch(1)
+
+    # Act
+    tracker.add_batch([batch], result)
+    restored = TrainingStatistics.from_state(tracker.total.to_state())
+
+    # Assert
+    assert restored.metric.blocks_seen == 1
+    assert restored.metric.selected_rows == 19901 - (30 if explicit_mask else 20)
+    assert restored.metric.result()["weighted_pearson"] == pytest.approx(1.0)
+
+
+def test_progress_merges_skip_counters_and_flushes_an_all_skipped_window():
+    # Arrange
+    from types import SimpleNamespace
+
+    from hft.models.progress import TrainingProgress, TrainingStatistics
+
+    batch = training_batches(1)[0]
+    statistics = TrainingStatistics()
+    statistics.add_skip("state", {"attempt": 1}, state_reset=True)
+    result = SimpleNamespace(
+        predictions=(np.full_like(batch.targets, float("nan")),), statistics=statistics
+    )
+    tracker = TrainingProgress(TrainingConfig(log_every_sequences=1), emit=False)
+    tracker.start_epoch(1)
+
+    # Act
+    tracker.add_batch([batch], result)
+
+    # Assert
+    assert tracker.total.skipped_updates == 1
+    assert tracker.total.state_resets == 1
+    assert tracker.total.metric.blocks_seen == 1
+    assert tracker.total.metric.selected_rows == 0
+    assert tracker.window.skipped_updates == 0
+    assert tracker.window.metric.blocks_seen == 0
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("unexpected", 1),
+        ("attempts", 2),
+        ("skip_reasons", {"state": 2}),
+        ("state_resets", 2),
+        ("events", [{"value": float("nan")}]),
+    ],
+)
+def test_statistics_rejects_inconsistent_extended_state(field, value):
+    # Arrange
+    from hft.models.progress import TrainingStatistics
+
+    statistics = TrainingStatistics()
+    statistics.add_skip("state")
+    payload = statistics.to_state()
+    payload[field] = value
+
+    # Act / Assert
+    with pytest.raises(ValueError):
+        TrainingStatistics.from_state(payload)

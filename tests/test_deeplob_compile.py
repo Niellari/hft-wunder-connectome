@@ -16,6 +16,29 @@ NAMES = ["p_ema_4_i0_p0", "vt_delta_16_i1_v4"]
 MODES = ("off", "compile", "compile_cuda_graphs")
 
 
+def test_fit_batch_uses_active_execution_network(monkeypatch):
+    from hft.models import TrainingConfig, deeplob
+
+    model = small_model(extra_feature_names=NAMES, feature_compile="off")
+    execution_network = object()
+    model._execution_network = execution_network
+    observed = []
+
+    def capture(network, batches, **kwargs):
+        observed.append(network)
+        return "trained"
+
+    monkeypatch.setattr(deeplob, "fit_recurrent_batch", capture)
+    result = model.fit_batch(
+        (object(),),
+        optimizer=torch.optim.AdamW(model.network.parameters()),
+        training=TrainingConfig(),
+    )
+
+    assert result == "trained"
+    assert observed == [execution_network]
+
+
 @pytest.mark.parametrize("mode", MODES)
 def test_compile_mode_roundtrip_is_runtime_only(tmp_path, mode):
     # Arrange

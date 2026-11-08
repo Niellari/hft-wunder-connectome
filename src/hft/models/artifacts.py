@@ -1,6 +1,7 @@
-"""Atomic two-file model artifacts and the shared model registry."""
+"""Atomic two-file artifacts for registered PyTorch models."""
 
 import json
+import os
 import pickle
 import tempfile
 from collections.abc import Mapping
@@ -9,6 +10,7 @@ from copy import deepcopy
 from dataclasses import asdict
 from math import isfinite
 from pathlib import Path
+from time import sleep
 
 import torch
 from omegaconf import OmegaConf
@@ -23,19 +25,20 @@ def save_model(
     path: Path,
     *,
     training_state: training.TrainingState | None = None,
-    best_weights: Mapping[str, torch.Tensor] | None = None,
+    training_payload: Mapping | None = None,
     resume_payload: Mapping | None = None,
+    best_weights: Mapping[str, torch.Tensor] | None = None,
     validation_report: dict | None = None,
     full_validation_report: dict | None = None,
 ) -> None:
     """Publishes current/best tensors and one metadata dictionary atomically.
 
     Args:
-        model: Model holding native boosting weights or registered PyTorch tensors.
+        model: Registered PyTorch model holding the current weights.
         path: New or empty output directory.
         training_state: Completed-batch position for continuation, if any.
+        training_payload: Optimizer and RNG matching the current checkpoint weights.
         best_weights: Previous best epoch-end weights for continuation.
-        resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
         validation_report: Optional mini-validation report.
         full_validation_report: Optional epoch-end validation report.
 
@@ -47,34 +50,57 @@ def save_model(
     from .gru import PretrainedGRUModel
 
     if isinstance(model, PretrainedGRUModel):
-        if any(v is not None for v in (training_state, best_weights, resume_payload)):
+        if any(
+            value is not None
+            for value in (training_state, training_payload, resume_payload, best_weights)
+        ):
             raise ValueError("frozen ONNX does not accept checkpoint state")
         return _save_pretrained_gru(model, path)
     if isinstance(model, XGBoostModel):
-        if any(value is not None for value in (training_state, best_weights, resume_payload)):
+        if any(
+            value is not None
+            for value in (training_state, training_payload, resume_payload, best_weights)
+        ):
             raise ValueError("boosting does not accept PyTorch checkpoint state")
         return _save_boosting(model, path)
     if PyTorchModel.registry.get(model.model_kind) is not type(model):
         raise ValueError("model kind must identify its registered class")
+    if resume_payload is not None:
+        if training_payload is not None or training_state is None:
+            raise ValueError("legacy resume payload requires a checkpoint without current payload")
+        if (
+            training_state.format_version != 3
+            or training_state.continuation_mode != "restore_optimizer"
+            or training_state.next_batch_index != 0
+            or training_state.next_epoch < 2
+        ):
+            raise ValueError("legacy resume payload requires an AK epoch checkpoint")
+        resume_payload = training._validate_resume_payload(resume_payload, model.network)
     if training_state is not None:
         training_state = training.TrainingState.from_dict(training_state.to_dict())
         if (training_state.best_epoch is None) != (best_weights is None):
             raise ValueError("best weights must match best validation state")
+        if training_payload is None:
+            training_payload = getattr(model, "_training_payload", None)
+    elif training_payload is not None:
+        raise ValueError("training payload requires a matching training state")
+    if training_payload is not None:
+        if not isinstance(training_payload, Mapping) or set(training_payload) != {
+            "optimizer",
+            "rng",
+        }:
+            raise ValueError("invalid training payload fields")
+        if not all(isinstance(value, Mapping) for value in training_payload.values()):
+            raise ValueError("invalid optimizer or RNG state")
+        _validate_tensor_payload(training_payload)
     if best_weights is not None:
         validate_best_weights(model, best_weights)
-    restoring = (
-        training_state is not None and training_state.continuation_mode == "restore_optimizer"
-    )
-    if restoring:
-        resume_payload = training._validate_resume_payload(resume_payload, model.network)
-    elif resume_payload is not None:
-        raise ValueError("optimizer/RNG payload requires an epoch checkpoint")
     path = Path(path).resolve()
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
         raise FileExistsError(f"artifact already exists: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     metadata = dict(
-        format_version=4 if restoring else 3,
+        format_version=4,
         kind=model.model_kind,
         architecture=model.architecture,
         input_schema=dict(
@@ -87,19 +113,27 @@ def save_model(
         weights="weights.pt",
         resolved_config=model.resolved_config,
         selected_epoch=None if training_state is not None else model.selected_epoch,
-        history=training_state.history
-        if training_state is not None
-        else [asdict(r) for r in model.history],
         training_state=training_state.to_dict() if training_state is not None else None,
         validation=validation_report,
         full_validation=full_validation_report,
     )
+    if training_state is None:
+        metadata.update(
+            history=[asdict(record) for record in model.history],
+            train_history=deepcopy(getattr(model, "train_history", [])),
+            validation_history=deepcopy(model.validation_history),
+            stage_id=getattr(model, "stage_id", "legacy"),
+            provenance=deepcopy(getattr(model, "provenance", {})),
+        )
     # Validate finiteness before writing either file; YAML otherwise accepts NaN.
     json.dumps(metadata, allow_nan=False)
     weights = {"current": {k: v.detach().cpu() for k, v in model.network.state_dict().items()}}
+    _validate_tensor_payload(weights["current"])
     if best_weights is not None:
         weights["best"] = {k: v.detach().cpu().clone() for k, v in best_weights.items()}
-    if restoring:
+    if training_payload is not None:
+        weights.update(_cpu_payload(training_payload))
+    if resume_payload is not None:
         weights["resume"] = resume_payload
     with tempfile.TemporaryDirectory(dir=path.parent) as staging:
         temporary = Path(staging) / "artifact"
@@ -108,7 +142,19 @@ def save_model(
         OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
         if path.exists():
             path.rmdir()
-        temporary.rename(path)
+        for attempt in range(5):
+            try:
+                temporary.rename(path)
+                break
+            except PermissionError as error:
+                if (
+                    os.name != "nt"
+                    or getattr(error, "winerror", None) not in {5, 32}
+                    or attempt == 4
+                ):
+                    raise
+                # A closed freshly written file can still be held briefly by a Windows scanner.
+                sleep(0.025 * 2**attempt)
 
 
 def load_model(path: Path) -> BaseModel:
@@ -126,7 +172,7 @@ def load_model(path: Path) -> BaseModel:
     if (
         not isinstance(metadata, dict)
         or type(metadata.get("format_version")) is not int
-        or metadata.get("format_version") not in {3, 4}
+        or metadata["format_version"] not in {3, 4}
         or metadata.get("target_columns") != list(TARGET_COLUMNS)
         or metadata.get("weights") != "weights.pt"
     ):
@@ -162,34 +208,44 @@ def load_model(path: Path) -> BaseModel:
         if (
             not isinstance(weights, Mapping)
             or "current" not in weights
-            or set(weights)
-            - (
-                {"current", "best", "resume"}
-                if metadata["format_version"] == 4
-                else {"current", "best"}
-            )
+            or set(weights) - {"current", "best", "optimizer", "rng", "resume"}
         ):
             raise ValueError("invalid artifact weight container")
+        _validate_tensor_payload(weights)
+        if ("rng" in weights) != ("optimizer" in weights):
+            raise ValueError("optimizer and RNG payload must be present together")
+        if "resume" in weights and "optimizer" in weights:
+            raise ValueError("legacy and current optimizer payloads cannot coexist")
+        for name in ("optimizer", "rng"):
+            if name in weights and not isinstance(weights[name], Mapping):
+                raise ValueError(f"invalid {name} state")
         model.network.load_state_dict(weights["current"])
         model.resolved_config = metadata["resolved_config"]
         if not isinstance(model.resolved_config, dict):
             raise ValueError("invalid resolved configuration")
-        model.history = [training.EpochRecord(**v) for v in metadata.get("history", [])]
     except (OSError, EOFError, KeyError, TypeError, RuntimeError, pickle.UnpicklingError) as error:
         raise ValueError("incompatible model architecture, metadata or weights") from error
     model.network.eval()
     model.fitted = True
+    model._artifact_origin = path
     model.selected_epoch = metadata.get("selected_epoch")
     payload = metadata.get("training_state")
     if payload is not None:
+        if (
+            metadata["format_version"] == 4
+            and "resume" not in weights
+            and any(name in metadata for name in ("history", "train_history", "validation_history"))
+        ):
+            raise ValueError("checkpoint histories must belong only to training_state")
         state = training.TrainingState.from_dict(payload)
-        restoring = state.continuation_mode == "restore_optimizer"
-        if restoring != (metadata["format_version"] == 4):
-            raise ValueError("checkpoint format does not match continuation mode")
-        if restoring:
-            model._resume_payload = training._validate_resume_payload(
-                weights.get("resume"), model.network
-            )
+        if "resume" in weights and (
+            metadata["format_version"] != 4
+            or state.format_version != 3
+            or state.continuation_mode != "restore_optimizer"
+            or state.next_batch_index != 0
+            or state.next_epoch < 2
+        ):
+            raise ValueError("legacy resume payload requires an AK epoch checkpoint")
         best = weights.get("best")
         if (state.best_epoch is None) != (best is None):
             raise ValueError("best weights must match best validation state")
@@ -199,9 +255,78 @@ def load_model(path: Path) -> BaseModel:
         model._resume_best_weights = best
         model._checkpoint_origin = path
         model._resume_architecture = deepcopy(model.architecture)
-    elif metadata["format_version"] == 4:
-        raise ValueError("epoch checkpoint requires training state")
+        model._resume_payload = (
+            training._validate_resume_payload(weights["resume"], model.network)
+            if "resume" in weights
+            else (
+                {name: weights[name] for name in ("optimizer", "rng") if name in weights}
+                if "optimizer" in weights
+                else None
+            )
+        )
+        histories = state.to_dict()
+        model.stage_id = getattr(state, "stage_id", "legacy")
+        model.provenance = deepcopy(getattr(state, "provenance", {}))
+    else:
+        if "optimizer" in weights or "rng" in weights or "resume" in weights:
+            raise ValueError("training payload requires a matching training state")
+        histories = metadata
+        model.stage_id = metadata.get("stage_id", "legacy")
+        model.provenance = deepcopy(metadata.get("provenance", {}))
+    try:
+        for name in ("history", "train_history", "validation_history"):
+            records = histories.get(name, [])
+            if not isinstance(records, list) or any(not isinstance(item, dict) for item in records):
+                raise ValueError(f"invalid {name}")
+            copied = deepcopy(records)
+            setattr(
+                model,
+                name,
+                [training.EpochRecord(**record) for record in copied]
+                if name == "history"
+                else copied,
+            )
+        json.dumps(
+            {
+                name: histories.get(name, [])
+                for name in ("history", "train_history", "validation_history")
+            },
+            allow_nan=False,
+        )
+    except (TypeError, OverflowError) as error:
+        raise ValueError("invalid artifact histories") from error
     return model
+
+
+def _validate_tensor_payload(value) -> None:
+    """Rejects nonfinite tensors and objects unsafe for weights-only loading."""
+    if isinstance(value, torch.Tensor):
+        if not torch.isfinite(value).all():
+            raise ValueError("nonfinite artifact tensor")
+    elif isinstance(value, Mapping):
+        for key, item in value.items():
+            if type(key) not in (str, int):
+                raise ValueError("invalid artifact payload key")
+            _validate_tensor_payload(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _validate_tensor_payload(item)
+    elif type(value) is float:
+        if not isfinite(value):
+            raise ValueError("nonfinite artifact scalar")
+    elif value is not None and type(value) not in (str, int, bool):
+        raise ValueError("unsupported artifact payload value")
+
+
+def _cpu_payload(value):
+    """Copies nested optimizer and rank RNG tensors to portable CPU storage."""
+    if isinstance(value, torch.Tensor):
+        return value.detach().cpu().clone()
+    if isinstance(value, Mapping):
+        return {key: _cpu_payload(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(_cpu_payload(item) for item in value)
+    return value
 
 
 def validate_best_weights(model, weights: Mapping[str, torch.Tensor]) -> None:
@@ -214,7 +339,7 @@ def validate_best_weights(model, weights: Mapping[str, torch.Tensor]) -> None:
         raise ValueError("incompatible best model weights") from error
 
 
-# Registry persistence extends the existing artifact format without changing loaders.
+# Registry and additional AK model formats.
 REGISTRY_MAX_BYTES = 100 * 1024 * 1024
 
 

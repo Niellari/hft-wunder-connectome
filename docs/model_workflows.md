@@ -149,9 +149,10 @@ LSTM-головы и MLP `112 → 32 → 2`, получающей входное
 
 ### Обучение на GPU
 
-В окружении с CUDA-сборкой PyTorch выберите `training=gpu`. Пресет задаёт
-`device: cuda`, `batch_size: 4`, `chunk_length: 256`; остальные параметры
-наследуются из `training/default`. Размер группы батчей и чанка можно переопределить.
+В окружении с CUDA-сборкой PyTorch выберите `training=research_gpu` для
+рецепта AK (`device: cuda`, `batch_size: 4`, `chunk_length: 256`) или
+`training=gpu` для общего GPU-пресета (`batch_size: 16`, `chunk_length: 100`).
+Размер группы батчей и чанка можно переопределить.
 Перед запуском проверьте `torch.cuda.is_available()` именно в выбранном окружении.
 Инструкции установки: [PyTorch](https://pytorch.org/get-started/locally/).
 
@@ -160,7 +161,7 @@ LSTM-головы и MLP `112 → 32 → 2`, получающей входное
 автоматической синхронизации с другим окружением проекта.
 
 ```bash
-uv run --no-project --python "$CUDA_PYTHON" python -m hft.scripts.train.train training=gpu '~models/gru@model' '+models/deeplob@model=v4' training.learning_rate=0.0003 outputs.artifact=artifacts/deeplob-v4-cuda
+uv run --no-project --python "$CUDA_PYTHON" python -m hft.scripts.train.train training=research_gpu '~models/gru@model' '+models/deeplob@model=v4' training.learning_rate=0.0003 outputs.artifact=artifacts/deeplob-v4-cuda
 ```
 
 Сеть, чанки и таргеты переносятся на CUDA существующим общим циклом обучения.
@@ -365,129 +366,153 @@ val_data. Например, при 2500 train-батчах и `validation_every_
 epoch-end оценка помечается scope=limited. В конце эпохи выполняется обычная
 validation; именно она выбирает лучшие итоговые веса.
 
-После каждой mini-validation и epoch-end validation сохраняются текущие веса
-с позицией, конфигурацией и отчётом в `batch-0000001000/` и т. п.
-При совпадении событий публикуется одна папка с двумя отчётами. На 100/200
-отдельных сохранений нет. Вывод mini-validation виден и при log_every_sequences=0.
-Нулевая папка содержит явно помеченные исходные веса без шагов обучения.
+После mini-validation и в конце эпохи сохраняются текущие веса и позиция.
+Независимое сохранение задаёт `checkpoint_every_batches=1000`.
+Ноль отключает этот триггер. Порог проверяется после завершения группы батчей. Совпавшие события создают один checkpoint.
+`checkpoint_dir` включает сохранения и при отсутствии val_data.
 
-В notebook передавайте уже подготовленные train/valid напрямую:
+`model.history` содержит итоги эпох, `model.train_history` — промежуточные
+наблюдения, `model.validation_history` — mini-validation. `train_history_every_batches=5`
+управляет записями независимо от вывода `log_every_sequences`. Истории доступны
+сразу после загрузки и входят в обычный итоговый артефакт. Промежуточный
+train record помечен scope=epoch_to_date: MSE и WP накоплены с начала текущей эпохи.
+Checkpoint хранит также остаток статистики между записями.
 
-```python
-from omegaconf import OmegaConf
-from hft.models import TrainingConfig
-
-model.resolved_config = OmegaConf.to_container(cfg, resolve=True)
-model.fit(
-    train,
-    val_data=valid,
-    training=TrainingConfig.from_config(cfg.training),
-    checkpoint_dir=resolve_path(project_root, cfg.outputs.checkpoints),
-)
-```
-
-Сохранение позиции требует train SequenceDataset; mini-validation требует
-и validation SequenceDataset. Старые fit-вызовы без этих возможностей
-продолжают принимать повторно итерируемые списки батчей.
-
-## Продолжение через load
+## Продолжение и дообучение
 
 ```python
-from hft.models import GRUModel, TrainingConfig
+from hft.models import TrainingConfig, load_model
 
 model = load_model(checkpoint_path)
 model.fit(
     train,
     val_data=valid,
-    training=TrainingConfig.from_config(cfg.training),
-    checkpoint_dir=project_root / "checkpoints/gru-run-2",
+    training=TrainingConfig.from_config({
+        **model.resolved_config["training"],
+        "mode": "resume", "epochs": 10000, "device": "cuda",
+    }),
+    checkpoint_dir=project_root / "checkpoints/continued",
 )
 ```
 
-Checkpoint с `training_state` в `metadata.yaml` автоматически продолжает следующий fit:
-веса не инициализируются заново. Чекпоинт конца эпохи восстанавливает AdamW
-и состояния Python, NumPy, PyTorch CPU и CUDA RNG перед обучающим шагом.
-При одинаковом окружении и детерминированных операциях это сохраняет
-непрерывность обучения. При смене устройства восстанавливается применимая
-часть RNG с предупреждением; численные результаты разных устройств могут отличаться.
+`training.mode` выбирает поведение:
 
-Прежние чекпоинты и промежуточные сохранения после мини-валидации продолжаются
-с новым AdamW и явным предупреждением. Обычный inference artifact без состояния
-обучения загружается для предсказаний, а его fit начинает обучение с нуля.
+| Режим | Начальные веса | Значение epochs |
+|---|---|---|
+| auto | Checkpoint продолжает; другой fit сбрасывает параметры | Прежняя семантика текущего запуска |
+| fresh | Сброс параметров существующей сети с seed | Число эпох нового запуска |
+| resume | Текущие веса и позиция checkpoint | Общее целевое число эпох этапа |
+| finetune | Веса fitted/loaded модели | Число дополнительных эпох нового этапа |
 
-Позиция соответствует сохранённым весам. Если последнее сохранение после
-батча №1000, а сбой на №1347, продолжаем с №1001. Пропущенные признаки
-не читаются, hidden нового батча нулевой, прежние validation ID и счётчики
-сохраняются. Train/validation-файлы, маски, порядок и лимиты должны совпадать.
-Проверяются метаданные файлов и индекс, а не полный хеш содержимого.
-Для validation, уже загруженной в список батчей, проверяется хеш значений
-признаков, целей и масок; такой список поддерживается при отключённой
-mini-validation.
-
-`training.epochs` — общее целевое число эпох, включая уже завершённые.
-Для полностью завершённого checkpoint нужно увеличить его, чтобы продолжить.
-Разрешено изменить device и каталог выходов; прочие training-параметры
-сохраняются. Прежние лучшие epoch-end веса также входят в checkpoint:
-ухудшение следующих эпох не теряет старый best.
-
-`training_state` создаётся общим циклом после validation и записывается
-в `metadata.yaml` при сохранении checkpoint. В нём находятся позиция следующего
-батча, счётчики, конфигурация, ID validation и накопленная статистика.
-В обычном артефакте для предсказаний это поле равно `null`.
-Продолжение требует прежнего `batch_size` и начинает новую группу батчей с нулевого
-состояния. Состояние GRU между чанками не требуется хранить в checkpoint.
-
-### Запуски по одной эпохе
-
-Используйте один train/validation набор и одинаковые training-параметры.
-Для продолжения загружайте каталог из `checkpoint_dir`:
+Для дообучения с другим learning rate и длиной чанка:
 
 ```python
-from dataclasses import replace
-from hydra.utils import instantiate
-from hft.models import TrainingConfig, load_model
-
-settings = replace(TrainingConfig.from_config(cfg.training), epochs=1)
-model = instantiate(cfg.model)
-model.fit(train, val_data=valid, training=settings,
-          checkpoint_dir=project_root / "checkpoints/run-1")
-
-checkpoint = (project_root / "checkpoints/run-1"
-              / f"batch-{len(train.sequence_ids):010d}")
-model = load_model(checkpoint)
-model.fit(train, val_data=valid, training=replace(settings, epochs=2),
-          checkpoint_dir=project_root / "checkpoints/run-2")
-model.save(project_root / "artifacts/after-two-epochs")
+model = load_model(artifact_path)
+model.fit(
+    train,
+    val_data=valid,
+    training=TrainingConfig(
+        mode="finetune", epochs=5000, learning_rate=1e-4,
+        chunk_length=64, device="cuda",
+    ),
+    checkpoint_dir=project_root / "checkpoints/finetune",
+)
 ```
 
-Второй fit выполняет эпоху №2. Изменение `epochs` на 3 продолжит обучение
-до третьей эпохи включительно. Последние веса и AdamW берутся из checkpoint;
-итоговый `model.save()` сохраняет выбранные лучшие веса для предсказаний.
+Истории предыдущих этапов сохраняются с stage_id. Finetune начинает новый
+счётчик и расписание, допускает смену LR, chunk_length, размера группы батчей,
+weight decay, clipping и источника данных с совместимой входной схемой.
+Исходные веса оцениваются как baseline нового этапа; последующее ухудшение
+validation не теряет этот вариант. Resume проверяет исходные файлы, маски,
+порядок, лимиты, архитектуру и алгоритмические параметры. Можно увеличить
+целевое epochs, сменить устройство, каталог выходов и параметры наблюдения.
+DDP resume сохраняет число rank. Checkpoint без сохранённых моментов и RNG
+используют новый AdamW с предупреждением. AK epoch checkpoint с прежним
+`resume` payload читаются через совместимый адаптер.
 
-Для вызова load через существующий Hydra workflow можно заменить cfg.model:
+`optimizer_policy=auto` восстанавливает AdamW новых checkpoint при resume и
+создаёт новый AdamW при finetune. `reset` явно сбрасывает моменты; `restore`
+требует сохранённое состояние. Resume восстанавливает RNG независимо от
+политики AdamW. При finetune с restore моменты сохраняются, LR и weight decay
+берутся из нового конфига, расписание начинается заново.
 
-```yaml
-model:
-  _target_: hft.models.load_model
-  path: checkpoints/gru-run-1/batch-0000001000
+`_resume_state` содержит загруженную позицию следующего батча, конфигурацию,
+счётчики и статистику. Hidden сети создаётся для каждого батча. Пользователь
+управляет продолжением через training.mode. Новые checkpoint сохраняют AdamW
+и RNG каждого rank вместе с текущими весами. Итоговый обычный save сохраняет
+выбранные лучшие веса и истории; позиция последних весов к ним не приписывается.
+
+## Устойчивость и learning rate
+
+Перед optimizer.step проверяются предсказания, state, loss и градиенты.
+Большая конечная норма обрабатывается clipping с float64 нормой.
+`stability.mode=skip` очищает градиенты и пропускает плохой update, сохраняя
+веса и Adam state. Для следующего чанка используется конечный detached state;
+при его отсутствии состояние группы батчей сбрасывается. Пропущенные участки
+исключаются из метрик с явными счётчиками и событиями в statistics.
+
+`stability.mode=retry_shorter` повторяет участок от hidden-before с длиной
+подчанка вдвое меньше, минимум 16, максимум три повтора. Только успешная попытка
+делает один update на исходный участок. Ошибки чтения/схемы передаются вызывающему
+коду. `raise` оставляет строгую диагностику. Плохие updates видны и при выключенном
+train-выводе. Частые пропуски помечают запуск unstable.
+
+`scheduler.kind=constant|linear|cosine` управляет LR. Для linear/cosine требуется
+положительное decay_updates; min_learning_rate задаёт нижнюю границу.
+Расписание продвигается только успешным update и восстанавливается при resume.
+Увеличение epochs не меняет его горизонт.
+
+## GPU и две GPU
+
+[Справочник каждого параметра и примеры](training_parameters.md).
+Обычный YAML содержит настройки запуска; training=advanced открывает настройки
+диагностики, загрузки и подбора.
+
+```bash
+uv run python -m hft.scripts.train.train training=gpu \
+  data.train=data/train.parquet data.valid=data/valid.parquet \
+  outputs.artifact=artifacts/run-1 outputs.checkpoints=checkpoints/run-1
+
+uv run torchrun --standalone --nproc_per_node=2 -m hft.scripts.train.train \
+  training=ddp data.train=data/train.parquet data.valid=data/valid.parquet \
+  outputs.artifact=artifacts/run-2 outputs.checkpoints=checkpoints/run-2
 ```
 
-`_target_` — служебный ключ Hydra: он указывает Python-класс или функцию,
-которую вызывает instantiate. Например, `hft.models.load_model` загружает
-модель по path. В notebook можно вызвать `load_model(checkpoint_path)` напрямую.
-Описание ключа: [Hydra instantiate](https://hydra.cc/docs/advanced/instantiate_objects/overview/).
+GPU-пресет даёт начальную группу батчей 16 и chunk_length=100. Эти значения —
+стартовые настройки. `training.batch_size` глобален и при DDP. У каждого rank
+своя часть группы батчей; неполный хвост сохраняет все реальные батчи, dummy
+наблюдения не входят в метрику. Решения skip/retry согласуются между rank;
+validation и запись файлов выполняются rank 0.
 
-Workflow разрешает path относительно project_root. Архитектура берётся
-из metadata.yaml; поля конструктора
-hidden_size/num_layers здесь не нужны. Относительный path поддерживается для
-`load` любого подкласса BaseModel и общего `hft.models.load_model`.
-Отдельного resume_from и подготовительного helper нет.
+Для прежнего рецепта AK на одной GPU доступен `training=research_gpu`: группа
+батчей 4, чанк 256, `loader.num_workers=0`. Эти параметры повторяют исходный
+пресет AK, но скорость объединённого кода нужно измерить заново. DDP запускается
+отдельно через `training=ddp` и `torchrun`.
 
-`hft.scripts.workflows` соединяет эти операции с CLI и конфигом: разрешает
-пути относительно project_root, создаёт SequenceDataset, вызывает
-instantiate(cfg.model), fit и save. Например, train_from_config(cfg)
-выполняет эти шаги, чтобы команды train/validate не дублировали подготовку.
-В notebook можно напрямую вызвать model.fit(...) и evaluate(...).
+Во время fit validation использует training.device, training.batch_size и
+training.chunk_length. Обычный model.predict и потоковый predictor сохраняют CPU-путь.
+Для отдельной оценки задайте `evaluation.device=cuda`, batch_size и chunk_length.
+`evaluation.checkpoints=[path1,path2]` сравнивает checkpoint на одинаковых данных
+и маске, сохраняет рейтинг с путями и выбирает лучшего. Mini и full/limited
+оценки сравниваются отдельно.
+
+`loader.num_workers` включает упорядоченный DataLoader. CUDA-путь готовит
+features/targets/masks один раз на группу батчей; pinned memory, отдельный copy
+stream и ограниченный prefetch позволяют пересекать подготовку с вычислениями.
+`loader.prefetch_groups=0` выключает этот путь для контрольного сравнения.
+
+`profiling.enabled=true` включает короткие пробы с CPU/CUDA ranges и, при
+указанном profiling.trace_dir, Chrome trace. `tuning.enabled=true` сравнивает
+размеры группы батчей на независимых копиях модели при заданном chunk_length,
+учитывает OOM/NaN и запас памяти, сохраняет таблицу измерений. Пробы не продвигают
+позицию основного обучения. При resume подбор повторно не запускается.
+Для DDP подбор и profiling запускайте через CLI: каждый кандидат получает
+отдельный torchrun и отдельную process group. Результат сохраняется в
+outputs/training-probes-<run-id>/; основной запуск получает выбранный конфиг.
+
+Оценивать ускорение следует по строкам/сек на одинаковых батчах с прогревом,
+сравнивая одну и две T4. Trace позволяет проверить ожидание CPU и передачу
+данных. GPU utilization дополняет измерение пропускной способности.
 
 ## Конфигурация Hydra
 
@@ -689,12 +714,11 @@ metadata.yaml
 
 `weights.pt` содержит CPU-тензоры `current` и, у checkpoint с выбранной лучшей
 эпохой, `best`. Продолжение использует current; best сохраняется отдельно,
-чтобы ухудшение дальнейших эпох не потеряло прежний результат.
-Чекпоинт конца эпохи дополнительно содержит `resume` с AdamW и RNG;
-его `metadata.format_version` равен 4, `training_state.format_version` — 3,
-`continuation_mode` — `restore_optimizer`. Загрузчик также читает прежний формат
-артефакта 3 с `fresh_optimizer`. Отсутствующий или повреждённый payload формата 4
-вызывает ошибку до обновления весов.
+чтобы ухудшение дальнейших эпох не потеряло прежний результат. Новые checkpoint
+формата 4 хранят также `optimizer` и `rng` для точного продолжения. Загрузчик
+принимает прежние AK checkpoint формата 4 с полем `resume` и старые checkpoint
+формата 3 без состояния оптимизатора. Повреждённый payload отклоняется до
+обновления весов.
 `metadata.yaml` объединяет тип, архитектуру, полный конфиг, историю, схему входа `input_schema`,
 `training_state`, отчёты `validation` и `full_validation`.
 Пара файлов публикуется после полной записи во временный каталог.

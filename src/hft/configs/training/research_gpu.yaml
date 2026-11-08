@@ -1,0 +1,9 @@
+defaults:
+  - gpu
+  - _self_
+
+# AK_research single-GPU recipe; benchmark on the target GPU before longer runs.
+batch_size: 4
+chunk_length: 256
+loader:
+  num_workers: 0

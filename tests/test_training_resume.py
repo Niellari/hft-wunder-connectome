@@ -105,11 +105,11 @@ def test_epoch_resume_matches_uninterrupted_adamw(write_sequences, tmp_path, sto
         r.validation["weighted_pearson"] for r in continuous.history
     ]
     resumed.save(tmp_path / "inference")
-    assert read_metadata(tmp_path / "inference")["format_version"] == 3
+    assert read_metadata(tmp_path / "inference")["format_version"] == 4
     assert set(torch.load(tmp_path / "inference/weights.pt", weights_only=True)) == {"current"}
 
 
-def test_legacy_epoch_checkpoint_warns_and_keeps_fresh_optimizer(write_sequences, tmp_path):
+def test_legacy_epoch_checkpoint_warns_and_keeps_fresh_optimizer(write_sequences, tmp_path, caplog):
     # Arrange
     from test_checkpoints import checkpoint_parts, completed_state
 
@@ -123,7 +123,7 @@ def test_legacy_epoch_checkpoint_warns_and_keeps_fresh_optimizer(write_sequences
     loaded = artifacts.load_model(tmp_path / "legacy")
 
     # Act
-    with pytest.warns(RuntimeWarning, match="fresh AdamW"):
+    with caplog.at_level("WARNING", logger="hft.models.training"):
         loaded.fit(
             data,
             val_data=data,
@@ -132,6 +132,7 @@ def test_legacy_epoch_checkpoint_warns_and_keeps_fresh_optimizer(write_sequences
         )
 
     # Assert
+    assert "fresh AdamW" in caplog.text
     assert loaded.history[-1].epoch == 2
     assert read_metadata(tmp_path / "new/batch-0000000002")["format_version"] == 4
 
@@ -285,7 +286,7 @@ def interrupted_run(write_sequences, tmp_path, monkeypatch, *, stop=1, **setting
     return train, valid, config, root / f"batch-{stop:010d}"
 
 
-def test_resume_keeps_loaded_weights_and_uses_fresh_adamw(write_sequences, tmp_path, monkeypatch):
+def test_resume_keeps_loaded_weights_and_restores_adamw(write_sequences, tmp_path, monkeypatch):
     # Arrange
     train, valid, config, path = interrupted_run(write_sequences, tmp_path, monkeypatch)
     model = gru.GRUModel.load(path)
@@ -324,7 +325,7 @@ def test_resume_keeps_loaded_weights_and_uses_fresh_adamw(write_sequences, tmp_p
 
     # Assert
     assert ids == [22, 33]
-    assert optimizer_states[0] == 0
+    assert optimizer_states[0] == len(model.network.state_dict())
     assert first_hidden == [0]
     for key, value in expected.items():
         torch.testing.assert_close(first_weights[0][key], value, rtol=0, atol=0)

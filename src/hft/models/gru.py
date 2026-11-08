@@ -47,6 +47,14 @@ class GRUNetwork(nn.Module):
         """Keeps context values while truncating the backward graph."""
         return state.detach()
 
+    def clone_state(self, state: torch.Tensor) -> torch.Tensor:
+        """Copies a detached recurrent state for a transactional retry."""
+        return state.detach().clone()
+
+    def state_isfinite(self, state: torch.Tensor) -> torch.Tensor:
+        """Checks all recurrent state values on their current device."""
+        return torch.isfinite(state).all()
+
     def forward(self, features, hidden):
         output, next_hidden = self.gru(features, hidden)
         return self.head(output), next_hidden
@@ -102,7 +110,7 @@ class GRUModel(PyTorchModel):
 
     def fit_batch(self, batches, *, optimizer, training, collect_predictions=True, epoch=0):
         return fit_recurrent_batch(
-            self.network,
+            getattr(self, "_execution_network", self.network),
             batches,
             optimizer=optimizer,
             training=training,

@@ -4,7 +4,11 @@ import pytest
 from omegaconf import OmegaConf
 
 
-def test_gpu_preset_uses_existing_training_contract():
+@pytest.mark.parametrize(
+    "preset,batch_size,chunk_length,num_workers",
+    [("gpu", 16, 100, 2), ("research_gpu", 4, 256, 0)],
+)
+def test_gpu_preset_uses_existing_training_contract(preset, batch_size, chunk_length, num_workers):
     # Arrange
     from hft.configuration import compose_notebook_config
     from hft.models import TrainingConfig
@@ -16,14 +20,15 @@ def test_gpu_preset_uses_existing_training_contract():
         root / "src/hft/configs",
         "workflow",
         project_root=root,
-        overrides=["training=gpu"],
+        overrides=[f"training={preset}"],
     )
     training = TrainingConfig.from_config(cfg.training)
 
     # Assert
     assert training.device == "cuda"
-    assert training.batch_size == 4
-    assert training.chunk_length == 256
+    assert training.batch_size == batch_size
+    assert training.chunk_length == chunk_length
+    assert training.loader["num_workers"] == num_workers
 
 
 @pytest.mark.parametrize(

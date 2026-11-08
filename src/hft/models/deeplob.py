@@ -502,6 +502,14 @@ class DeepLOBNetwork(nn.Module):
         """Preserves all context values while truncating the backward graph."""
         return tuple(value.detach() for value in state)
 
+    def clone_state(self, state: tuple[torch.Tensor, ...]) -> tuple[torch.Tensor, ...]:
+        """Copies all detached convolution caches and recurrent values."""
+        return tuple(value.detach().clone() for value in state)
+
+    def state_isfinite(self, state: tuple[torch.Tensor, ...]) -> torch.Tensor:
+        """Checks the architecture-specific state without CPU transfers."""
+        return torch.stack([torch.isfinite(value).all() for value in state]).all()
+
     def forward(
         self, features: torch.Tensor, state: tuple[torch.Tensor, ...]
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, ...]]:
@@ -749,7 +757,7 @@ class DeepLOBModel(PyTorchModel):
             branch._features_chunk = adapter
         try:
             return fit_recurrent_batch(
-                self.network,
+                getattr(self, "_execution_network", self.network),
                 batches,
                 optimizer=optimizer,
                 training=training,

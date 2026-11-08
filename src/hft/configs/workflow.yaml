@@ -5,6 +5,11 @@ defaults:
   - _self_
 
 project_root: .
+evaluation:
+  device: cpu
+  batch_size: 1
+  chunk_length: 100
+  checkpoints: null
 outputs:
   checkpoints: null
   artifact: artifacts/gru-v1
