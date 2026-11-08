@@ -3,6 +3,7 @@ import json
 import logging
 import math
 import random
+import warnings
 from collections.abc import Iterable, Iterator, Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, fields
@@ -424,10 +425,12 @@ class TrainingState:
             "scheduler_updates",
         }
         names = {f.name for f in fields(cls)}
+        missing = names - set(payload) if isinstance(payload, Mapping) else names
         if (
             not isinstance(payload, Mapping)
             or set(payload) - names
-            or names - set(payload) - (added if payload.get("format_version") == 2 else set())
+            or missing - (added if payload.get("format_version") in {2, 3} else set())
+            or (payload.get("format_version") == 3 and missing and missing != added)
         ):
             raise ValueError("missing or unexpected training state fields")
         return cls(**dict(payload))
@@ -735,6 +738,25 @@ def _finite_recurrent_state(network: nn.Module, state) -> torch.Tensor:
     raise TypeError("recurrent network must provide state_isfinite for its state type")
 
 
+def _flush_deferred_statistics(statistics, observations, *, max_norm: float) -> None:
+    """Transfer CUDA chunk diagnostics together, then record them in update order."""
+    if not observations:
+        return
+    scalars = (
+        torch.stack(
+            [
+                value.detach().to(dtype=torch.float64)
+                for loss, _, norm in observations
+                for value in (loss, norm)
+            ]
+        )
+        .cpu()
+        .tolist()
+    )
+    for index, (_, elements, _) in enumerate(observations):
+        statistics.add_step(scalars[2 * index], elements, scalars[2 * index + 1], max_norm)
+
+
 def fit_recurrent_batch(
     network: nn.Module,
     batches: tuple[SequenceBatch, ...],
@@ -776,6 +798,7 @@ def fit_recurrent_batch(
         torch.full((*x.shape[:2], 2), float("nan"), device=device) if collect_predictions else None
     )
     statistics = TrainingStatistics()
+    deferred_statistics = []
     hidden = state_network.initial_state(len(batches))
 
     def all_true(value):
@@ -879,12 +902,18 @@ def fit_recurrent_batch(
                     if global_elements:
                         with torch.profiler.record_function("hft.optimizer"):
                             optimizer.step()
-                        statistics.add_step(
-                            float(local_loss_sum / max(local_elements, 1)),
-                            local_elements,
-                            float(gradient_norm),
-                            training.gradient_clip,
-                        )
+                        loss_value = local_loss_sum / max(local_elements, 1)
+                        if device.type == "cuda":
+                            deferred_statistics.append(
+                                (loss_value.detach(), local_elements, gradient_norm.detach())
+                            )
+                        else:
+                            statistics.add_step(
+                                float(loss_value),
+                                local_elements,
+                                float(gradient_norm),
+                                training.gradient_clip,
+                            )
                         if _logger.isEnabledFor(logging.DEBUG):
                             _logger.debug(
                                 "Recurrent chunk: epoch=%d seq_ix=%s start=%d stop=%d "
@@ -964,6 +993,7 @@ def fit_recurrent_batch(
         if predictions is not None
         else None
     )
+    _flush_deferred_statistics(statistics, deferred_statistics, max_norm=training.gradient_clip)
     return BatchTrainingResult(predictions, statistics, masks)
 
 
@@ -1110,6 +1140,16 @@ def fit(
             )
         optimizer = ScheduledAdamW(model.network.parameters(), training)
         payload = getattr(model, "_resume_payload", None)
+        if payload is not None and "parameter_names" in payload:
+            payload = _validate_resume_payload(payload, model.network)
+            if mode == "resume" and any(
+                payload["optimizer"]["param_groups"][0][name] != optimizer.param_groups[0][name]
+                for name in ("lr", "weight_decay")
+            ):
+                raise ValueError("optimizer hyperparameters differ from training configuration")
+            payload = _normalize_legacy_resume_payload(
+                payload, resume.optimizer_steps if resume else 0
+            )
         restore_optimizer = training.optimizer_policy == "restore" or (
             training.optimizer_policy == "auto" and mode == "resume" and payload is not None
         )
@@ -2177,3 +2217,332 @@ def measure_distributed_candidate(model, data, training: TrainingConfig) -> dict
                 profiler.export_chrome_trace(str(Path(trace_dir) / f"rank-{runtime.rank}.json"))
         model.__dict__.pop("_execution_network", None)
         runtime.close()
+
+
+# Legacy AK epoch-checkpoint payload validation and restoration.
+def _normalize_legacy_resume_payload(payload: Mapping, updates: int) -> dict:
+    """Adapts validated AK AdamW/RNG snapshots to the current training loop."""
+    old_rng = payload["rng"]
+    numpy_state = old_rng["numpy"]
+    optimizer = deepcopy(payload["optimizer"])
+    optimizer["schedule_updates"] = updates
+    return {
+        "optimizer": optimizer,
+        "rng": {
+            "python": old_rng["python"],
+            "numpy": (
+                numpy_state["algorithm"],
+                numpy_state["keys"],
+                numpy_state["position"],
+                numpy_state["has_gauss"],
+                numpy_state["cached_gaussian"],
+            ),
+            "torch": old_rng["torch"],
+            "cuda": old_rng["cuda"],
+        },
+    }
+
+
+def _snapshot_payload(value):
+    """Copies tensor/container state into a weights_only-compatible CPU snapshot."""
+    if isinstance(value, torch.Tensor):
+        return value.detach().cpu().clone()
+    if isinstance(value, dict):
+        return {key: _snapshot_payload(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(_snapshot_payload(item) for item in value)
+    if value is None or type(value) in {str, int, float, bool}:
+        return value
+    raise ValueError("unsupported optimizer/RNG payload value")
+
+
+def _capture_resume_payload(
+    network: nn.Module, optimizer: torch.optim.Optimizer, device: torch.device
+) -> dict:
+    """Captures AdamW and RNG after epoch validation, independently of live tensors."""
+    if type(optimizer) is not torch.optim.AdamW:
+        raise ValueError("epoch continuation requires AdamW")
+    numpy_state = np.random.get_state()
+    cuda = device.type == "cuda"
+    return _snapshot_payload(
+        dict(
+            optimizer=optimizer.state_dict(),
+            parameter_names=[name for name, _ in network.named_parameters()],
+            device=dict(
+                type=device.type,
+                index=(device.index if device.index is not None else torch.cuda.current_device())
+                if cuda
+                else None,
+                cuda_count=torch.cuda.device_count() if cuda else 0,
+            ),
+            rng=dict(
+                python=random.getstate(),
+                numpy=dict(
+                    algorithm=numpy_state[0],
+                    keys=numpy_state[1].tolist(),
+                    position=numpy_state[2],
+                    has_gauss=numpy_state[3],
+                    cached_gaussian=numpy_state[4],
+                ),
+                torch=torch.get_rng_state(),
+                cuda=torch.cuda.get_rng_state_all() if cuda else [],
+            ),
+        )
+    )
+
+
+def _numpy_rng_state(value: dict) -> tuple:
+    """Decodes the primitive NumPy MT19937 state without loading pickled objects."""
+    if set(value) != {"algorithm", "keys", "position", "has_gauss", "cached_gaussian"}:
+        raise ValueError("invalid NumPy RNG fields")
+    keys = value["keys"]
+    if (
+        value["algorithm"] != "MT19937"
+        or not isinstance(keys, list)
+        or len(keys) != 624
+        or any(type(k) is not int or not 0 <= k < 2**32 for k in keys)
+        or type(value["position"]) is not int
+        or not 0 <= value["position"] <= 624
+        or type(value["has_gauss"]) is not int
+        or value["has_gauss"] not in {0, 1}
+        or type(value["cached_gaussian"]) not in {int, float}
+        or not isfinite(value["cached_gaussian"])
+    ):
+        raise ValueError("invalid NumPy RNG state")
+    return (
+        "MT19937",
+        np.array(keys, dtype=np.uint32),
+        value["position"],
+        value["has_gauss"],
+        value["cached_gaussian"],
+    )
+
+
+def _validate_resume_payload(payload: Mapping, network: nn.Module) -> dict:
+    """Validates an epoch payload without changing weights or global generators.
+
+    Returns an independent CPU snapshot. Invalid state raises ValueError before
+    persistence or optimizer updates. Only the shared loop's single-group AdamW
+    contract is accepted; parameters with no gradients may have no accumulators.
+    """
+    try:
+        if not isinstance(payload, Mapping) or set(payload) != {
+            "optimizer",
+            "rng",
+            "parameter_names",
+            "device",
+        }:
+            raise ValueError("missing or unexpected optimizer/RNG payload fields")
+        payload = _snapshot_payload(dict(payload))
+        parameters = list(network.parameters())
+        if payload["parameter_names"] != [name for name, _ in network.named_parameters()]:
+            raise ValueError("optimizer parameter names/order changed")
+        saved = payload["optimizer"]
+        if set(saved) != {"state", "param_groups"} or len(saved["param_groups"]) != 1:
+            raise ValueError("invalid AdamW parameter groups")
+        if not isinstance(saved["state"], dict) or not saved["state"]:
+            raise ValueError("epoch checkpoint has no AdamW accumulators")
+        group = saved["param_groups"][0]
+        for key in ("lr", "weight_decay"):
+            if (
+                type(group[key]) not in {int, float}
+                or not isfinite(group[key])
+                or group[key] < 0
+                or (key == "lr" and group[key] == 0)
+            ):
+                raise ValueError("invalid AdamW hyperparameter")
+        expected = torch.optim.AdamW(
+            parameters, lr=group["lr"], weight_decay=group["weight_decay"]
+        ).state_dict()["param_groups"][0]
+        if group != expected or any(
+            type(k) is not int or not 0 <= k < len(parameters) for k in saved["state"]
+        ):
+            raise ValueError("incompatible AdamW parameter groups")
+        for index, moment in saved["state"].items():
+            if set(moment) != {"step", "exp_avg", "exp_avg_sq"}:
+                raise ValueError("invalid AdamW accumulator fields")
+            step = moment["step"]
+            if (
+                not isinstance(step, torch.Tensor)
+                or step.ndim != 0
+                or not torch.isfinite(step)
+                or step.item() < 0
+                or step.item() != int(step.item())
+            ):
+                raise ValueError("invalid AdamW step")
+            for name in ("exp_avg", "exp_avg_sq"):
+                value = moment[name]
+                if (
+                    not isinstance(value, torch.Tensor)
+                    or value.shape != parameters[index].shape
+                    or value.dtype != parameters[index].dtype
+                    or not torch.isfinite(value).all()
+                ):
+                    raise ValueError("invalid AdamW accumulator")
+            if (moment["exp_avg_sq"] < 0).any():
+                raise ValueError("negative AdamW second moment")
+        origin, rng = payload["device"], payload["rng"]
+        if set(origin) != {"type", "index", "cuda_count"} or origin["type"] not in {"cpu", "cuda"}:
+            raise ValueError("invalid checkpoint device")
+        if type(origin["cuda_count"]) is not int or origin["cuda_count"] < 0:
+            raise ValueError("invalid CUDA generator count")
+        if origin["type"] == "cpu":
+            if origin["index"] is not None or origin["cuda_count"] != 0:
+                raise ValueError("invalid CPU checkpoint device")
+        elif type(origin["index"]) is not int or not 0 <= origin["index"] < origin["cuda_count"]:
+            raise ValueError("invalid CUDA checkpoint device")
+        if set(rng) != {"python", "numpy", "torch", "cuda"}:
+            raise ValueError("invalid RNG fields")
+        random.Random().setstate(rng["python"])
+        np.random.RandomState().set_state(_numpy_rng_state(rng["numpy"]))
+        torch.Generator().set_state(rng["torch"])
+        if not isinstance(rng["cuda"], list) or len(rng["cuda"]) != origin["cuda_count"]:
+            raise ValueError("missing CUDA RNG state")
+        for value in rng["cuda"]:
+            if (
+                not isinstance(value, torch.Tensor)
+                or value.dtype != torch.uint8
+                or value.ndim != 1
+                # CUDA stores an int64 seed and optional int64 Philox offset.
+                or value.numel() not in {8, 16}
+            ):
+                raise ValueError("invalid CUDA RNG state")
+            if torch.cuda.is_initialized():
+                # Parse with a local generator without changing the global RNG.
+                # CPU-only loading must not initialize CUDA for validation.
+                torch.Generator(device="cuda").set_state(value)
+    except (KeyError, TypeError, AttributeError, RuntimeError, OverflowError) as error:
+        raise ValueError("invalid optimizer/RNG payload") from error
+    return payload
+
+
+def _restore_resume_payload(
+    payload: Mapping, network: nn.Module, optimizer: torch.optim.Optimizer, device: torch.device
+) -> None:
+    """Restores AdamW and applicable RNG immediately before resumed training."""
+    payload = _validate_resume_payload(payload, network)
+    configured = optimizer.param_groups[0]
+    saved_group = payload["optimizer"]["param_groups"][0]
+    if any(saved_group[key] != configured[key] for key in ("lr", "weight_decay")):
+        raise ValueError("optimizer hyperparameters differ from training configuration")
+    optimizer.load_state_dict(payload["optimizer"])
+    rng, origin = payload["rng"], payload["device"]
+    if device.type == "cuda":
+        index = device.index if device.index is not None else torch.cuda.current_device()
+        if origin == dict(type="cuda", index=index, cuda_count=torch.cuda.device_count()):
+            torch.cuda.set_rng_state_all(rng["cuda"])
+        else:
+            warnings.warn(
+                "Training device changed; CUDA RNG cannot be fully restored",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+    elif origin["type"] == "cuda":
+        warnings.warn(
+            "Training device changed; CUDA RNG is not restored on CPU", RuntimeWarning, stacklevel=2
+        )
+    random.setstate(rng["python"])
+    np.random.set_state(_numpy_rng_state(rng["numpy"]))
+    torch.set_rng_state(rng["torch"])
+
+
+class AffineCalibrationStats:
+    """Mergeable float64 sufficient statistics for weighted affine least squares.
+
+    Labels are clipped to the official metric range; predictions remain raw.
+    Each target is weighted by the absolute clipped label independently.
+    """
+
+    def __init__(self):
+        self.moments = np.zeros((6, 2), np.float64)
+        self.selected_rows = 0
+
+    def add(self, targets, predictions, mask):
+        y, p, mask = np.asarray(targets), np.asarray(predictions), np.asarray(mask)
+        if (
+            y.ndim != 2
+            or y.shape[1] != 2
+            or p.shape != y.shape
+            or mask.shape != (len(y),)
+            or mask.dtype != np.bool_
+        ):
+            raise ValueError("expected two-target arrays and a boolean row mask")
+        y = np.clip(y[mask].astype(np.float64), -2, 2)
+        p = p[mask].astype(np.float64)
+        if not np.isfinite(y).all() or not np.isfinite(p).all():
+            raise ValueError("nonfinite calibration values")
+        w = np.abs(y)
+        other = type(self)()
+        weight = w.sum(0)
+        mean_p = np.divide((w * p).sum(0), weight, out=np.zeros(2), where=weight > 0)
+        mean_y = np.divide((w * y).sum(0), weight, out=np.zeros(2), where=weight > 0)
+        pc, yc = p - mean_p, y - mean_y
+        other.moments = np.stack(
+            [
+                weight,
+                mean_p,
+                mean_y,
+                (w * pc * pc).sum(0),
+                (w * pc * yc).sum(0),
+                (w * yc * yc).sum(0),
+            ]
+        )
+        other.selected_rows = len(y)
+        self.merge(other)
+
+    def merge(self, other):
+        weight, mp, my, m2p, cross, m2y = self.moments
+        ow, op, oy, om2p, ocross, om2y = other.moments
+        total = weight + ow
+        ratio = np.divide(ow, total, out=np.zeros(2), where=total > 0)
+        correction = weight * ratio
+        dp, dy = op - mp, oy - my
+        self.moments = np.stack(
+            [
+                total,
+                mp + dp * ratio,
+                my + dy * ratio,
+                m2p + om2p + dp * dp * correction,
+                cross + ocross + dp * dy * correction,
+                m2y + om2y + dy * dy * correction,
+            ]
+        )
+        self.selected_rows += other.selected_rows
+
+    def to_dict(self):
+        return dict(
+            encoding="centered-weighted-v1",
+            moments=self.moments.tolist(),
+            selected_rows=self.selected_rows,
+        )
+
+    @classmethod
+    def from_dict(cls, value):
+        result = cls()
+        result.moments = np.asarray(value["moments"], np.float64)
+        result.selected_rows = value["selected_rows"]
+        if (
+            value.get("encoding") != "centered-weighted-v1"
+            or result.moments.shape != (6, 2)
+            or not np.isfinite(result.moments).all()
+            or (result.moments[0] < 0).any()
+            or type(result.selected_rows) is not int
+            or result.selected_rows < 0
+        ):
+            raise ValueError("invalid affine statistics")
+        return result
+
+    def fit(self):
+        weight, mp, my, m2p, cross, _ = self.moments
+        if (weight <= 0).any():
+            raise ValueError("calibration requires positive weight for each target")
+        variance = m2p / weight
+        if (variance <= 1e-12).any():
+            raise ValueError("calibration prediction variance must exceed 1e-12")
+        a = cross / m2p
+        b = my - a * mp
+        with np.errstate(over="ignore"):
+            a, b = a.astype(np.float32), b.astype(np.float32)
+        if not np.isfinite(a).all() or not np.isfinite(b).all():
+            raise ValueError("nonfinite calibration coefficients")
+        return dict(a=a.tolist(), b=b.tolist())

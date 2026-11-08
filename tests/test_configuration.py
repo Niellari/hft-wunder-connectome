@@ -5,6 +5,33 @@ from omegaconf import OmegaConf
 
 
 @pytest.mark.parametrize(
+    "preset,batch_size,chunk_length,num_workers",
+    [("gpu", 16, 100, 2), ("research_gpu", 4, 256, 0)],
+)
+def test_gpu_preset_uses_existing_training_contract(preset, batch_size, chunk_length, num_workers):
+    # Arrange
+    from hft.configuration import compose_notebook_config
+    from hft.models import TrainingConfig
+
+    root = Path(__file__).resolve().parents[1]
+
+    # Act
+    cfg = compose_notebook_config(
+        root / "src/hft/configs",
+        "workflow",
+        project_root=root,
+        overrides=[f"training={preset}"],
+    )
+    training = TrainingConfig.from_config(cfg.training)
+
+    # Assert
+    assert training.device == "cuda"
+    assert training.batch_size == batch_size
+    assert training.chunk_length == chunk_length
+    assert training.loader["num_workers"] == num_workers
+
+
+@pytest.mark.parametrize(
     "version,late,auxiliary,inception,states",
     [
         ("v2", 2, "cnn", 64, 9),

@@ -12,6 +12,25 @@ from hft.models.gru import GRUModel
 from hft.models.training import TrainingConfig
 
 
+def test_deferred_statistics_flush_preserves_observation_order():
+    from hft.models.progress import TrainingStatistics
+
+    statistics = TrainingStatistics()
+    observations = [
+        (torch.tensor(0.5), 4, torch.tensor(2.0)),
+        (torch.tensor(0.25), 8, torch.tensor(4.0)),
+        (torch.tensor(0.75), 2, torch.tensor(1.0)),
+    ]
+
+    training_module._flush_deferred_statistics(statistics, observations, max_norm=3.0)
+
+    assert statistics.loss_total == 0.5 * 4 + 0.25 * 8 + 0.75 * 2
+    assert statistics.elements == 14
+    assert statistics.grad_norm_max == 4.0
+    assert statistics.updates == 3
+    assert statistics.clipped_updates == 1
+
+
 class _LinearNetwork(torch.nn.Module):
     def __init__(self):
         super().__init__()

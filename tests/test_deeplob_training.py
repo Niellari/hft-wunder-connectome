@@ -11,6 +11,61 @@ from hft.data import SequenceDataset
 from hft.models import TrainingConfig, load_model
 
 
+@pytest.mark.parametrize("version", ["v4", "v5"])
+def test_augmented_model_trains_and_roundtrips_artifact(write_sequences, tmp_path, version):
+    # Arrange
+    from test_deeplob_features import preset
+
+    from hft.utils import FEATURE_COLUMNS
+
+    def varying(columns):
+        for name in FEATURE_COLUMNS:
+            columns[name] += np.sin(columns["step_in_seq"] / 17).astype(np.float32)
+
+    batch = next(iter(SequenceDataset(write_sequences(ids=(11,), change=varying))))
+    model = small_model(
+        early_temporal_layers=0,
+        late_temporal_layers=1,
+        auxiliary_encoder="mlp",
+        grouped_instruments=True,
+        extra_feature_names=list(preset(version).extra_feature_names),
+    )
+    indices = model.network.extra_branch.source_indices.clone()
+
+    # Act
+    model.fit([batch], training=TrainingConfig(chunk_length=1000, log_every_sequences=0))
+    model.save(tmp_path / "artifact")
+    loaded = load_model(tmp_path / "artifact")
+    expected, actual = model.create_predictor(), loaded.create_predictor()
+    for row in batch.features[:131]:
+        np.testing.assert_array_equal(actual.predict_step(row), expected.predict_step(row))
+
+    # Assert
+    assert loaded.architecture == model.architecture
+    torch.testing.assert_close(model.network.extra_branch.source_indices, indices, rtol=0, atol=0)
+    assert model.network.extra_branch.mlp[0].weight.grad.abs().sum() > 0
+    assert all(p.grad is None or torch.isfinite(p.grad).all() for p in model.network.parameters())
+    for value in loaded.network.initial_state(1):
+        assert torch.count_nonzero(value) == 0
+
+
+def test_extra_branch_fresh_reset_preserves_indices_and_reproduces_parameters():
+    # Arrange
+    names = ["p_ema_4_i0_p0", "vt_delta_16_i1_v4"]
+    model = small_model(extra_feature_names=names)
+    index = model.network.extra_branch.source_indices.clone()
+
+    # Act
+    model.reset_parameters(19)
+    first = {name: value.clone() for name, value in model.network.state_dict().items()}
+    model.reset_parameters(19)
+
+    # Assert
+    torch.testing.assert_close(model.network.extra_branch.source_indices, index, rtol=0, atol=0)
+    for name, value in model.network.state_dict().items():
+        torch.testing.assert_close(value, first[name], rtol=0, atol=0)
+
+
 @pytest.mark.parametrize("late,auxiliary", [(2, "cnn"), (1, "mlp")])
 def test_configurable_model_trains_saves_and_loads(write_sequences, tmp_path, late, auxiliary):
     # Arrange

@@ -15,6 +15,7 @@ from hft.data.datasets import SequenceBatch
 from hft.utils import FEATURE_COLUMNS
 
 if TYPE_CHECKING:
+    from .boosting import BoostingTrainingConfig
     from .training import BatchTrainingResult, TrainingConfig
 
 
@@ -65,7 +66,7 @@ class BaseModel(ABC):
         train_data: Iterable[SequenceBatch],
         *,
         val_data: Iterable[SequenceBatch] | None = None,
-        training: "TrainingConfig",
+        training: "TrainingConfig | BoostingTrainingConfig",
         checkpoint_dir: Path | None = None,
     ) -> Self: ...
 
@@ -163,10 +164,12 @@ class PyTorchModel(BaseModel):
     def _predict_recurrent(
         self, data: Iterable[SequenceBatch], *, chunk_length: int = 512
     ) -> Iterator[PredictionBatch]:
-        """Predicts complete batches using a CPU snapshot and opaque network state."""
+        """Predicts complete batches on the network's device using an independent snapshot."""
         if not self.fitted:
             raise ValueError("fit or load the model before prediction")
-        network = deepcopy(self.network).cpu().eval()
+        device = next(self.network.parameters()).device
+        # Reapply placement so copied RNN layers rebuild contiguous CUDA weights.
+        network = deepcopy(self.network).to(device).eval()
         seen = set()
         for batch in data:
             self.validate_batch(batch)
@@ -179,9 +182,9 @@ class PyTorchModel(BaseModel):
                 for start in range(0, len(batch.steps), chunk_length):
                     features = torch.from_numpy(
                         batch.features[start : start + chunk_length].copy()
-                    )[None]
+                    )[None].to(device)
                     output, state = network(features, state)
-                    predictions[start : start + len(features[0])] = output[0].numpy()
+                    predictions[start : start + len(features[0])] = output[0].cpu().numpy()
             if not np.isfinite(predictions).all():
                 raise ValueError("model produced nonfinite predictions")
             yield PredictionBatch(batch, predictions)

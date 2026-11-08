@@ -1,10 +1,15 @@
 """Copied as solution.py; imports only deployment dependencies."""
 
+import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
+
+A192FeatureState = None  # __BOOSTING_FEATURE_STATE__
+BoostingFeatureState = None  # __EXTENDED_BOOSTING_STATE__
+BOOSTING_SCHEMAS = {}  # __BOOSTING_SCHEMAS__
 
 
 class PredictionModel:
@@ -12,12 +17,95 @@ class PredictionModel:
         root = Path(__file__).resolve().parent
         metadata = json.loads((root / "deployment.json").read_text(encoding="utf-8"))
         version = metadata.get("format_version")
-        if type(version) is not int or version not in (2, 3, 4):
+        if type(version) is not int or version not in (2, 3, 4, 5, 6, 7):
             raise ValueError("unsupported deployment format")
         self.input_size = metadata.get("input_size")
         if type(self.input_size) is not int or self.input_size <= 0:
             raise ValueError("invalid deployment input size")
-        if version == 2:
+        self.calibration = None
+        self.boosting = version in (5, 6)
+        if self.boosting:
+            names = metadata.get("feature_names")
+            recipe = metadata.get("feature_recipe") if version == 6 else "a192-v1"
+            expected_hash = (
+                "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
+                if version == 5
+                else BOOSTING_SCHEMAS.get(recipe)
+            )
+            if (
+                A192FeatureState is None
+                or metadata.get("kind") != "boosting"
+                or metadata.get("engine") != "xgboost_onnx"
+                or self.input_size != 112
+                or metadata.get("feature_columns") != A192FeatureState.canonical_columns()
+                or not isinstance(names, list)
+                or expected_hash is None
+                or hashlib.sha256(json.dumps(names, separators=(",", ":")).encode()).hexdigest()
+                != expected_hash
+                or metadata.get("feature_schema_sha256") != expected_hash
+            ):
+                raise ValueError("invalid boosting deployment schema")
+            if version == 5:
+                self.feature_state = A192FeatureState(names)
+            else:
+                if BoostingFeatureState is None:
+                    raise ValueError("missing feature implementation")
+                parameters = metadata.get("feature_parameters")
+                self.feature_state = BoostingFeatureState(recipe, names, parameters)
+                parameter_hash = hashlib.sha256(
+                    json.dumps(
+                        self.feature_state.parameters,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        allow_nan=False,
+                    ).encode()
+                ).hexdigest()
+                if parameter_hash != metadata.get("feature_parameters_sha256"):
+                    raise ValueError("invalid feature parameter hash")
+            self.state_specs = []
+        elif version == 7:
+            canonical = [
+                f"i{i}_{group}{j}"
+                for i in range(2)
+                for group, count in (("p", 22), ("v", 22), ("dp", 4), ("dv", 4))
+                for j in range(count)
+            ] + [f"a{i}" for i in range(8)]
+            self.state_specs = [
+                dict(
+                    input=f"hidden_{i}",
+                    output=f"next_hidden_{i}",
+                    shape=[1, 1, 128],
+                    dtype="float32",
+                )
+                for i in range(2)
+            ]
+            calibration = metadata.get("calibration")
+            if (
+                metadata.get("kind") != "gru"
+                or metadata.get("engine") != "onnxruntime"
+                or metadata.get("model_ref") != "models/gru/v3"
+                or self.input_size != 112
+                or metadata.get("feature_columns") != canonical
+                or metadata.get("states") != self.state_specs
+                or not isinstance(calibration, dict)
+                or set(calibration) != {"a", "b"}
+            ):
+                raise ValueError("invalid pretrained GRU deployment schema")
+            for values in calibration.values():
+                if (
+                    not isinstance(values, list)
+                    or len(values) != 2
+                    or any(type(v) not in (int, float) for v in values)
+                ):
+                    raise ValueError("invalid calibration coefficients")
+            self.calibration = tuple(np.asarray(calibration[k], np.float32) for k in ("a", "b"))
+            if not all(np.isfinite(v).all() for v in self.calibration):
+                raise ValueError("nonfinite calibration coefficients")
+            if hashlib.sha256((root / "model.onnx").read_bytes()).hexdigest() != metadata.get(
+                "source_sha256"
+            ):
+                raise ValueError("ONNX source checksum mismatch")
+        elif version == 2:
             if any(
                 type(metadata.get(key)) is not int or metadata[key] <= 0
                 for key in ("num_layers", "hidden_size")
@@ -75,9 +163,10 @@ class PredictionModel:
         if (
             set(inputs) != {"features", *[s["input"] for s in self.state_specs]}
             or set(outputs) != {"prediction", *[s["output"] for s in self.state_specs]}
-            or inputs["features"].shape != [1, 1, self.input_size]
+            or inputs["features"].shape
+            != (["N", len(names)] if self.boosting else [1, 1, self.input_size])
             or inputs["features"].type != "tensor(float)"
-            or outputs["prediction"].shape != [1, 1, 2]
+            or outputs["prediction"].shape != (["N", 2] if self.boosting else [1, 1, 2])
             or outputs["prediction"].type != "tensor(float)"
         ):
             raise ValueError("deployment does not match ONNX interface")
@@ -91,9 +180,20 @@ class PredictionModel:
             self.hidden = self.states[0]
         self.current_seq_ix = None
         self.previous_step = None
-        self.bound = version == 4
+        self.bound = version in (4, 7)
         if self.bound:
             self._initialize_buffers()
+        self._boosting_bound = self.boosting and recipe == "micro4-b-v1"
+        if self._boosting_bound:
+            self._boosting_features = np.empty((1, len(names)), np.float32)
+            self._boosting_prediction = np.empty((1, 2), np.float32)
+            self._boosting_binding = self.session.io_binding()
+            self._boosting_references = (
+                ort.OrtValue.ortvalue_from_numpy(self._boosting_features),
+                ort.OrtValue.ortvalue_from_numpy(self._boosting_prediction),
+            )
+            self._boosting_binding.bind_ortvalue_input("features", self._boosting_references[0])
+            self._boosting_binding.bind_ortvalue_output("prediction", self._boosting_references[1])
 
     def _initialize_buffers(self):
         """Bind fixed input/output memory once; alternate disjoint state banks."""
@@ -150,9 +250,15 @@ class PredictionModel:
         target = 1 - self._source
         if not np.isfinite(self.prediction).all() or not np.isfinite(self._storage[target]).all():
             raise ValueError("invalid model prediction or state")
+        value = self.prediction[0, 0]
+        if self.calibration is not None:
+            value = value * self.calibration[0]
+            value = value + self.calibration[1]
+            if not np.isfinite(value).all():
+                raise ValueError("nonfinite calibrated prediction")
         self._source = target
         self.states = self._banks[target]
-        return self.prediction[0, 0]
+        return value
 
     def predict(self, data_point):
         seq, step = int(data_point.seq_ix), int(data_point.step_in_seq)
@@ -166,6 +272,27 @@ class PredictionModel:
         state = np.asarray(data_point.state, np.float32)
         if state.shape != (self.input_size,) or not np.isfinite(state).all():
             raise ValueError(f"expected {self.input_size} finite features")
+        if self.boosting:
+            if new_sequence:
+                self.feature_state.reset()
+            features = self.feature_state.update(state)
+            if data_point.need_prediction:
+                if self._boosting_bound:
+                    self._boosting_features[0] = features
+                    self.session.run_with_iobinding(self._boosting_binding)
+                    value = self._boosting_prediction[0]
+                else:
+                    value = np.asarray(
+                        self.session.run(["prediction"], {"features": features[None]})[0][0],
+                        np.float32,
+                    )
+                if value.shape != (2,) or not np.isfinite(value).all():
+                    raise ValueError("invalid boosting prediction")
+                value = value.copy()
+            else:
+                value = None
+            self.current_seq_ix, self.previous_step = seq, step
+            return value
         if self.bound:
             value = self._predict_bound(state, new_sequence)
             self.current_seq_ix, self.previous_step = seq, step

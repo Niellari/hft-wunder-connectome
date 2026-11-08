@@ -39,7 +39,7 @@ def main():
     np.testing.assert_array_equal(repeats[0], repeats[1])
     half = len(repeats[0]) // 2
     np.testing.assert_array_equal(repeats[0][:half], repeats[0][half:])
-    if "hft" in sys.modules:
+    if any(name in sys.modules for name in ("hft", "xgboost", "torch")):
         raise ValueError("submission unexpectedly imported hft")
     np.save(root / "actual.npy", repeats[0], allow_pickle=False)
     (root / "timing.json").write_text(

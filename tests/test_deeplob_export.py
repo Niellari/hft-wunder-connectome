@@ -8,7 +8,62 @@ from types import SimpleNamespace
 import numpy as np
 import onnxruntime as ort
 import pytest
+import torch
 from test_deeplob import small_model
+
+
+@pytest.mark.parametrize("version", ["v4", "v5", "v6"])
+def test_augmented_zip_matches_all_states_and_rejects_invalid_events(tmp_path, version):
+    # Arrange
+    from hydra.utils import instantiate
+    from test_deeplob_features import preset
+
+    model = instantiate(preset(version))
+    if version == "v6":
+        with torch.no_grad():
+            model.network.fast_head[-1].weight.fill_(0.1)
+            model.network.fast_head[-1].bias.fill_(0.2)
+    module, _, report, _, _ = deploy_model(model, tmp_path)
+    runtime = module.PredictionModel()
+    rows = np.random.default_rng(43).normal(1, 0.3, (131, 112)).astype(np.float32)
+    rows[:20] = 2  # Validity must prevent artificial changes after a nonzero reset.
+
+    # Act
+    for seq in (12, 15):
+        expected = model.create_predictor()
+        for step, row in enumerate(rows):
+            reference = expected.predict_step(row)
+            actual = runtime.predict(
+                SimpleNamespace(
+                    seq_ix=seq,
+                    step_in_seq=step,
+                    need_prediction=step >= 99,
+                    state=row,
+                )
+            )
+            if step >= 99:
+                np.testing.assert_allclose(actual, reference, rtol=1e-4, atol=1e-5)
+            else:
+                assert actual is None
+            for value, state in zip(runtime.states, expected.state, strict=True):
+                np.testing.assert_allclose(value, state.numpy(), rtol=1e-4, atol=1e-5)
+    accepted = [state.copy() for state in runtime.states]
+    for seq, step, row in ((99, 1, rows[0]), (99, 0, np.full(112, np.nan))):
+        with pytest.raises(ValueError):
+            runtime.predict(
+                SimpleNamespace(
+                    seq_ix=seq,
+                    step_in_seq=step,
+                    need_prediction=step >= 99,
+                    state=row,
+                )
+            )
+
+    # Assert
+    assert report["isolated_check"] and report["size_bytes"] < 20_000_000
+    assert len(runtime.states) == 7 and runtime.previous_step == 130
+    for value, state in zip(runtime.states, accepted, strict=True):
+        np.testing.assert_array_equal(value, state)
 
 
 def test_onnx_matches_all_states_for_131_steps(tmp_path):
@@ -151,7 +206,6 @@ def test_compact_zip_bound_runtime_parity_reset_and_output_ownership(tmp_path, l
 
 def test_failed_new_batch_keeps_previous_accepted_state(tmp_path):
     # Arrange
-    import torch
 
     model = small_model(
         early_temporal_layers=0,

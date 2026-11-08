@@ -1,11 +1,49 @@
 # Alfa Connectome: ML competition by Wunder Fund
 
+## Реестр моделей
+
+[HTML-дашборд](model_registry/index.html) показывает зарегистрированные модели,
+локальные и тестовые score, время выполнения и пиковую RAM. Для каждого
+экземпляра сохраняются точные веса, конфиг и история проверок в обычном Git.
+Дашборд открывается локально без сервера.
+
+Для добавления используйте проектный навык `$register-model-result` или
+[команды регистрации](model_registry/README.md). Проверка и пересборка:
+
+```sh
+uv run python -m hft.scripts.workflows registry validate
+uv run python -m hft.scripts.workflows registry build
+```
+
 ## Обучение и оценка моделей в `hft`
+
+CUDA-обучение GRU и DeepLOB переносит статистику и предсказания на CPU после
+каждой группы батчей; подробнее в
+[инструкции по отчётности](docs/model_workflows.md#отчётность-при-обучении-на-cuda).
+
+Для DeepLOB способ расчёта дополнительных признаков на CUDA задаёт
+`model.feature_compile`: `off`, `compile` (по умолчанию), `compile_cuda_graphs`.
+Настройка и продолжение обучения описаны в
+[инструкции по моделям](docs/model_workflows.md#компиляция-дополнительных-признаков).
+
+Пресет DeepLOB `v6` добавляет к v5 прямую MLP-ветку от входа LSTM к прогнозу.
+Устройство и выбор пресета описаны в
+[инструкции v6](docs/model_workflows.md#прямой-путь-к-прогнозу-v6).
+
+GRU `v3` использует готовый baseline ONNX и отдельную калибровку по discovery.
+Команда, возобновление и сравнение на verification описаны в
+[инструкции GRU v3](docs/model_workflows.md#gru-v3-калибровка-baseline).
+
+GRU `v4` — обученная с нуля GRU128×2 с weighted MSE и дообучением с меньшим
+learning rate, без калибровки. Лучшие веса, submission и локальный результат
+хранятся в [реестре GRU v4](model_registry/models/gru-v4-weighted-mse-20261106/metadata.yaml).
+Выбор пресета и рецепт описаны в [инструкции GRU v4](docs/model_workflows.md#gru-v4-обучение-с-нуля).
 
 Реализован общий контракт `BaseModel`: `fit`, потоковый `predict`, `save`,
 `load`, `create_predictor`. Первый адаптер  — обучаемая PyTorch GRU.
 Пошаговый предиктор хранит собственную память и сбрасывает её между `seq_ix`.
-LSTM, tsai, бустинги и ансамбли пока не реализованы.
+Семейство XGBoost включает A-192, B-252 и MICRO4 B; CPU/CUDA-обучение
+использует отдельный Python 3.12. [Конфиги и команды](docs/model_workflows.md#семейство-бустингов-xgboost).
 
 Из корня репозитория:
 

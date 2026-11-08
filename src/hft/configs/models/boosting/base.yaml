@@ -1,0 +1,13 @@
+defaults:
+  - /models/base@_here_
+  - _self_
+
+_target_: hft.models.boosting.XGBoostModel
+input_size: 112
+max_depth: 5
+min_child_weight: 19.74076879748695
+subsample: 0.887847801371473
+colsample_bytree: 0.6003939968101376
+reg_lambda: 0.1755360591963206
+reg_alpha: 0.13997797105735274
+gamma: 2.728581516007416
