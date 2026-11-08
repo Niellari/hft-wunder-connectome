@@ -1,0 +1,8 @@
+defaults:
+  - default
+  - _self_
+
+device: cuda
+batch_size: 16
+loader:
+  num_workers: 2

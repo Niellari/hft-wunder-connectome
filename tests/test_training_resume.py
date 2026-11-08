@@ -76,7 +76,7 @@ def interrupted_run(write_sequences, tmp_path, monkeypatch, *, stop=1, **setting
     return train, valid, config, root / f"batch-{stop:010d}"
 
 
-def test_resume_keeps_loaded_weights_and_uses_fresh_adamw(write_sequences, tmp_path, monkeypatch):
+def test_resume_keeps_loaded_weights_and_restores_adamw(write_sequences, tmp_path, monkeypatch):
     # Arrange
     train, valid, config, path = interrupted_run(write_sequences, tmp_path, monkeypatch)
     model = gru.GRUModel.load(path)
@@ -115,7 +115,7 @@ def test_resume_keeps_loaded_weights_and_uses_fresh_adamw(write_sequences, tmp_p
 
     # Assert
     assert ids == [22, 33]
-    assert optimizer_states[0] == 0
+    assert optimizer_states[0] == len(model.network.state_dict())
     assert first_hidden == [0]
     for key, value in expected.items():
         torch.testing.assert_close(first_weights[0][key], value, rtol=0, atol=0)

@@ -1,3 +1,4 @@
+# Параметры и примеры: docs/training_parameters.md.
 epochs: 1
 chunk_length: 100
 batch_size: 1
@@ -6,7 +7,18 @@ weight_decay: 0.0
 gradient_clip: 1.0
 device: cpu
 seed: 42
+# auto: checkpoint -> resume; новая модель/обычный артефакт -> fresh.
+# Для дообучения загруженных весов выберите finetune.
+mode: auto
+# Вывод в консоль каждые 5 завершённых батчей; 0 отключает вывод.
 log_every_sequences: 5
+# Сохранение каждые 1000 батчей, а также после validation и в конце эпохи.
+checkpoint_every_batches: 1000
+# Mini-validation: 0 отключает, положительное число задаёт период в батчах.
 validation_every_batches: 0
 validation_sample_batches: 50
 validation_sample_seed: ${training.seed}
+scheduler:
+  kind: constant
+  decay_updates: null
+  min_learning_rate: 0.0

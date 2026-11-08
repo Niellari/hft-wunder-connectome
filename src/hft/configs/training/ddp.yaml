@@ -1,0 +1,5 @@
+defaults:
+  - gpu
+  - _self_
+
+strategy: ddp

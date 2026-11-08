@@ -1,0 +1,27 @@
+# Автоматические проверки PR на Linux: стиль, тесты и два процесса CPU/Gloo.
+# Качество обучения и CUDA/NCCL проверяются отдельно на Kaggle перед merge.
+name: Training contracts
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-and-distributed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - run: uv sync --locked --no-default-groups --group dev
+      - run: uv run --no-sync ruff check src/hft/models src/hft/evaluation src/hft/data src/hft/scripts tests
+      - run: uv run --no-sync ruff format --check src/hft/models src/hft/evaluation src/hft/data src/hft/scripts tests
+      - run: uv run --no-sync pytest -q

@@ -128,3 +128,8 @@ uv run ruff format .
 `pyproject.toml` и `uv.lock` вместе в Git.
 
 ## Изучай Roadmap
+
+Обучение, продолжение из checkpoint, дообучение с новым learning rate,
+GPU validation и запуск на двух GPU описаны в [Model workflows](docs/model_workflows.md).
+[Справочник параметров обучения](docs/training_parameters.md) объясняет значения и режимы.
+Привязка изменений к модулям и проверкам: [Training changes](docs/training_changes.md).
