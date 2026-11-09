@@ -417,12 +417,15 @@ def train_one_pass(
     batch_size: int = 16,
     chunk_length: int = 256,
     learning_rate: float = 1e-4,
+    loss_name: str = "weighted_mse",
     checkpoint_every_groups: int = 25,
     max_sequences: int | None = None,
 ) -> tuple[GRUModel, dict]:
     """Fine-tune through GRUModel.fit; resume from the last shared checkpoint."""
     if checkpoint_every_groups < 1:
         raise ValueError("checkpoint_every_groups must be positive")
+    if loss_name not in {"weighted_mse", "tail_weighted_mse"}:
+        raise ValueError("unknown Kaggle training loss")
     data = SequenceDataset(Path(train_path), max_sequences=max_sequences)
     work_dir = Path(work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -437,6 +440,8 @@ def train_one_pass(
         "learning_rate": learning_rate,
         "max_sequences": max_sequences,
     }
+    if loss_name != "weighted_mse":
+        identity["loss_name"] = loss_name
     manifest = work_dir / "training-inputs.json"
     if manifest.exists():
         if json.loads(manifest.read_text()) != identity:
@@ -476,7 +481,7 @@ def train_one_pass(
         device=device,
         seed=42,
         mode=mode,
-        loss={"name": "weighted_mse"},
+        loss={"name": loss_name},
         checkpoint_every_batches=checkpoint_every_groups * batch_size,
         log_every_sequences=batch_size,
         train_history_every_batches=batch_size,

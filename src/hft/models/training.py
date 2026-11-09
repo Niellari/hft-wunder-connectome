@@ -103,7 +103,7 @@ class TrainingConfig:
             raise ValueError("unknown strategy")
         if not isinstance(self.loss, Mapping) or set(self.loss) != {"name"}:
             raise ValueError("invalid loss options")
-        if self.loss["name"] not in {"mse", "weighted_mse"}:
+        if self.loss["name"] not in {"mse", "weighted_mse", "tail_weighted_mse"}:
             raise ValueError("unknown loss name")
         object.__setattr__(self, "loss", dict(self.loss))
         defaults = {
@@ -773,6 +773,16 @@ def _flush_deferred_statistics(statistics, observations, *, max_norm: float) -> 
         )
 
 
+def _target_loss_weights(targets: torch.Tensor, *, name: str) -> torch.Tensor:
+    """Return target weights for the selected weighted MSE objective."""
+    magnitude = targets.clamp(-2, 2).abs()
+    if name == "weighted_mse":
+        return magnitude
+    if name == "tail_weighted_mse":
+        return torch.where(magnitude > 1, magnitude.square(), magnitude)
+    raise ValueError("unknown loss name")
+
+
 def _compute_training_losses(
     predictions: torch.Tensor, targets: torch.Tensor, *, name: str
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -785,9 +795,7 @@ def _compute_training_losses(
     mse = squared.mean()
     if name == "mse":
         return mse, mse
-    if name != "weighted_mse":
-        raise ValueError("unknown loss name")
-    weights = targets.clamp(-2, 2).abs()
+    weights = _target_loss_weights(targets, name=name)
     weighted = (weights * squared).sum(dim=0) / weights.sum(dim=0).clamp_min(1e-8)
     return weighted.mean(), mse
 
@@ -877,8 +885,11 @@ def fit_recurrent_batch(
             local_loss_sum = torch.zeros((), device=device)
             local_mse_sum = torch.zeros((), device=device)
             weighted_denominator = None
-            if training.loss["name"] == "weighted_mse" and global_elements:
-                weights = target[:, start:stop][selected_all[:, start:stop]].clamp(-2, 2).abs()
+            if training.loss["name"] != "mse" and global_elements:
+                weights = _target_loss_weights(
+                    target[:, start:stop][selected_all[:, start:stop]],
+                    name=training.loss["name"],
+                )
                 weighted_denominator = weights.sum(dim=0)
                 if distributed:
                     weighted_denominator = runtime.sum_tensor(weighted_denominator)
@@ -908,8 +919,11 @@ def fit_recurrent_batch(
                     selected_target = target[:, part:part_stop][mask]
                     squared = (selected_output - selected_target).square()
                     mse_sum = squared.sum()
-                    if training.loss["name"] == "weighted_mse":
-                        numerator = (selected_target.clamp(-2, 2).abs() * squared).sum(dim=0)
+                    if training.loss["name"] != "mse":
+                        numerator = (
+                            _target_loss_weights(selected_target, name=training.loss["name"])
+                            * squared
+                        ).sum(dim=0)
                         local_sum = (numerator / weighted_denominator).mean() * global_elements
                     else:
                         local_sum = mse_sum

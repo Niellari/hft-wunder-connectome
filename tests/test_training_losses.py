@@ -28,14 +28,35 @@ def test_weighted_mse_uses_clipped_target_magnitude_as_weight():
     assert torch.isfinite(predictions.grad).all()
 
 
-def test_weighted_mse_zero_weight_side_has_finite_gradient():
+def test_tail_weighted_mse_squares_only_clipped_magnitudes_above_one():
+    predictions = torch.zeros((6, 2), requires_grad=True)
+    targets = torch.tensor([[0.0, 0.0], [0.5, 0.5], [1.0, 1.0],
+                            [1.5, 1.5], [2.0, 2.0], [4.0, 4.0]])
+
+    objective, mse = _compute_training_losses(
+        predictions, targets, name="tail_weighted_mse"
+    )
+
+    expected = (0.5 * 0.5**2 + 1.0 + 2.25 * 1.5**2 + 4.0 * 2.0**2 + 4.0 * 4.0**2) / (
+        0.5 + 1.0 + 2.25 + 4.0 + 4.0
+    )
+    assert objective.item() == pytest.approx(expected)
+    assert mse.item() == pytest.approx(targets.square().mean().item())
+    objective.backward()
+    assert torch.isfinite(predictions.grad).all()
+
+
+@pytest.mark.parametrize(
+    ("loss_name", "expected"), [("weighted_mse", 1.5), ("tail_weighted_mse", 1.7)]
+)
+def test_weighted_mse_zero_weight_side_has_finite_gradient(loss_name, expected):
     predictions = torch.zeros((2, 2), requires_grad=True)
     targets = torch.tensor([[0.0, 1.0], [0.0, 2.0]])
 
-    objective, _ = _compute_training_losses(predictions, targets, name="weighted_mse")
+    objective, _ = _compute_training_losses(predictions, targets, name=loss_name)
     objective.backward()
 
-    assert objective.item() == pytest.approx(1.5)
+    assert objective.item() == pytest.approx(expected)
     assert torch.equal(predictions.grad[:, 0], torch.zeros(2))
     assert torch.isfinite(predictions.grad).all()
 
@@ -43,12 +64,16 @@ def test_weighted_mse_zero_weight_side_has_finite_gradient():
 def test_training_loss_config_is_validated():
     assert TrainingConfig().loss == {"name": "mse"}
     assert TrainingConfig(loss={"name": "mse"}).loss == {"name": "mse"}
+    assert TrainingConfig(loss={"name": "tail_weighted_mse"}).loss == {
+        "name": "tail_weighted_mse"
+    }
     for value in ({"name": "mae"}, {"name": "mse", "extra": 1}, None, "mse"):
         with pytest.raises(ValueError, match="loss"):
             TrainingConfig(loss=value)
 
 
-def test_recurrent_trainer_uses_selected_weighted_objective(write_sequences):
+@pytest.mark.parametrize("loss_name", ["weighted_mse", "tail_weighted_mse"])
+def test_recurrent_trainer_uses_selected_weighted_objective(write_sequences, loss_name):
     batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
     batch = batch.__class__(
         batch.seq_ix,
@@ -83,7 +108,7 @@ def test_recurrent_trainer_uses_selected_weighted_objective(write_sequences):
         labels = torch.from_numpy(batch.targets[batch.need_prediction])
         original, _ = weighted(input_values[None], weighted.initial_state(1))
         expected_loss, expected_mse = _compute_training_losses(
-            original[0], labels, name="weighted_mse"
+            original[0], labels, name=loss_name
         )
 
     fit_recurrent_batch(
@@ -96,7 +121,7 @@ def test_recurrent_trainer_uses_selected_weighted_objective(write_sequences):
         weighted,
         (batch,),
         optimizer=torch.optim.SGD(weighted.parameters(), lr=0.01),
-        training=TrainingConfig(chunk_length=20_000, loss={"name": "weighted_mse"}),
+        training=TrainingConfig(chunk_length=20_000, loss={"name": loss_name}),
     )
 
     assert not torch.allclose(plain.head.weight, weighted.head.weight)
@@ -135,10 +160,11 @@ def test_legacy_checkpoint_without_loss_requires_explicit_mse():
         train_source={},
         validation_source=None,
     )
-    with pytest.raises(ValueError, match="loss"):
-        check_resume_compatibility(
-            state,
-            training=TrainingConfig(epochs=2, loss={"name": "weighted_mse"}),
-            train_source={},
-            validation_source=None,
-        )
+    for loss_name in ("weighted_mse", "tail_weighted_mse"):
+        with pytest.raises(ValueError, match="loss"):
+            check_resume_compatibility(
+                state,
+                training=TrainingConfig(epochs=2, loss={"name": loss_name}),
+                train_source={},
+                validation_source=None,
+            )

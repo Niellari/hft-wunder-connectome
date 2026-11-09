@@ -1,5 +1,7 @@
 """The Kaggle baseline example uses the shared trainer and its artifact format."""
 
+import json
+
 import numpy as np
 import pyarrow.parquet as pq
 import pytest
@@ -29,6 +31,7 @@ def test_shared_finetune_creates_and_reuses_artifact(write_sequences, tmp_path):
     assert first["reused"] is False
     assert first["history"]["training_loss"] is not None
     assert trained.resolved_config["training"]["loss"] == {"name": "weighted_mse"}
+    assert "loss_name" not in json.loads((tmp_path / "work/training-inputs.json").read_text())
     assert not torch.equal(before, trained.network.head.weight)
     assert (tmp_path / "work/trained-model/weights.pt").is_file()
 
@@ -44,6 +47,28 @@ def test_shared_finetune_creates_and_reuses_artifact(write_sequences, tmp_path):
     assert second["history"] == first["history"]
     for name, value in trained.network.state_dict().items():
         assert torch.equal(value, loaded.network.state_dict()[name])
+
+
+def test_shared_finetune_selects_tail_weighted_mse(write_sequences, tmp_path):
+    path = write_sequences(ids=(11,))
+    model = GRUModel(hidden_size=2, num_layers=1)
+    model.fitted = True
+    model.provenance = {"baseline_onnx_sha256": "synthetic-baseline"}
+
+    trained, summary = train_one_pass(
+        model,
+        path,
+        tmp_path / "tail-work",
+        batch_size=1,
+        chunk_length=256,
+        checkpoint_every_groups=1,
+        loss_name="tail_weighted_mse",
+    )
+
+    manifest = json.loads((tmp_path / "tail-work/training-inputs.json").read_text())
+    assert manifest["loss_name"] == "tail_weighted_mse"
+    assert trained.resolved_config["training"]["loss"] == {"name": "tail_weighted_mse"}
+    assert summary["reused"] is False
 
 
 def test_head_comparison_keeps_discovery_and_verification_disjoint(write_sequences, tmp_path):

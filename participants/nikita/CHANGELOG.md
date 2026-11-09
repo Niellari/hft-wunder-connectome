@@ -2,6 +2,11 @@
 
 ## 2026-11-09
 
+- Kaggle-пример baseline GRU теперь выбирает `tail_weighted_mse` явно и
+  сохраняет результат отдельно от старого `weighted_mse`. Обвязка передаёт
+  выбранный loss в общий `GRUModel.fit`; старые манифесты совместимы.
+  Ссылки на файлы построены относительно `/kaggle/working`. Новый полный
+  Kaggle-прогон ещё не выполнен.
 - Версия `wunder-2-2.ipynb` переведена на загрузку тематической ветки и общий
   `GRUModel.fit` с weighted MSE. Перенос ONNX-весов, сравнение голов и экспорт
   submissions вынесены в `scripts/gru_baseline_shared.py`; полный Kaggle-прогон

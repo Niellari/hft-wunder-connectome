@@ -1,5 +1,11 @@
 # История изменений
 
+## 2026-11-09 — усиление весов больших таргетов
+
+- `TrainingConfig.loss.name` дополнен `tail_weighted_mse`: при
+  `a=abs(clip(target,-2,2))` вес равен `a` до 1 включительно и `a²` выше 1.
+  Прежние `mse` и `weighted_mse` не меняются; новый Kaggle-прогон ещё не выполнен.
+
 ## 2026-11-09 — weighted MSE в общем trainer
 
 - `TrainingConfig.loss.name` принимает `mse` или `weighted_mse`;

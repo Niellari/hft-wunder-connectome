@@ -7,12 +7,16 @@
 `codex/weighted-mse-training`, затем `scripts/gru_baseline_shared.py` переносит
 ONNX-веса starterpack GRU, проверяет их эквивалентность, дообучает модель через
 общий `GRUModel.fit` с `TrainingConfig(mode="finetune",
-loss={"name": "weighted_mse"})` и сохраняет
+loss={"name": "tail_weighted_mse"})` и сохраняет
 артефакт и checkpoint через `hft`. Отдельные discovery/verification-батчи
 используются для сравнения raw, linear и sigmoid голов; скрипт создаёт три
 submission ZIP. Для запуска нужны `baseline.onnx`, `train.parquet`,
 `valid.parquet`, `valid_mask.parquet`, Kaggle Internet и секрет `GITHUB_TOKEN`.
 На CPU можно начать с `MAX_TRAIN_BATCHES=16`; `None` обучает один полный проход.
+`LOSS_NAME='weighted_mse'` воспроизводит прежний loss. Разные loss сохраняются
+в отдельные папки `WORK`; для сравнения с предыдущим запуском сохраните
+`batch_size=16`, `chunk_length=256` и сопоставьте `raw` на том же validation.
+Новый полный Kaggle-прогон ещё не выполнен.
 
 ## Пример weighted MSE: лаг таргета
 
