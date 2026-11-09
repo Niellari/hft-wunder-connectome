@@ -55,7 +55,7 @@ def train_one_deeplob_pass(
     device: str = "cuda",
     batch_size: int = 32,
     chunk_length: int = 100,
-    learning_rate: float = 1e-3,
+    learning_rate: float = 1e-4,
     seed: int = 42,
     checkpoint_every_groups: int = 25,
     max_sequences: int | None = None,

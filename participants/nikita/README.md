@@ -5,7 +5,7 @@
 `notebooks/deeplob_v2_loss_ab_shared.ipynb` обучает две DeepLOB v2 из
 одинаковых начальных весов: `weighted_mse` и `tail_weighted_mse`. Для обеих
 используется общий `DeepLOBModel.fit`, один проход, одна GPU, группа 32 батча,
-чанк 100, seed 42 и learning rate 0.001 из базового training-конфига.
+чанк 100, seed 42 и learning rate 0.0001, выбранный для этого A/B.
 `scripts/deeplob_v2_loss_ab.py` сохраняет отдельные manifest, checkpoints и
 артефакты для каждого loss. На validation переиспользуется проверенный подбор
 linear/sigmoid голов; для каждой модели собираются raw, linear и sigmoid ZIP.

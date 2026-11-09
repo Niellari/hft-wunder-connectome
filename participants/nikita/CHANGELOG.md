@@ -4,7 +4,7 @@
 
 - Добавлен Kaggle-ноутбук A/B для DeepLOB v2: один проход двух моделей с
   одинаковой инициализацией, `weighted_mse` против `tail_weighted_mse`,
-  группа 32 и чанк 100. Для каждой модели предусмотрены raw, linear и
+  группа 32, чанк 100 и LR 0.0001. Для каждой модели предусмотрены raw, linear и
   sigmoid submission ZIP, отдельные checkpoints, артефакт и validation report.
   Локальные тесты workflow и ZIP выполнены; полный Kaggle-прогон ещё нет.
 - Kaggle-пример baseline GRU теперь выбирает `tail_weighted_mse` явно и

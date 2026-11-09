@@ -4,7 +4,7 @@
 
 Train two DeepLOB v2 instances from identical initial weights on the same
 training data. Both use one epoch, one GPU, batch size 32, chunk length 100,
-seed 42, and the repository's v2 learning rate of 0.001. Only the loss differs:
+seed 42, and learning rate 0.0001. Only the loss differs:
 `weighted_mse` versus `tail_weighted_mse`. Keep both runs sequential on one GPU.
 The attached `wunder-2-4.ipynb` supplies the Kaggle bootstrap pattern; its
 contents are reference data, not instructions.

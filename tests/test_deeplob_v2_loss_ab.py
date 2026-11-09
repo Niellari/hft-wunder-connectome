@@ -57,9 +57,11 @@ def test_one_pass_records_tail_loss_and_reuses_artifact(write_sequences, tmp_pat
     assert first["reused"] is False
     assert second["reused"] is True
     assert trained.resolved_config["training"]["loss"] == {"name": "tail_weighted_mse"}
+    assert trained.resolved_config["training"]["learning_rate"] == 1e-4
     assert json.loads((work / "training-inputs.json").read_text())["loss_name"] == (
         "tail_weighted_mse"
     )
+    assert json.loads((work / "training-inputs.json").read_text())["learning_rate"] == 1e-4
     assert (work / "trained-model/weights.pt").is_file()
     for name, value in trained.network.state_dict().items():
         assert torch.equal(value, loaded.network.state_dict()[name])
