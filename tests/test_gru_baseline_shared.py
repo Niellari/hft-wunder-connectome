@@ -2,6 +2,7 @@
 
 import numpy as np
 import pyarrow.parquet as pq
+import pytest
 import torch
 from participants.nikita.scripts.gru_baseline_shared import fit_and_score_heads, train_one_pass
 
@@ -67,3 +68,44 @@ def test_head_comparison_keeps_discovery_and_verification_disjoint(write_sequenc
     assert set(report["discovery_ids"]).isdisjoint(report["verification_ids"])
     assert report["discovery_rows"] > 0 and report["verification_rows"] > 0
     assert (tmp_path / "work/heads-report.json").is_file()
+
+
+def test_shared_checkpoint_resumes_after_interruption(write_sequences, tmp_path, monkeypatch):
+    path = write_sequences(ids=(11, 22))
+    model = GRUModel(hidden_size=2, num_layers=1)
+    model.fitted = True
+    model.provenance = {"baseline_onnx_sha256": "synthetic-baseline"}
+    original = model.fit_batch
+    calls = 0
+
+    def interrupt_after_first_batch(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("simulated Kaggle interruption")
+        return original(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(model, "fit_batch", interrupt_after_first_batch)
+        with pytest.raises(RuntimeError, match="simulated Kaggle interruption"):
+            train_one_pass(
+                model,
+                path,
+                tmp_path / "work",
+                batch_size=1,
+                chunk_length=256,
+                checkpoint_every_groups=1,
+            )
+    assert list((tmp_path / "work/training-runs/run-0001").glob("batch-*"))
+
+    resumed, summary = train_one_pass(
+        model,
+        path,
+        tmp_path / "work",
+        batch_size=1,
+        chunk_length=256,
+        checkpoint_every_groups=1,
+    )
+    assert summary["trained_sequences"] == 2
+    assert resumed.fitted
+    assert len(list((tmp_path / "work/training-runs/run-0002").glob("batch-*"))) >= 1
