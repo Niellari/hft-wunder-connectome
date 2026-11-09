@@ -5,11 +5,11 @@
 `notebooks/gru_target_lag_shared.ipynb` сравнивает GRU с 112 признаками и
 GRU с двумя истинными таргетами прошлого шага. Обе модели используют общий
 `GRUModel.fit`, `TrainingConfig(loss={"name": "weighted_mse"})` и официальный
-`hft.evaluation.evaluate`. Перед Kaggle-прогоном запустите
-`python participants/nikita/scripts/package_target_lag_code.py` из корня
-репозитория и прикрепите полученный `gru_target_lag_hft_code.zip` как Kaggle
-Dataset вместе с train/valid Parquet. В ноутбуке `MAX_TRAIN_BATCHES=None`
-означает один полный проход; на CPU начните с `16` для проверки запуска.
+`hft.evaluation.evaluate`. В Kaggle включите Internet, добавьте секрет
+`GITHUB_TOKEN` и прикрепите train/valid Parquet. Первая ячейка клонирует ветку
+`codex/gru-target-lag-shared-training` с GitHub и установит проект по схеме
+`wunder-2.ipynb`. В ноутбуке `MAX_TRAIN_BATCHES=None` означает один полный
+проход; на CPU начните с `16` для проверки запуска.
 
 Адаптер `scripts/target_lag.py` обнуляет лаг на первом шаге каждого батча.
 Оценка с истинным лагом допустима только офлайн: интерфейс submission не
