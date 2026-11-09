@@ -399,7 +399,8 @@ def test_resume_restores_partial_epoch_statistics(write_sequences, tmp_path, mon
     assert totals["metric"]["blocks_seen"] == 3
     assert totals["elements"] == 3 * 39802
     assert totals["metric"]["selected_rows"] == 3 * 19901
-    assert model.history[-1].training_mse == pytest.approx(
+    assert model.history[-1].training_mse == pytest.approx(totals["mse_total"] / totals["elements"])
+    assert model.history[-1].training_loss == pytest.approx(
         totals["loss_total"] / totals["elements"]
     )
 

@@ -116,7 +116,7 @@ def test_fit_prints_sequence_windows_and_flushes_remaining_sequences(monkeypatch
 
     # Act
     model = gru_module.GRUModel(hidden_size=2, num_layers=1).fit(
-        batches, training=TrainingConfig(chunk_length=1000, gradient_clip=0.2)
+        batches, training=TrainingConfig(chunk_length=1000, gradient_clip=0.2, loss={"name": "mse"})
     )
     lines = log_output.getvalue().splitlines()
     intervals = [fields(line) for line in lines if "epoch_end" not in line]
@@ -152,7 +152,9 @@ def test_configurable_interval_and_epoch_validation_are_reported(monkeypatch, lo
     batches = training_batches(2)
     validation = [replace(batches[0], targets=batches[0].targets / 2)]
     outputs, _, _ = observe_training(monkeypatch)
-    training = TrainingConfig(epochs=2, chunk_length=1000, log_every_sequences=1)
+    training = TrainingConfig(
+        epochs=2, chunk_length=1000, log_every_sequences=1, loss={"name": "mse"}
+    )
 
     # Act
     model = gru_module.GRUModel(hidden_size=2, num_layers=1).fit(
@@ -217,7 +219,7 @@ def test_training_scores_preserve_float_predictions_with_integer_targets(monkeyp
 
     # Act
     gru_module.GRUModel(hidden_size=2, num_layers=1).fit(
-        [batch], training=TrainingConfig(chunk_length=1000)
+        [batch], training=TrainingConfig(chunk_length=1000, loss={"name": "mse"})
     )
     interval = fields(log_output.getvalue().splitlines()[0])
     predictions = [np.concatenate(outputs)]

@@ -1,5 +1,21 @@
 # Рабочая область Никиты
 
+## Офлайн проверка лага таргета
+
+`notebooks/gru_target_lag_shared.ipynb` сравнивает GRU с 112 признаками и
+GRU с двумя истинными таргетами прошлого шага. Обе модели используют общий
+`GRUModel.fit`, `TrainingConfig(loss={"name": "weighted_mse"})` и официальный
+`hft.evaluation.evaluate`. Перед Kaggle-прогоном запустите
+`python participants/nikita/scripts/package_target_lag_code.py` из корня
+репозитория и прикрепите полученный `gru_target_lag_hft_code.zip` как Kaggle
+Dataset вместе с train/valid Parquet. В ноутбуке `MAX_TRAIN_BATCHES=None`
+означает один полный проход; на CPU начните с `16` для проверки запуска.
+
+Адаптер `scripts/target_lag.py` обнуляет лаг на первом шаге каждого батча.
+Оценка с истинным лагом допустима только офлайн: интерфейс submission не
+передаёт предыдущие истинные таргеты. Checkpoint для этого ленивого адаптера
+пока не предусмотрен, поэтому длительный Kaggle-прогон не возобновляется.
+
 ## DeepLOB
 
 [Схема с параметрами](docs/deeplob_parameters.md): слои, формы тензоров

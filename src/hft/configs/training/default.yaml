@@ -5,6 +5,8 @@ batch_size: 1
 learning_rate: 0.001
 weight_decay: 0.0
 gradient_clip: 1.0
+loss:
+  name: weighted_mse
 device: cpu
 seed: 42
 # auto: checkpoint -> resume; новая модель/обычный артефакт -> fresh.
