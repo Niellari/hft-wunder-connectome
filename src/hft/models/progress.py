@@ -26,6 +26,7 @@ class TrainingStatistics:
 
     metric: GlobalAccumulator = field(default_factory=GlobalAccumulator)
     loss_total: float = 0.0
+    mse_total: float = 0.0
     elements: int = 0
     grad_norm_max: float = 0.0
     updates: int = 0
@@ -41,6 +42,7 @@ class TrainingStatistics:
         """Serializes loss counters and global weighted moments."""
         return dict(
             loss_total=self.loss_total,
+            mse_total=self.mse_total,
             elements=self.elements,
             grad_norm_max=self.grad_norm_max,
             updates=self.updates,
@@ -70,7 +72,11 @@ class TrainingStatistics:
                 "metric",
             }
             extra_fields = set(_DIAGNOSTICS) | {"skip_reasons", "events"}
-            if set(payload) not in (legacy_fields, legacy_fields | extra_fields):
+            valid_fields = (legacy_fields, legacy_fields | extra_fields)
+            if set(payload) not in (
+                *valid_fields,
+                *(fields | {"mse_total"} for fields in valid_fields),
+            ):
                 raise ValueError("invalid statistics fields")
             result = cls()
             for name in ("loss_total", "grad_norm_max"):
@@ -83,13 +89,20 @@ class TrainingStatistics:
                 ):
                     raise ValueError(f"invalid statistics {name}")
                 setattr(result, name, value)
+            result.mse_total = payload.get("mse_total", result.loss_total)
+            if (
+                not isinstance(result.mse_total, (int, float))
+                or not isfinite(result.mse_total)
+                or result.mse_total < 0
+            ):
+                raise ValueError("invalid statistics mse_total")
             for name in ("elements", "updates", "clipped_updates"):
                 setattr(result, name, _integer(payload[name], name))
             if result.clipped_updates > result.updates or bool(result.elements) != bool(
                 result.updates
             ):
                 raise ValueError("inconsistent statistics counters")
-            if set(payload) == legacy_fields:
+            if set(payload) in (legacy_fields, legacy_fields | {"mse_total"}):
                 result.attempts = result.updates
             else:
                 for name in _DIAGNOSTICS:
@@ -138,8 +151,17 @@ class TrainingStatistics:
         except (KeyError, TypeError, OverflowError) as error:
             raise ValueError("invalid statistics state") from error
 
-    def add_step(self, loss: float, elements: int, gradient_norm: float, max_norm: float):
+    def add_step(
+        self,
+        loss: float,
+        elements: int,
+        gradient_norm: float,
+        max_norm: float,
+        *,
+        mse: float | None = None,
+    ):
         self.loss_total += loss * elements
+        self.mse_total += (loss if mse is None else mse) * elements
         self.elements += elements
         self.grad_norm_max = max(self.grad_norm_max, gradient_norm)
         self.updates += 1
@@ -175,6 +197,7 @@ class TrainingStatistics:
     def merge(self, source: "TrainingStatistics") -> None:
         """Merges update diagnostics; batch predictions supply metric observations."""
         self.loss_total += source.loss_total
+        self.mse_total += source.mse_total
         self.elements += source.elements
         self.grad_norm_max = max(self.grad_norm_max, source.grad_norm_max)
         for name in ("updates", "clipped_updates", *_DIAGNOSTICS):

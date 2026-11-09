@@ -1,5 +1,53 @@
 # Рабочая область Никиты
 
+## Kaggle: сравнение двух loss на DeepLOB v2
+
+`notebooks/deeplob_v2_loss_ab_shared.ipynb` обучает две DeepLOB v2 из
+одинаковых начальных весов: `weighted_mse` и `tail_weighted_mse`. Для обеих
+используется общий `DeepLOBModel.fit`, один проход, одна GPU, группа 32 батча,
+чанк 100, seed 42 и learning rate 0.0001, выбранный для этого A/B.
+`scripts/deeplob_v2_loss_ab.py` сохраняет отдельные manifest, checkpoints и
+артефакты для каждого loss. На validation переиспользуется проверенный подбор
+linear/sigmoid голов; для каждой модели собираются raw, linear и sigmoid ZIP.
+Raw DeepLOB ZIP создаёт стандартный `build_submission`, остальные используют
+тот же проверенный ONNX и runtime с выходным преобразованием. Для запуска нужны
+Kaggle Internet, одна GPU, секрет `GITHUB_TOKEN`, `train.parquet`,
+`valid.parquet` и `valid_mask.parquet`. Полный Kaggle-прогон ещё не выполнен.
+
+## Пример: дообучение ONNX baseline
+
+`notebooks/gru_baseline_weighted_heads_shared.ipynb` — версия `wunder-2-2.ipynb`
+для Kaggle без собственного цикла обучения. Первая ячейка загружает ветку
+`codex/weighted-mse-training`, затем `scripts/gru_baseline_shared.py` переносит
+ONNX-веса starterpack GRU, проверяет их эквивалентность, дообучает модель через
+общий `GRUModel.fit` с `TrainingConfig(mode="finetune",
+loss={"name": "tail_weighted_mse"})` и сохраняет
+артефакт и checkpoint через `hft`. Отдельные discovery/verification-батчи
+используются для сравнения raw, linear и sigmoid голов; скрипт создаёт три
+submission ZIP. Для запуска нужны `baseline.onnx`, `train.parquet`,
+`valid.parquet`, `valid_mask.parquet`, Kaggle Internet и секрет `GITHUB_TOKEN`.
+На CPU можно начать с `MAX_TRAIN_BATCHES=16`; `None` обучает один полный проход.
+`LOSS_NAME='weighted_mse'` воспроизводит прежний loss. Разные loss сохраняются
+в отдельные папки `WORK`; для сравнения с предыдущим запуском сохраните
+`batch_size=16`, `chunk_length=256` и сопоставьте `raw` на том же validation.
+Новый полный Kaggle-прогон ещё не выполнен.
+
+## Пример weighted MSE: лаг таргета
+
+`notebooks/gru_target_lag_shared.ipynb` показывает использование общего
+`GRUModel.fit` с `TrainingConfig(loss={"name": "weighted_mse"})`: сравнивает
+GRU с 112 признаками и GRU с двумя истинными таргетами прошлого шага через
+`hft.evaluation.evaluate`. В Kaggle включите Internet, добавьте секрет
+`GITHUB_TOKEN` и прикрепите train/valid Parquet. Первая ячейка клонирует ветку
+`codex/weighted-mse-training` с GitHub и установит проект по схеме
+`wunder-2.ipynb`. В ноутбуке `MAX_TRAIN_BATCHES=None` означает один полный
+проход; на CPU начните с `16` для проверки запуска.
+
+Адаптер `scripts/target_lag.py` обнуляет лаг на первом шаге каждого батча.
+Оценка с истинным лагом допустима только офлайн: интерфейс submission не
+передаёт предыдущие истинные таргеты. Checkpoint для этого ленивого адаптера
+пока не предусмотрен, поэтому длительный Kaggle-прогон не возобновляется.
+
 ## DeepLOB
 
 [Схема с параметрами](docs/deeplob_parameters.md): слои, формы тензоров

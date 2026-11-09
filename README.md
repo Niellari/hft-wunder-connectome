@@ -39,6 +39,12 @@ learning rate, без калибровки. Лучшие веса, submission и
 хранятся в [реестре GRU v4](model_registry/models/gru-v4-weighted-mse-20261106/metadata.yaml).
 Выбор пресета и рецепт описаны в [инструкции GRU v4](docs/model_workflows.md#gru-v4-обучение-с-нуля).
 
+Общий trainer принимает `training.loss.name=mse`, `weighted_mse` или
+`tail_weighted_mse`. В новом варианте при `a=abs(clip(y,-2,2))` вес равен
+`a` для `a<=1` и `a²` для `a>1`; прежние режимы сохраняют своё поведение.
+[Kaggle-пример](participants/nikita/notebooks/gru_baseline_weighted_heads_shared.ipynb)
+дообучает baseline GRU с выбранным loss через общий `GRUModel.fit`.
+
 Реализован общий контракт `BaseModel`: `fit`, потоковый `predict`, `save`,
 `load`, `create_predictor`. Первый адаптер  — обучаемая PyTorch GRU.
 Пошаговый предиктор хранит собственную память и сбрасывает её между `seq_ix`.

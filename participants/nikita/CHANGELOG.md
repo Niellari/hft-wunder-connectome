@@ -1,5 +1,25 @@
 # История изменений
 
+## 2026-11-09
+
+- Добавлен Kaggle-ноутбук A/B для DeepLOB v2: один проход двух моделей с
+  одинаковой инициализацией, `weighted_mse` против `tail_weighted_mse`,
+  группа 32, чанк 100 и LR 0.0001. Для каждой модели предусмотрены raw, linear и
+  sigmoid submission ZIP, отдельные checkpoints, артефакт и validation report.
+  Локальные тесты workflow и ZIP выполнены; полный Kaggle-прогон ещё нет.
+- Kaggle-пример baseline GRU теперь выбирает `tail_weighted_mse` явно и
+  сохраняет результат отдельно от старого `weighted_mse`. Обвязка передаёт
+  выбранный loss в общий `GRUModel.fit`; старые манифесты совместимы.
+  Ссылки на файлы построены относительно `/kaggle/working`. Новый полный
+  Kaggle-прогон ещё не выполнен.
+- Версия `wunder-2-2.ipynb` переведена на загрузку тематической ветки и общий
+  `GRUModel.fit` с weighted MSE. Перенос ONNX-весов, сравнение голов и экспорт
+  submissions вынесены в `scripts/gru_baseline_shared.py`; полный Kaggle-прогон
+  этого варианта ещё не выполнен.
+- Добавлен пример использования общего `weighted_mse`: офлайн A/B ноутбук
+  GRU с истинным лагом таргета и адаптер батчей. Kaggle-ноутбук загружает
+  тематическую ветку с GitHub. Полный train и validation ещё не запускались.
+
 ## 2026-10-25
 
 - Схема из обсуждения PR #9 сохранена в [docs/deeplob_parameters.md](docs/deeplob_parameters.md):
