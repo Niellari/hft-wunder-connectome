@@ -1,5 +1,13 @@
 # История изменений
 
+## 2026-11-09 — weighted MSE в общем trainer
+
+- `TrainingConfig.loss.name` принимает `mse` или `weighted_mse`;
+  weighted MSE взвешивает остатки по `abs(clip(target, -2, 2))` отдельно
+  для двух таргетов. `training_mse` продолжает означать обычный MSE, а
+  `training_loss` отражает оптимизируемую функцию. Старые checkpoint без
+  поля loss сохраняют MSE-семантику; `mse` остаётся значением по умолчанию.
+
 ## 2026-11-08 — объединение AK_research с main
 
 - Сохранены модели и реестр AK_research; общий цикл обучения использует DDP,

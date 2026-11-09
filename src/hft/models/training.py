@@ -48,6 +48,7 @@ class TrainingConfig:
     strategy: str = "single"
     distributed_timeout_seconds: int = 3600
     scheduler: dict = field(default_factory=dict)
+    loss: dict = field(default_factory=lambda: {"name": "mse"})
     stability: dict = field(default_factory=dict)
     loader: dict = field(default_factory=dict)
     tuning: dict = field(default_factory=dict)
@@ -100,6 +101,11 @@ class TrainingConfig:
             raise ValueError("unknown optimizer_policy")
         if self.strategy not in {"single", "ddp"}:
             raise ValueError("unknown strategy")
+        if not isinstance(self.loss, Mapping) or set(self.loss) != {"name"}:
+            raise ValueError("invalid loss options")
+        if self.loss["name"] not in {"mse", "weighted_mse"}:
+            raise ValueError("unknown loss name")
+        object.__setattr__(self, "loss", dict(self.loss))
         defaults = {
             "scheduler": {"kind": "constant", "decay_updates": None, "min_learning_rate": 0.0},
             "stability": {"mode": "skip", "retry_min_chunk_length": 16, "retry_max_attempts": 3},
@@ -197,6 +203,7 @@ class EpochRecord:
     optimizer_steps: int | None = None
     stage_id: str = "legacy"
     unstable: bool = False
+    training_loss: float | None = None
 
 
 def _integer(value, name: str, minimum: int = 0):
@@ -266,7 +273,7 @@ class TrainingState:
             return
         try:
             json.dumps(asdict(self), allow_nan=False)
-            config = TrainingConfig.from_config(self.training_config)
+            config = TrainingConfig.from_config({"loss": {"name": "mse"}, **self.training_config})
             if type(self.format_version) is not int or self.format_version != 2:
                 raise ValueError("unsupported training state version")
             if self.continuation_mode != "fresh_optimizer":
@@ -441,7 +448,7 @@ class TrainingState:
 
         try:
             json.dumps(asdict(self), allow_nan=False)
-            config = TrainingConfig.from_config(self.training_config)
+            config = TrainingConfig.from_config({"loss": {"name": "mse"}, **self.training_config})
             if type(self.format_version) is not int or self.continuation_mode not in {
                 "restore_optimizer",
                 "fresh_optimizer",
@@ -561,7 +568,9 @@ def check_resume_compatibility(
     validation_source: dict | None,
 ) -> None:
     """Rejects changed data or settings before any resumed optimizer update."""
-    previous = asdict(TrainingConfig.from_config(state.training_config))
+    saved_training = dict(state.training_config)
+    saved_training.setdefault("loss", {"name": "mse"})
+    previous = asdict(TrainingConfig.from_config(saved_training))
     mutable = {
         "device",
         "epochs",
@@ -742,19 +751,45 @@ def _flush_deferred_statistics(statistics, observations, *, max_norm: float) -> 
     """Transfer CUDA chunk diagnostics together, then record them in update order."""
     if not observations:
         return
+    normalized = [(*item, item[0]) if len(item) == 3 else item for item in observations]
     scalars = (
         torch.stack(
             [
                 value.detach().to(dtype=torch.float64)
-                for loss, _, norm in observations
-                for value in (loss, norm)
+                for loss, _, norm, mse in normalized
+                for value in (loss, norm, mse)
             ]
         )
         .cpu()
         .tolist()
     )
-    for index, (_, elements, _) in enumerate(observations):
-        statistics.add_step(scalars[2 * index], elements, scalars[2 * index + 1], max_norm)
+    for index, (_, elements, _, _) in enumerate(normalized):
+        statistics.add_step(
+            scalars[3 * index],
+            elements,
+            scalars[3 * index + 1],
+            max_norm,
+            mse=scalars[3 * index + 2],
+        )
+
+
+def _compute_training_losses(
+    predictions: torch.Tensor, targets: torch.Tensor, *, name: str
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Return the selected-row objective and ordinary MSE for two targets."""
+    if predictions.shape != targets.shape or predictions.ndim != 2 or predictions.shape[1] != 2:
+        raise ValueError("expected selected predictions and targets with shape [N, 2]")
+    if predictions.shape[0] == 0:
+        raise ValueError("training loss requires selected rows")
+    squared = (predictions - targets).square()
+    mse = squared.mean()
+    if name == "mse":
+        return mse, mse
+    if name != "weighted_mse":
+        raise ValueError("unknown loss name")
+    weights = targets.clamp(-2, 2).abs()
+    weighted = (weights * squared).sum(dim=0) / weights.sum(dim=0).clamp_min(1e-8)
+    return weighted.mean(), mse
 
 
 def fit_recurrent_batch(
@@ -840,6 +875,14 @@ def fit_recurrent_batch(
             optimizer.zero_grad(set_to_none=True)
             attempt_state = _clone_recurrent_state(state_network, hidden_before)
             local_loss_sum = torch.zeros((), device=device)
+            local_mse_sum = torch.zeros((), device=device)
+            weighted_denominator = None
+            if training.loss["name"] == "weighted_mse" and global_elements:
+                weights = target[:, start:stop][selected_all[:, start:stop]].clamp(-2, 2).abs()
+                weighted_denominator = weights.sum(dim=0)
+                if distributed:
+                    weighted_denominator = runtime.sum_tensor(weighted_denominator)
+                weighted_denominator = weighted_denominator.clamp_min(1e-8)
             failure = None
             for part in range(start, stop, length):
                 part_stop = min(part + length, stop)
@@ -861,12 +904,21 @@ def fit_recurrent_batch(
                 attempt_state = state_network.detach_state(next_state)
                 mask = selected_all[:, part:part_stop]
                 if global_elements:
-                    local_sum = (output[mask] - target[:, part:part_stop][mask]).square().sum()
-                    if not all_true(torch.isfinite(local_sum)):
+                    selected_output = output[mask]
+                    selected_target = target[:, part:part_stop][mask]
+                    squared = (selected_output - selected_target).square()
+                    mse_sum = squared.sum()
+                    if training.loss["name"] == "weighted_mse":
+                        numerator = (selected_target.clamp(-2, 2).abs() * squared).sum(dim=0)
+                        local_sum = (numerator / weighted_denominator).mean() * global_elements
+                    else:
+                        local_sum = mse_sum
+                    if not all_true(torch.isfinite(local_sum) & torch.isfinite(mse_sum)):
                         failure = "nonfinite_loss"
                         zero_backward()
                         break
                     local_loss_sum += local_sum.detach()
+                    local_mse_sum += mse_sum.detach()
                     if local_elements:
                         loss = local_sum * (
                             (runtime.world_size if distributed else 1) / global_elements
@@ -903,9 +955,15 @@ def fit_recurrent_batch(
                         with torch.profiler.record_function("hft.optimizer"):
                             optimizer.step()
                         loss_value = local_loss_sum / max(local_elements, 1)
+                        mse_value = local_mse_sum / max(local_elements, 1)
                         if device.type == "cuda":
                             deferred_statistics.append(
-                                (loss_value.detach(), local_elements, gradient_norm.detach())
+                                (
+                                    loss_value.detach(),
+                                    local_elements,
+                                    gradient_norm.detach(),
+                                    mse_value.detach(),
+                                )
                             )
                         else:
                             statistics.add_step(
@@ -913,6 +971,7 @@ def fit_recurrent_batch(
                                 local_elements,
                                 float(gradient_norm),
                                 training.gradient_clip,
+                                mse=float(mse_value),
                             )
                         if _logger.isEnabledFor(logging.DEBUG):
                             _logger.debug(
@@ -1274,7 +1333,8 @@ def fit(
                     train_batches_seen=train_batches_seen,
                     optimizer_steps=optimizer_steps,
                     learning_rate=optimizer.param_groups[0]["lr"],
-                    training_mse=total.loss_total / total.elements if total.elements else None,
+                    training_mse=total.mse_total / total.elements if total.elements else None,
+                    training_loss=total.loss_total / total.elements if total.elements else None,
                     scope="epoch_to_date",
                     metrics=metrics,
                     statistics=total.to_state(),
@@ -1397,6 +1457,7 @@ def fit(
                     stats = TrainingStatistics()
                     for item in present:
                         stats.loss_total += item.statistics.loss_total
+                        stats.mse_total += item.statistics.mse_total
                         stats.elements += item.statistics.elements
                         stats.grad_norm_max = max(
                             stats.grad_norm_max, item.statistics.grad_norm_max
@@ -1482,11 +1543,12 @@ def fit(
             model.history.append(
                 EpochRecord(
                     epoch,
-                    total.loss_total / total.elements if total.elements else None,
+                    total.mse_total / total.elements if total.elements else None,
                     report,
                     optimizer_steps,
                     model.stage_id,
                     unstable,
+                    total.loss_total / total.elements if total.elements else None,
                 )
             )
             if report is None or best_score is None or report["weighted_pearson"] > best_score:

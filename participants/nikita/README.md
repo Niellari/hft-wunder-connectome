@@ -1,5 +1,21 @@
 # Рабочая область Никиты
 
+## Пример weighted MSE: лаг таргета
+
+`notebooks/gru_target_lag_shared.ipynb` показывает использование общего
+`GRUModel.fit` с `TrainingConfig(loss={"name": "weighted_mse"})`: сравнивает
+GRU с 112 признаками и GRU с двумя истинными таргетами прошлого шага через
+`hft.evaluation.evaluate`. В Kaggle включите Internet, добавьте секрет
+`GITHUB_TOKEN` и прикрепите train/valid Parquet. Первая ячейка клонирует ветку
+`codex/weighted-mse-training` с GitHub и установит проект по схеме
+`wunder-2.ipynb`. В ноутбуке `MAX_TRAIN_BATCHES=None` означает один полный
+проход; на CPU начните с `16` для проверки запуска.
+
+Адаптер `scripts/target_lag.py` обнуляет лаг на первом шаге каждого батча.
+Оценка с истинным лагом допустима только офлайн: интерфейс submission не
+передаёт предыдущие истинные таргеты. Checkpoint для этого ленивого адаптера
+пока не предусмотрен, поэтому длительный Kaggle-прогон не возобновляется.
+
 ## DeepLOB
 
 [Схема с параметрами](docs/deeplob_parameters.md): слои, формы тензоров
