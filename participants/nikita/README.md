@@ -1,5 +1,19 @@
 # Рабочая область Никиты
 
+## Пример: дообучение ONNX baseline
+
+`notebooks/gru_baseline_weighted_heads_shared.ipynb` — версия `wunder-2-2.ipynb`
+для Kaggle без собственного цикла обучения. Первая ячейка загружает ветку
+`codex/weighted-mse-training`, затем `scripts/gru_baseline_shared.py` переносит
+ONNX-веса starterpack GRU, проверяет их эквивалентность, дообучает модель через
+общий `GRUModel.fit` с `TrainingConfig(mode="finetune",
+loss={"name": "weighted_mse"})` и сохраняет
+артефакт и checkpoint через `hft`. Отдельные discovery/verification-батчи
+используются для сравнения raw, linear и sigmoid голов; скрипт создаёт три
+submission ZIP. Для запуска нужны `baseline.onnx`, `train.parquet`,
+`valid.parquet`, `valid_mask.parquet`, Kaggle Internet и секрет `GITHUB_TOKEN`.
+На CPU можно начать с `MAX_TRAIN_BATCHES=16`; `None` обучает один полный проход.
+
 ## Пример weighted MSE: лаг таргета
 
 `notebooks/gru_target_lag_shared.ipynb` показывает использование общего
