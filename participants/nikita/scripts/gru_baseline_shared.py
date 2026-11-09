@@ -16,6 +16,7 @@ import torch
 from onnx import numpy_helper
 
 from hft.data import SequenceDataset
+from hft.models.base import PyTorchModel
 from hft.models.gru import GRUModel, GRUNetwork
 from hft.models.training import TrainingConfig
 from hft.scripts.workflows import calibration_split as deterministic_split
@@ -23,7 +24,7 @@ from hft.submission.export import export_gru
 
 
 def sigmoid_head(raw: np.ndarray, a: float, b: float) -> np.ndarray:
-    """Map an unbounded GRU output to the competition's (-2, 2) interval."""
+    """Map an unbounded model output to the competition's (-2, 2) interval."""
     return 2.0 * np.tanh((a * raw + b) / 2.0)
 
 
@@ -177,7 +178,7 @@ def apply_head(raw: np.ndarray, kind: str, coefficients: list[list[float]] | Non
 
 
 def fit_and_score_heads(
-    model: GRUModel,
+    model: PyTorchModel,
     valid_path: Path,
     mask_path: Path,
     work_dir: Path,

@@ -1,5 +1,19 @@
 # Рабочая область Никиты
 
+## Kaggle: сравнение двух loss на DeepLOB v2
+
+`notebooks/deeplob_v2_loss_ab_shared.ipynb` обучает две DeepLOB v2 из
+одинаковых начальных весов: `weighted_mse` и `tail_weighted_mse`. Для обеих
+используется общий `DeepLOBModel.fit`, один проход, одна GPU, группа 32 батча,
+чанк 100, seed 42 и learning rate 0.001 из базового training-конфига.
+`scripts/deeplob_v2_loss_ab.py` сохраняет отдельные manifest, checkpoints и
+артефакты для каждого loss. На validation переиспользуется проверенный подбор
+linear/sigmoid голов; для каждой модели собираются raw, linear и sigmoid ZIP.
+Raw DeepLOB ZIP создаёт стандартный `build_submission`, остальные используют
+тот же проверенный ONNX и runtime с выходным преобразованием. Для запуска нужны
+Kaggle Internet, одна GPU, секрет `GITHUB_TOKEN`, `train.parquet`,
+`valid.parquet` и `valid_mask.parquet`. Полный Kaggle-прогон ещё не выполнен.
+
 ## Пример: дообучение ONNX baseline
 
 `notebooks/gru_baseline_weighted_heads_shared.ipynb` — версия `wunder-2-2.ipynb`
