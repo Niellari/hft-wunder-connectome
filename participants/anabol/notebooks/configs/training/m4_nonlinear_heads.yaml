@@ -1,0 +1,60 @@
+experiment:
+  id: M4
+  seed: 20261109
+  outer_folds: 5
+  inner_folds: 3
+  sample_rows_per_sequence: 256
+  alphas: [0.0, 0.1, 0.25, 0.5, 1.0]
+  transform_chunk_rows: 65536
+  evaluation_chunk_rows: 65536
+  fit_start_step: 100
+  score_start_step: 99
+models:
+  gam:
+    knots: quantile
+    n_knots: 4
+    degree: 3
+    extrapolation: linear
+    include_bias: false
+    ridge_alpha: 10
+  catboost:
+    loss_function: RMSE
+    iterations: 256
+    depth: 3
+    learning_rate: 0.03
+    l2_leaf_reg: 10
+    thread_count: 1
+  mlp:
+    hidden_layer_sizes: [16]
+    activation: relu
+    solver: adam
+    alpha: 0.0001
+    batch_size: 8192
+    max_iter: 60
+    early_stopping: false
+  moe:
+    max_iter: 100
+    ftol: 0.000001
+    gtol: 0.00001
+    lambda_E: 0.01
+    lambda_G: 0.01
+  rbf:
+    kernel: rbf
+    n_components: 128
+    gamma: 0.03333333333333333
+    ridge_alpha: 10
+data:
+  valid: participants/anabol/notebooks/experiments/data1/valid.parquet
+  prediction_cache: participants/anabol/data/outputs/H15_q10_validation_predictions/validation_predictions.parquet
+  nested_manifest: participants/anabol/data/outputs/M3_predictability_heads/nested_split_membership.csv
+  m1_split_manifest: participants/anabol/data/outputs/M1_target_head_baselines/split_membership.csv
+  h15_summary: participants/anabol/data/outputs/H15_q10_validation_predictions/summary.json
+  m3_summary: participants/anabol/data/outputs/M3_predictability_heads/summary.json
+  m3_selected_oof: participants/anabol/data/outputs/M3_predictability_heads/outer_oof_predictions.parquet
+  expected_base_model_sha256: 91ba23358fc9bbc0bee434add42b51e437de648ff6ff147f06ee302cd64762d1
+  output: participants/anabol/data/outputs/M4_nonlinear_heads
+limits:
+  max_fits: 200
+  rss_gib: 4
+  wall_hours: 4
+  sequential: true
