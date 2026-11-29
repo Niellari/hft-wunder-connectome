@@ -1,0 +1,3 @@
+seed: 20261105
+cache: outputs/gru-v3-calibration-cache
+log_every_batches: 10

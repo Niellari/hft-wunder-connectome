@@ -1,0 +1,16 @@
+project_root: /home/andrey/Documents/wunder-connectome
+artifact: outputs/deeplob-v4-train-20261105/artifact
+data: data/train.parquet
+seed: 42
+threads: 4
+arrow_threads: 2
+group_size: 32
+chunk_length: 256
+groups: 2
+repeats: 3
+learning_rate: 0.0003
+gradient_clip: 1.0
+feature_compile: compile
+allow_tf32: false
+variants: [original, integrated]
+probe_cpu_chunk_length: 256

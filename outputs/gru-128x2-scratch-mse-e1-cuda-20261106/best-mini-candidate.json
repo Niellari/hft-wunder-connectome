@@ -1,0 +1,65 @@
+{
+  "candidates": [
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000000000",
+      "mini_wp": -0.06253576470834017,
+      "train_batches": 0
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000001024",
+      "mini_wp": 0.6541259428999598,
+      "train_batches": 1024
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000002048",
+      "mini_wp": 0.6582402048117857,
+      "train_batches": 2048
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000003072",
+      "mini_wp": 0.6480190711202924,
+      "train_batches": 3072
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000004096",
+      "mini_wp": 0.6391663745396847,
+      "train_batches": 4096
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000005120",
+      "mini_wp": 0.6570906189705721,
+      "train_batches": 5120
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000006144",
+      "mini_wp": 0.6601856578888508,
+      "train_batches": 6144
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000007168",
+      "mini_wp": 0.6415277539682792,
+      "train_batches": 7168
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000008192",
+      "mini_wp": 0.6412993586138251,
+      "train_batches": 8192
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000009216",
+      "mini_wp": 0.6440665024220564,
+      "train_batches": 9216
+    },
+    {
+      "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000010240",
+      "mini_wp": 0.6603314246841647,
+      "train_batches": 10240
+    }
+  ],
+  "selected": {
+    "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000010240",
+    "mini_wp": 0.6603314246841647,
+    "train_batches": 10240
+  },
+  "selection": "maximum score on the fixed 50-batch mini-validation; before inspecting full candidate scores"
+}

@@ -1,0 +1,31 @@
+{
+  "status": "verified",
+  "compared_models": 4,
+  "scored_rows": 1781904,
+  "batches": 937,
+  "independent_metric_checks": 80,
+  "maximum_metric_error": 3.9734882051334353e-13,
+  "artifact_sha256": {
+    "deeplob_v5": {
+      "outputs/deeplob-v5-weighted-mse-full-e6-cuda-20261106/artifact/metadata.yaml": "2fe1422a8fbedf6d4812737769c4eec5c4d5c8d325e013f10eef32ea34cdb911",
+      "outputs/deeplob-v5-weighted-mse-full-e6-cuda-20261106/artifact/weights.pt": "9e9c0d779b1cc5871d7abf632cc9bc684c9bf6a7185a8fbd503c90c2f78fb57e"
+    },
+    "deeplob_v6": {
+      "outputs/deeplob-v6-weighted-mse-full-e1-cuda-20261106/artifact/metadata.yaml": "9e3cabf02db50fb839217066cab6fc24b927982f6bbe57c40501dc162246698d",
+      "outputs/deeplob-v6-weighted-mse-full-e1-cuda-20261106/artifact/weights.pt": "1c2435cd5681c17836ec4c805a406910d4dcd1e4cb3521e8276ed3758a43e5a7"
+    },
+    "xgb_a192": {
+      "outputs/boosting-v1-a192-2048x1024-cuda-20261105/artifact/weights.json": "d10095e70a1fe4a31a7c08d88a40610971df1564c7598cc1f3b1baee01fb42cc",
+      "outputs/boosting-v1-a192-2048x1024-cuda-20261105/artifact/metadata.yaml": "dda240356aee21afac02d4912ecb5f4f8939542d426fe3b12770aebc834d3ef6"
+    },
+    "xgb_micro4": {
+      "outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/artifact/weights.json": "f9bb2e14b3ae8c3aebb0557125231774f8e96067f9464a0c19e0e57e688e5db8",
+      "outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/artifact/metadata.yaml": "1b0315a196937ead749ab90942b790ee30ef1f98692bb212353f0540bb1de0ff"
+    }
+  },
+  "code_sha256": {
+    "run.py": "8ea7355d528750a8959d1ea8934607a05b11984f7e9301232bea95adc231394d",
+    "verify.py": "fc0f6b0bace8b32fb31ef0d09157109fb1bcfddb555a5983f7fa7fc1f27dcf0f",
+    "config.yaml": "0687e0ebf74641b947d070b084c1fa8888d2f3f27a20c4e5d0554b859f7f67a2"
+  }
+}

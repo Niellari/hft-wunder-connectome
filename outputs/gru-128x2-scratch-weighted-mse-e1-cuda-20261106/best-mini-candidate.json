@@ -1,0 +1,65 @@
+{
+  "candidates": [
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000000000",
+      "mini_wp": -0.06253576470834017,
+      "train_batches": 0
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000001024",
+      "mini_wp": 0.650111622659177,
+      "train_batches": 1024
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000002048",
+      "mini_wp": 0.6742160864906026,
+      "train_batches": 2048
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000003072",
+      "mini_wp": 0.6578838813630226,
+      "train_batches": 3072
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000004096",
+      "mini_wp": 0.6630408477519198,
+      "train_batches": 4096
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000005120",
+      "mini_wp": 0.6733486879114577,
+      "train_batches": 5120
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000006144",
+      "mini_wp": 0.6699932511830491,
+      "train_batches": 6144
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000007168",
+      "mini_wp": 0.658135050505217,
+      "train_batches": 7168
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000008192",
+      "mini_wp": 0.6379155716176117,
+      "train_batches": 8192
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000009216",
+      "mini_wp": 0.6630424847690626,
+      "train_batches": 9216
+    },
+    {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000010240",
+      "mini_wp": 0.6559085570280612,
+      "train_batches": 10240
+    }
+  ],
+  "selected": {
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints/batch-0000002048",
+    "mini_wp": 0.6742160864906026,
+    "train_batches": 2048
+  },
+  "selection": "maximum fixed mini50 WP before viewing full candidate scores"
+}

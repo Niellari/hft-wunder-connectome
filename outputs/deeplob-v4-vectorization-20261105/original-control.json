@@ -1,0 +1,48 @@
+{
+  "max_prediction_difference": 0.012354463338851929,
+  "groups": [
+    {
+      "group": 0,
+      "max_prediction_difference": 7.954239845275879e-05,
+      "mean_loss": [
+        1.0166502454958815,
+        1.0166501890450326
+      ]
+    },
+    {
+      "group": 1,
+      "max_prediction_difference": 0.0028380006551742554,
+      "mean_loss": [
+        1.0255078266184627,
+        1.0255060385210504
+      ]
+    },
+    {
+      "group": 2,
+      "max_prediction_difference": 0.003169998526573181,
+      "mean_loss": [
+        1.0689370275789707,
+        1.0689385582481723
+      ]
+    },
+    {
+      "group": 3,
+      "max_prediction_difference": 0.012067735195159912,
+      "mean_loss": [
+        0.8200195502452554,
+        0.8199873610115741
+      ]
+    },
+    {
+      "group": 4,
+      "max_prediction_difference": 0.012354463338851929,
+      "mean_loss": [
+        1.0800908423118223,
+        1.080076933814607
+      ]
+    }
+  ],
+  "identical_initial_weights": true,
+  "matched_rng_before_each_group": true,
+  "cudnn_deterministic": false
+}

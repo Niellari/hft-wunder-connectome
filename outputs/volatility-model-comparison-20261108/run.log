@@ -1,0 +1,75 @@
+{"phase": "deeplob_v5", "current": 32, "total": 937, "elapsed_seconds": 5.2}
+{"phase": "deeplob_v5", "current": 64, "total": 937, "elapsed_seconds": 6.3}
+{"phase": "deeplob_v5", "current": 96, "total": 937, "elapsed_seconds": 7.5}
+{"phase": "deeplob_v5", "current": 128, "total": 937, "elapsed_seconds": 8.7}
+{"phase": "deeplob_v5", "current": 160, "total": 937, "elapsed_seconds": 9.9}
+{"phase": "deeplob_v5", "current": 192, "total": 937, "elapsed_seconds": 11.2}
+{"phase": "deeplob_v5", "current": 224, "total": 937, "elapsed_seconds": 12.4}
+{"phase": "deeplob_v5", "current": 256, "total": 937, "elapsed_seconds": 13.6}
+{"phase": "deeplob_v5", "current": 288, "total": 937, "elapsed_seconds": 14.8}
+{"phase": "deeplob_v5", "current": 320, "total": 937, "elapsed_seconds": 16.0}
+{"phase": "deeplob_v5", "current": 352, "total": 937, "elapsed_seconds": 17.2}
+{"phase": "deeplob_v5", "current": 384, "total": 937, "elapsed_seconds": 18.5}
+{"phase": "deeplob_v5", "current": 416, "total": 937, "elapsed_seconds": 19.7}
+{"phase": "deeplob_v5", "current": 448, "total": 937, "elapsed_seconds": 21.0}
+{"phase": "deeplob_v5", "current": 480, "total": 937, "elapsed_seconds": 22.2}
+{"phase": "deeplob_v5", "current": 512, "total": 937, "elapsed_seconds": 23.5}
+{"phase": "deeplob_v5", "current": 544, "total": 937, "elapsed_seconds": 24.7}
+{"phase": "deeplob_v5", "current": 576, "total": 937, "elapsed_seconds": 26.0}
+{"phase": "deeplob_v5", "current": 608, "total": 937, "elapsed_seconds": 27.2}
+{"phase": "deeplob_v5", "current": 640, "total": 937, "elapsed_seconds": 28.4}
+{"phase": "deeplob_v5", "current": 672, "total": 937, "elapsed_seconds": 29.7}
+{"phase": "deeplob_v5", "current": 704, "total": 937, "elapsed_seconds": 30.9}
+{"phase": "deeplob_v5", "current": 736, "total": 937, "elapsed_seconds": 32.2}
+{"phase": "deeplob_v5", "current": 768, "total": 937, "elapsed_seconds": 33.4}
+{"phase": "deeplob_v5", "current": 800, "total": 937, "elapsed_seconds": 34.6}
+{"phase": "deeplob_v5", "current": 832, "total": 937, "elapsed_seconds": 35.8}
+{"phase": "deeplob_v5", "current": 864, "total": 937, "elapsed_seconds": 37.1}
+{"phase": "deeplob_v5", "current": 896, "total": 937, "elapsed_seconds": 38.3}
+{"phase": "deeplob_v5", "current": 928, "total": 937, "elapsed_seconds": 39.6}
+{"phase": "deeplob_v6", "current": 32, "total": 937, "elapsed_seconds": 42.2}
+{"phase": "deeplob_v6", "current": 64, "total": 937, "elapsed_seconds": 43.4}
+{"phase": "deeplob_v6", "current": 96, "total": 937, "elapsed_seconds": 44.6}
+{"phase": "deeplob_v6", "current": 128, "total": 937, "elapsed_seconds": 45.8}
+{"phase": "deeplob_v6", "current": 160, "total": 937, "elapsed_seconds": 47.0}
+{"phase": "deeplob_v6", "current": 192, "total": 937, "elapsed_seconds": 48.3}
+{"phase": "deeplob_v6", "current": 224, "total": 937, "elapsed_seconds": 49.6}
+{"phase": "deeplob_v6", "current": 256, "total": 937, "elapsed_seconds": 50.8}
+{"phase": "deeplob_v6", "current": 288, "total": 937, "elapsed_seconds": 52.0}
+{"phase": "deeplob_v6", "current": 320, "total": 937, "elapsed_seconds": 53.3}
+{"phase": "deeplob_v6", "current": 352, "total": 937, "elapsed_seconds": 54.5}
+{"phase": "deeplob_v6", "current": 384, "total": 937, "elapsed_seconds": 55.8}
+{"phase": "deeplob_v6", "current": 416, "total": 937, "elapsed_seconds": 57.0}
+{"phase": "deeplob_v6", "current": 448, "total": 937, "elapsed_seconds": 58.3}
+{"phase": "deeplob_v6", "current": 480, "total": 937, "elapsed_seconds": 59.5}
+{"phase": "deeplob_v6", "current": 512, "total": 937, "elapsed_seconds": 60.8}
+{"phase": "deeplob_v6", "current": 544, "total": 937, "elapsed_seconds": 62.0}
+{"phase": "deeplob_v6", "current": 576, "total": 937, "elapsed_seconds": 63.3}
+{"phase": "deeplob_v6", "current": 608, "total": 937, "elapsed_seconds": 64.5}
+{"phase": "deeplob_v6", "current": 640, "total": 937, "elapsed_seconds": 65.8}
+{"phase": "deeplob_v6", "current": 672, "total": 937, "elapsed_seconds": 67.0}
+{"phase": "deeplob_v6", "current": 704, "total": 937, "elapsed_seconds": 68.3}
+{"phase": "deeplob_v6", "current": 736, "total": 937, "elapsed_seconds": 69.5}
+{"phase": "deeplob_v6", "current": 768, "total": 937, "elapsed_seconds": 70.7}
+{"phase": "deeplob_v6", "current": 800, "total": 937, "elapsed_seconds": 72.0}
+{"phase": "deeplob_v6", "current": 832, "total": 937, "elapsed_seconds": 73.2}
+{"phase": "deeplob_v6", "current": 864, "total": 937, "elapsed_seconds": 74.4}
+{"phase": "deeplob_v6", "current": 896, "total": 937, "elapsed_seconds": 75.6}
+{"phase": "deeplob_v6", "current": 928, "total": 937, "elapsed_seconds": 76.9}
+Traceback (most recent call last):
+  File "/home/andrey/Documents/wunder-connectome/outputs/volatility-model-comparison-20261108/run.py", line 283, in <module>
+    main()
+  File "/home/andrey/Documents/wunder-connectome/outputs/volatility-model-comparison-20261108/run.py", line 267, in main
+    tree_preflight(data)
+  File "/home/andrey/Documents/wunder-connectome/outputs/volatility-model-comparison-20261108/run.py", line 131, in tree_preflight
+    model = load_model(Path(artifact))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/andrey/Documents/wunder-connectome/src/hft/models/artifacts.py", line 125, in load_model
+    return _load_boosting(path, metadata)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/andrey/Documents/wunder-connectome/src/hft/models/artifacts.py", line 1290, in _load_boosting
+    xgb = _native_library()
+          ^^^^^^^^^^^^^^^^^
+  File "/home/andrey/Documents/wunder-connectome/src/hft/models/boosting.py", line 731, in _native_library
+    raise RuntimeError("Native XGBoost requires the separate Python >=3.12 environment")
+RuntimeError: Native XGBoost requires the separate Python >=3.12 environment

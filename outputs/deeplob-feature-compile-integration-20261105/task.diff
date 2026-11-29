@@ -1,0 +1,1074 @@
+--- before/src/hft/models/deeplob.py
++++ after/src/hft/models/deeplob.py
+@@ -1,9 +1,12 @@
+ """Causal DeepLOB adaptation for two instruments and auxiliary features."""
+ 
++import logging
+ import math
+ import re
+ from collections.abc import Iterable, Iterator, Sequence
+ from copy import deepcopy
++from pathlib import Path
++from typing import Self
+ 
+ import numpy as np
+ import torch
+@@ -14,6 +17,8 @@
+ 
+ from .base import BasePredictor, PredictionBatch, PyTorchModel
+ from .training import BatchTrainingResult, TrainingConfig, fit_recurrent_batch
++
++_logger = logging.getLogger(__name__)
+ 
+ 
+ class _IdentityProjection(nn.Linear):
+@@ -263,6 +268,80 @@
+         """Embed deterministic derivatives while learning only MLP parameters."""
+         values, state = self.features(features, state)
+         return self.mlp(values), state
++
++
++def _unsafe_cuda_failure(error: Exception) -> bool:
++    """Recognizes device faults even when wrapped by a compiler backend."""
++    pending, seen = [error], set()
++    while pending:
++        current = pending.pop()
++        if not isinstance(current, BaseException) or id(current) in seen:
++            continue
++        seen.add(id(current))
++        if isinstance(current, torch.OutOfMemoryError) or any(
++            token in str(current).lower()
++            for token in (
++                "cuda error",
++                "device-side assert",
++                "illegal memory access",
++                "cuda out of memory",
++                "cudnn_status",
++                "cublas_status",
++            )
++        ):
++            return True
++        pending.extend(
++            (current.__cause__, current.__context__, getattr(current, "inner_exception", None))
++        )
++    return False
++
++
++class _CompiledFeatureChunk:
++    """Owns a lazy compiled pure feature calculation, outside the network tree."""
++
++    def __init__(self, branch: _CausalFeatureBranch, mode: str, shape: tuple[int, int, int]):
++        self.raw = branch._features_chunk
++        self.mode, self.shape = mode, shape
++        self.compiled = None
++        self.disabled = False
++
++    def __call__(
++        self, values: torch.Tensor, state: torch.Tensor
++    ) -> tuple[torch.Tensor, torch.Tensor]:
++        if self.disabled or tuple(values.shape) != self.shape:
++            return self.raw(values, state)
++        first = self.compiled is None
++        try:
++            if first:
++                mode = "reduce-overhead" if self.mode == "compile_cuda_graphs" else "default"
++                self.compiled = torch.compile(self.raw, mode=mode, fullgraph=True, dynamic=False)
++            if self.mode == "compile_cuda_graphs":
++                torch.compiler.cudagraph_mark_step_begin()
++            features, next_state = self.compiled(values, state)
++            if self.mode == "compile_cuda_graphs":
++                # Keep the MLP input and history alive across later graph replays.
++                features, next_state = features.clone(), next_state.clone()
++        except Exception as error:
++            # Backends can raise arbitrary exceptions. Retry only this pure
++            # calculation, never the network forward, backward or optimizer.
++            if _unsafe_cuda_failure(error):
++                raise
++            self.disabled, self.compiled = True, None
++            _logger.warning(
++                "DeepLOB feature_compile requested=%s effective=off: %s: %s",
++                self.mode,
++                type(error).__name__,
++                error,
++            )
++            return self.raw(values, state)
++        if first:
++            _logger.info(
++                "DeepLOB feature_compile requested=%s effective=%s shape=%s",
++                self.mode,
++                self.mode,
++                self.shape,
++            )
++        return features, next_state
+ 
+ 
+ class DeepLOBNetwork(nn.Module):
+@@ -493,6 +572,7 @@
+         extra_feature_names: Sequence[str] = (),
+         extra_hidden_size: int = 32,
+         extra_output_size: int = 16,
++        feature_compile: str = "compile",
+     ) -> None:
+         if output_size != 2:
+             raise ValueError("Connectome requires two outputs")
+@@ -524,6 +604,51 @@
+             )
+         super().__init__(network, architecture | {"output_size": output_size})
+         self.feature_columns = tuple(FEATURE_COLUMNS)
++        self.feature_compile = feature_compile
++
++    @property
++    def feature_compile(self) -> str:
++        """Returns the runtime mode, retaining eager behavior for old artifacts."""
++        options = self.resolved_config.get("runtime", {})
++        if not isinstance(options, dict):
++            raise ValueError("invalid DeepLOB runtime configuration")
++        value = options.get("feature_compile", "off")
++        if type(value) is not str or value not in {"off", "compile", "compile_cuda_graphs"}:
++            raise ValueError("feature_compile must be off, compile or compile_cuda_graphs")
++        return value
++
++    @feature_compile.setter
++    def feature_compile(self, value: str) -> None:
++        if type(value) is not str or value not in {"off", "compile", "compile_cuda_graphs"}:
++            raise ValueError("feature_compile must be off, compile or compile_cuda_graphs")
++        options = self.resolved_config.get("runtime", {})
++        if not isinstance(options, dict):
++            raise ValueError("invalid DeepLOB runtime configuration")
++        self.resolved_config = {
++            **self.resolved_config,
++            "runtime": {**options, "feature_compile": value},
++        }
++        self._feature_compiler = None
++        self._feature_compile_failed = False
++        self._feature_compile_reported = False
++
++    def fit(
++        self,
++        train_data: Iterable[SequenceBatch],
++        *,
++        val_data: Iterable[SequenceBatch] | None = None,
++        training: TrainingConfig,
++        checkpoint_dir: Path | None = None,
++    ) -> Self:
++        """Starts a fresh compilation session around the shared training loop."""
++        self._feature_compiler = None
++        self._feature_compile_failed = self._feature_compile_reported = False
++        try:
++            return super().fit(
++                train_data, val_data=val_data, training=training, checkpoint_dir=checkpoint_dir
++            )
++        finally:
++            self._feature_compiler = None
+ 
+     def validate_input_schema(
+         self, input_size: int, feature_columns: Sequence[str] | None = None
+@@ -553,11 +678,53 @@
+         epoch: int = 0,
+     ) -> BatchTrainingResult:
+         """Trains one group using the common causal recurrent chunk recipe."""
+-        return fit_recurrent_batch(
+-            self.network,
+-            batches,
+-            optimizer=optimizer,
+-            training=training,
+-            collect_predictions=collect_predictions,
+-            epoch=epoch,
+-        )
++        branch = self.network.extra_branch
++        parameter = next(self.network.parameters())
++        mode = self.feature_compile
++        eligible = (
++            mode != "off"
++            and parameter.device.type == "cuda"
++            and branch is not None
++            and training.chunk_length > 1
++            and not self._feature_compile_failed
++        )
++        if not self._feature_compile_reported:
++            _logger.info(
++                "DeepLOB feature_compile requested=%s effective=%s",
++                mode,
++                "pending full chunk" if eligible else "off",
++            )
++            self._feature_compile_reported = True
++        adapter = None
++        if eligible and len(batches) == training.batch_size:
++            key = (
++                id(branch),
++                parameter.device,
++                parameter.dtype,
++                mode,
++                training.batch_size,
++                training.chunk_length,
++            )
++            if self._feature_compiler is None or self._feature_compiler[0] != key:
++                shape = (training.batch_size, training.chunk_length, self.input_size)
++                self._feature_compiler = (key, _CompiledFeatureChunk(branch, mode, shape))
++            adapter = self._feature_compiler[1]
++        previous = vars(branch).get("_features_chunk") if adapter is not None else None
++        if adapter is not None:
++            branch._features_chunk = adapter
++        try:
++            return fit_recurrent_batch(
++                self.network,
++                batches,
++                optimizer=optimizer,
++                training=training,
++                collect_predictions=collect_predictions,
++                epoch=epoch,
++            )
++        finally:
++            if adapter is not None:
++                self._feature_compile_failed = adapter.disabled
++                if previous is None:
++                    del branch._features_chunk
++                else:
++                    branch._features_chunk = previous
+--- before/src/hft/configs/models/deeplob/base.yaml
++++ after/src/hft/configs/models/deeplob/base.yaml
+@@ -20,3 +20,6 @@
+ extra_feature_names: []
+ extra_hidden_size: 32
+ extra_output_size: 16
++
++# CUDA training of complete feature chunks: off | compile | compile_cuda_graphs.
++feature_compile: compile
+--- before/src/hft/scripts/workflows.py
++++ after/src/hft/scripts/workflows.py
+@@ -16,7 +16,7 @@
+ from hft.configuration import resolve_path
+ from hft.data import SequenceDataset
+ from hft.evaluation import evaluate
+-from hft.models import BaseModel, PyTorchModel, TrainingConfig, load_model
++from hft.models import BaseModel, DeepLOBModel, PyTorchModel, TrainingConfig, load_model
+ 
+ 
+ def write_report(path: Path, report: dict):
+@@ -60,10 +60,15 @@
+         and isinstance(owner, type)
+         and issubclass(owner, BaseModel)
+     )
++    runtime_override = None
+     if target is load_model or is_model_loader:
+         if not model_config.get("path"):
+             raise ValueError("model.path is required for artifact loading")
+         model_config.path = str(resolve_path(root, model_config.path))
++        if "feature_compile" in model_config:
++            runtime_override = model_config.pop("feature_compile")
++            if type(runtime_override) is not str:
++                raise ValueError("model.feature_compile must be a string")
+     elif isinstance(target, type) and issubclass(target, PyTorchModel):
+         width = len(train_data.feature_columns)
+         configured = model_config.get("input_size")
+@@ -71,6 +76,10 @@
+             raise ValueError("model input_size does not match data feature columns")
+         model_config.input_size = width
+     model = instantiate(model_config)
++    if runtime_override is not None:
++        if not isinstance(model, DeepLOBModel):
++            raise ValueError("model.feature_compile requires DeepLOB")
++        model.feature_compile = runtime_override
+     model.resolved_config = {**model.resolved_config, **OmegaConf.to_container(cfg, resolve=True)}
+     validation_enabled = cfg.data.get("valid") is not None and cfg.data.get(
+         "validation_during_fit", True
+--- before/docs/model_workflows.md
++++ after/docs/model_workflows.md
+@@ -1,6 +1,49 @@
+ # Обучение, оценка и submission
+ 
+ ## DeepLOB
++
++### Компиляция дополнительных признаков
++
++`model.feature_compile` задаёт способ расчёта дополнительных признаков при
++обучении на CUDA. Семейный конфиг DeepLOB по умолчанию использует `compile`.
++
++| Значение | Выполнение |
++|---|---|
++| `"off"` | Обычный векторизованный расчёт |
++| `compile` | `torch.compile` в стандартном режиме |
++| `compile_cuda_graphs` | `torch.compile` с `reduce-overhead` и CUDA Graphs, где поддерживаются |
++
++Компилируется полный чанк полной группы батчей, заданных `training.chunk_length`
++и `training.batch_size`. Короткие чанки, неполные группы батчей, CPU, validation,
++prediction и ONNX используют обычный расчёт. У версий без дополнительных признаков
++эта настройка не запускает компилятор. Первый подходящий чанк включает подготовку
++компиляции; ускорение зависит от устройства и доли расчёта признаков в обучении.
++В логах `requested` показывает выбранный режим, `effective` — фактический.
++
++```yaml
++model:
++  feature_compile: compile
++```
++
++При загрузке сохраняется режим из `resolved_config.runtime.feature_compile`.
++Артефакты без этой настройки используют `"off"`. Режим можно изменить перед
++продолжением через `loaded.feature_compile = "compile"`, сохранив веса и AdamW.
++Для workflow с загрузчиком доступны такие overrides:
++
++```sh
++uv run python -m hft.scripts.train.train \
++  '~models/gru@model' \
++  '+model={_target_:hft.models.load_model,path:outputs/run/checkpoints/batch-0000000001,feature_compile:compile}' \
++  training.epochs=2 outputs.artifact=outputs/continued/artifact \
++  outputs.checkpoints=outputs/continued/checkpoints
++```
++
++Настройки данных и обучения при продолжении должны соответствовать исходному
++запуску; `training.epochs` задаёт общее число эпох. Изменение режима компиляции
++допускается, но побитовое совпадение дальнейшего обучения между режимами
++не гарантируется. Ошибка подготовки или выполнения компиляции выводит
++предупреждение и отключает её до следующего `fit`; обновления оптимизатора
++не повторяются. CUDA OOM и ошибки CUDA-контекста прерывают запуск.
+ 
+ ### Настройка архитектуры
+ 
+@@ -619,7 +662,7 @@
+ `metadata.yaml` объединяет тип, архитектуру, полный конфиг, историю, схему входа `input_schema`,
+ `training_state`, отчёты `validation` и `full_validation`.
+ Пара файлов публикуется после полной записи во временный каталог.
+-Поддерживается metadata версии 3 и TrainingState версии 2.
++Поддерживаются metadata версий 3/4 и TrainingState версий 2/3.
+ 
+ ZIP содержит только `solution.py`, `model.onnx` и `deployment.json`. Модель
+ экспортируется на один шаг с явными состояниями: hidden для GRU, набор тензоров
+--- before/README.md
++++ after/README.md
+@@ -16,6 +16,11 @@
+ ```
+ 
+ ## Обучение и оценка моделей в `hft`
++
++Для DeepLOB способ расчёта дополнительных признаков на CUDA задаёт
++`model.feature_compile`: `off`, `compile` (по умолчанию), `compile_cuda_graphs`.
++Настройка и продолжение обучения описаны в
++[инструкции по моделям](docs/model_workflows.md#компиляция-дополнительных-признаков).
+ 
+ Реализован общий контракт `BaseModel`: `fit`, потоковый `predict`, `save`,
+ `load`, `create_predictor`. Первый адаптер  — обучаемая PyTorch GRU.
+--- before/CHANGELOG.md
++++ after/CHANGELOG.md
+@@ -1,6 +1,15 @@
+ # История изменений
+ 
+ ## 2026-11-05
++
++- DeepLOB поддерживает `model.feature_compile`: `off`, `compile` (по умолчанию),
++  `compile_cuda_graphs`. Компилируется только расчёт дополнительных признаков
++  полных CUDA-чанков при обучении. CPU, хвосты, validation и ONNX сохраняют
++  обычный расчёт; runtime-адаптер снимается после каждой группы батчей.
++  Режим сохраняется в существующем resolved_config отдельно от архитектуры;
++  старые артефакты без настройки используют off. При продолжении режим можно
++  переопределить без сброса AdamW. Безопасная ошибка компилятора отключает
++  компиляцию до следующего fit, CUDA OOM и ошибки устройства пробрасываются.
+ 
+ - Валидация GRU и DeepLOB сохраняет устройство обучаемой сети: CUDA при
+   обучении на CUDA, CPU при обучении на CPU. Входные чанки и состояния
+--- before/tests/test_deeplob_compile.py
++++ after/tests/test_deeplob_compile.py
+@@ -0,0 +1,534 @@
++"""Training-only feature compilation, artifacts and streaming compatibility."""
++
++import logging
++from pathlib import Path
++
++import numpy as np
++import pytest
++import torch
++from hydra import compose, initialize_config_dir
++from omegaconf import OmegaConf
++from test_deeplob import small_model
++
++from hft.models import load_model
++
++NAMES = ["p_ema_4_i0_p0", "vt_delta_16_i1_v4"]
++MODES = ("off", "compile", "compile_cuda_graphs")
++
++
++@pytest.mark.parametrize("mode", MODES)
++def test_compile_mode_roundtrip_is_runtime_only(tmp_path, mode):
++    # Arrange
++    model = small_model(extra_feature_names=NAMES, feature_compile=mode)
++    architecture = model.architecture.copy()
++    model.fitted = True
++
++    # Act
++    model.save(tmp_path / "artifact")
++    loaded = load_model(tmp_path / "artifact")
++    loaded.feature_compile = "off" if mode != "off" else "compile"
++
++    # Assert
++    assert model.feature_compile == mode
++    assert loaded.feature_compile != mode
++    assert "feature_compile" not in architecture
++    assert loaded.architecture == architecture
++    assert model.resolved_config["runtime"]["feature_compile"] == mode
++    assert loaded.resolved_config["runtime"]["feature_compile"] == loaded.feature_compile
++    for key, value in model.network.state_dict().items():
++        torch.testing.assert_close(value, loaded.network.state_dict()[key], rtol=0, atol=0)
++
++
++def test_compile_default_and_legacy_artifact(tmp_path, monkeypatch):
++    # Arrange
++    model = small_model(extra_feature_names=NAMES)
++    model.fitted = True
++    model.save(tmp_path / "artifact")
++    path = tmp_path / "artifact/metadata.yaml"
++    metadata = OmegaConf.load(path)
++    metadata.resolved_config.pop("runtime", None)
++    OmegaConf.save(metadata, path)
++    monkeypatch.setattr(torch, "compile", lambda *a, **k: pytest.fail("load must stay eager"))
++
++    # Act
++    loaded = load_model(tmp_path / "artifact")
++
++    # Assert
++    assert model.feature_compile == "compile"
++    assert loaded.feature_compile == "off"
++
++
++@pytest.mark.parametrize("mode", [None, True, False, "default", "reduce-overhead", "bad", 1])
++def test_compile_rejects_invalid_mode(mode):
++    # Arrange / Act / Assert
++    with pytest.raises(ValueError, match="feature_compile"):
++        small_model(feature_compile=mode)
++
++
++def test_all_deeplob_presets_inherit_compile_default():
++    # Arrange
++    root = Path(__file__).resolve().parents[1] / "src/hft/configs"
++
++    # Act
++    with initialize_config_dir(config_dir=str(root), version_base=None):
++        configs = [
++            compose("workflow", overrides=["~models/gru@model", f"+models/deeplob@model=v{i}"])
++            for i in range(1, 6)
++        ]
++        disabled = compose(
++            "workflow",
++            overrides=[
++                "~models/gru@model",
++                "+models/deeplob@model=v4",
++                "model.feature_compile=off",
++            ],
++        )
++
++    # Assert
++    assert all(cfg.model.feature_compile == "compile" for cfg in configs)
++    assert disabled.model.feature_compile == "off"
++
++
++@pytest.mark.parametrize("loader", ["hft.models.load_model", "hft.models.DeepLOBModel.load"])
++@pytest.mark.parametrize("override", [None, "compile", "off"])
++def test_loader_workflow_preserves_or_overrides_mode(
++    write_sequences, tmp_path, monkeypatch, loader, override
++):
++    # Arrange
++    from hft.models.deeplob import DeepLOBModel
++    from hft.scripts.workflows import train_from_config
++
++    model = small_model(extra_feature_names=NAMES, feature_compile="compile_cuda_graphs")
++    model.fitted = True
++    model.save(tmp_path / "initial")
++    source = write_sequences(ids=(11,))
++    root = Path(__file__).resolve().parents[1] / "src/hft/configs"
++    with initialize_config_dir(config_dir=str(root), version_base=None):
++        cfg = compose("workflow")
++    cfg.project_root = str(tmp_path)
++    cfg.model = {
++        "_target_": loader,
++        "path": "initial",
++        **({"feature_compile": override} if override is not None else {}),
++    }
++    cfg.data.train, cfg.data.valid = source.name, None
++    cfg.outputs.artifact = "new"
++    observed = []
++
++    def fit(self, *args, **kwargs):
++        observed.append(self.feature_compile)
++        return self
++
++    monkeypatch.setattr(DeepLOBModel, "fit", fit)
++
++    # Act
++    path = train_from_config(cfg)
++    restored = load_model(path)
++
++    # Assert
++    expected = "compile_cuda_graphs" if override is None else override
++    assert observed == [expected]
++    assert restored.feature_compile == expected
++    assert restored.architecture == model.architecture
++
++
++@pytest.mark.parametrize("mode", ["compile", "compile_cuda_graphs"])
++def test_adapter_keeps_graph_outputs_owned_and_routes_tails(monkeypatch, mode):
++    # Arrange
++    from hft.models.deeplob import _CompiledFeatureChunk
++
++    branch = small_model(extra_feature_names=NAMES).network.extra_branch
++    raw = torch.randn(2, 17, 112)
++    state = branch.initial_state(2)
++    expected, expected_state = branch.features(raw, state)
++    captured = []
++    storage = [None, None]
++
++    def compile(function, **kwargs):
++        def replay(x, history):
++            captured.append(tuple(x.shape))
++            outputs = function(x, history)
++            if mode == "compile":
++                return outputs
++            for i, value in enumerate(outputs):
++                if storage[i] is None:
++                    storage[i] = value.clone()
++                else:
++                    storage[i].copy_(value)
++            return tuple(storage)
++
++        return replay
++
++    monkeypatch.setattr(torch, "compile", compile)
++    monkeypatch.setattr(torch.compiler, "cudagraph_mark_step_begin", lambda: None)
++    adapter = _CompiledFeatureChunk(branch, mode, (2, 17, 112))
++
++    # Act
++    values, history = adapter(raw, state)
++    adapter(raw + 2, history)
++    short, short_state = adapter(raw[:, :3], state)
++    small, small_state = adapter(raw[:1], state[:1])
++
++    # Assert
++    torch.testing.assert_close(values, expected, rtol=0, atol=0)
++    torch.testing.assert_close(history, expected_state, rtol=0, atol=0)
++    for actual, reference in zip((short, short_state), branch.features(raw[:, :3], state)):
++        torch.testing.assert_close(actual, reference, rtol=0, atol=0)
++    for actual, reference in zip((small, small_state), branch.features(raw[:1], state[:1])):
++        torch.testing.assert_close(actual, reference, rtol=0, atol=0)
++    assert captured == [(2, 17, 112), (2, 17, 112)]
++
++
++@pytest.mark.parametrize("stage", ["create", "execute"])
++def test_adapter_failure_is_safe_sticky_and_visible(monkeypatch, caplog, stage):
++    # Arrange
++    from hft.models.deeplob import _CompiledFeatureChunk
++
++    branch = small_model(extra_feature_names=NAMES).network.extra_branch
++    raw = torch.randn(2, 17, 112)
++    initial = branch.initial_state(2)
++    pristine = initial.clone()
++    attempts = []
++
++    def fail(*args, **kwargs):
++        attempts.append(True)
++        raise RuntimeError("test compiler unavailable")
++
++    monkeypatch.setattr(torch, "compile", fail if stage == "create" else lambda *a, **k: fail)
++    adapter = _CompiledFeatureChunk(branch, "compile", (2, 17, 112))
++
++    # Act
++    with caplog.at_level(logging.WARNING):
++        first, state = adapter(raw, initial)
++        second, final = adapter(raw, state)
++
++    # Assert
++    expected, expected_state = branch.features(raw, initial)
++    last, last_state = branch.features(raw, expected_state)
++    for actual, reference in zip(
++        (first, state, second, final), (expected, expected_state, last, last_state)
++    ):
++        torch.testing.assert_close(actual, reference, rtol=0, atol=0)
++    torch.testing.assert_close(initial, pristine, rtol=0, atol=0)
++    assert len(attempts) == 1 and adapter.disabled
++    assert "effective=off" in caplog.text and "test compiler unavailable" in caplog.text
++
++
++@pytest.mark.parametrize(
++    "error",
++    [
++        torch.cuda.OutOfMemoryError("test OOM"),
++        RuntimeError("CUDA error: device-side assert triggered"),
++    ],
++)
++def test_adapter_propagates_cuda_faults(monkeypatch, error):
++    # Arrange
++    from hft.models.deeplob import _CompiledFeatureChunk
++
++    branch = small_model(extra_feature_names=NAMES).network.extra_branch
++    raw = torch.randn(1, 17, 112)
++
++    def fail(*args, **kwargs):
++        raise error
++
++    monkeypatch.setattr(torch, "compile", lambda *a, **k: fail)
++    adapter = _CompiledFeatureChunk(branch, "compile", (1, 17, 112))
++
++    # Act / Assert
++    with pytest.raises(type(error), match=str(error)):
++        adapter(raw, branch.initial_state(1))
++    assert not adapter.disabled
++
++
++@pytest.mark.parametrize("mode", MODES)
++def test_cpu_fit_preserves_mode_and_never_compiles(write_sequences, monkeypatch, mode):
++    # Arrange
++    from hft.data import SequenceDataset
++    from hft.models import TrainingConfig
++
++    model = small_model(extra_feature_names=NAMES, feature_compile=mode)
++    batches = tuple(SequenceDataset(write_sequences(ids=(11,))))
++    monkeypatch.setattr(torch, "compile", lambda *a, **k: pytest.fail("CPU must remain eager"))
++
++    # Act
++    model.fit(batches, training=TrainingConfig(chunk_length=5000, log_every_sequences=0))
++
++    # Assert
++    assert model.feature_compile == mode
++    assert "_features_chunk" not in vars(model.network.extra_branch)
++    assert model.network.extra_branch.mlp[0].weight.grad is not None
++
++
++def test_checkpoint_resume_changes_mode_without_resetting_adamw(
++    write_sequences, tmp_path, monkeypatch
++):
++    # Arrange
++    from dataclasses import replace
++
++    from hft.data import SequenceDataset
++    from hft.models import TrainingConfig
++
++    data = SequenceDataset(write_sequences(ids=(11,)))
++    config = TrainingConfig(chunk_length=5000, log_every_sequences=0)
++    model = small_model(extra_feature_names=NAMES, feature_compile="off")
++    model.fit(data, val_data=data, training=config, checkpoint_dir=tmp_path / "first")
++    loaded = load_model(tmp_path / "first/batch-0000000001")
++    before = [v["step"].item() for v in loaded._resume_payload["optimizer"]["state"].values()]
++    architecture = loaded.architecture.copy()
++    loaded.feature_compile = "compile_cuda_graphs"
++    monkeypatch.setattr(torch, "compile", lambda *a, **k: pytest.fail("CPU resume must stay eager"))
++
++    # Act
++    loaded.fit(
++        data, val_data=data, training=replace(config, epochs=2), checkpoint_dir=tmp_path / "next"
++    )
++    final = load_model(tmp_path / "next/batch-0000000002")
++    after = [v["step"].item() for v in final._resume_payload["optimizer"]["state"].values()]
++
++    # Assert
++    assert before and set(before) == {4} and set(after) == {8}
++    assert final.architecture == architecture
++    assert final.feature_compile == "compile_cuda_graphs"
++    assert final._resume_state.next_epoch == 3
++
++
++def test_onnx_is_byte_identical_across_runtime_modes(tmp_path, monkeypatch):
++    # Arrange
++    from hft.submission.export import export_deeplob
++
++    model = small_model(extra_feature_names=NAMES)
++    model.fitted = True
++    monkeypatch.setattr(torch, "compile", lambda *a, **k: pytest.fail("ONNX must stay eager"))
++    exports, predictions = [], []
++    row = np.random.default_rng(40).normal(size=112).astype(np.float32)
++
++    # Act
++    for mode in MODES:
++        model.feature_compile = mode
++        path = export_deeplob(model, tmp_path / f"{mode}.onnx")
++        exports.append(path.read_bytes())
++        predictions.append(model.create_predictor().predict_step(row))
++
++    # Assert
++    assert exports[0] == exports[1] == exports[2]
++    for prediction in predictions[1:]:
++        np.testing.assert_array_equal(prediction, predictions[0])
++
++
++@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
++@pytest.mark.parametrize("mode", ["compile", "compile_cuda_graphs"])
++@pytest.mark.parametrize("version", ["v4", "v5"])
++def test_cuda_compiled_features_match_three_adamw_steps(mode, version):
++    # Arrange
++    from copy import deepcopy
++
++    from test_deeplob_features import preset
++
++    from hft.models.deeplob import _CompiledFeatureChunk
++    from hft.models.training import _clip_grad_norm_float64_
++
++    torch.manual_seed(43)
++    baseline = (
++        small_model(extra_feature_names=list(preset(version).extra_feature_names))
++        .network.cuda()
++        .train()
++    )
++    candidate = deepcopy(baseline).cuda().train()
++    adapter = _CompiledFeatureChunk(candidate.extra_branch, mode, (2, 256, 112))
++    raw = torch.randn(2, 800, 112, device="cuda")
++    targets = torch.randn(2, 800, 2, device="cuda")
++    old_tf32, old_cudnn_tf32 = (
++        torch.backends.cuda.matmul.allow_tf32,
++        torch.backends.cudnn.allow_tf32,
++    )
++    torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
++    states = [net.initial_state(2) for net in (baseline, candidate)]
++    optimizers = [
++        torch.optim.AdamW(net.parameters(), lr=0.0003, weight_decay=0)
++        for net in (baseline, candidate)
++    ]
++    keys = tuple(candidate.state_dict())
++    saved, next_state = adapter(raw[:, :256], candidate.extra_branch.initial_state(2))
++    saved_copy, state_copy = saved.clone(), next_state.clone()
++    candidate.extra_branch._features_chunk = adapter
++
++    # Act / Assert
++    try:
++        for start in (0, 256, 512):
++            outputs = []
++            for i, net in enumerate((baseline, candidate)):
++                optimizers[i].zero_grad(set_to_none=True)
++                output, states[i] = net(raw[:, start : start + 256], states[i])
++                loss = (output - targets[:, start : start + 256]).square().mean()
++                loss.backward()
++                _clip_grad_norm_float64_(net.parameters(), 1.0)
++                outputs.append(output)
++                states[i] = net.detach_state(states[i])
++            torch.testing.assert_close(outputs[1], outputs[0], rtol=1e-4, atol=1e-5)
++            for left, right in zip(candidate.parameters(), baseline.parameters(), strict=True):
++                torch.testing.assert_close(left.grad, right.grad, rtol=1e-3, atol=1e-5)
++            for optimizer in optimizers:
++                optimizer.step()
++            for left, right in zip(candidate.parameters(), baseline.parameters(), strict=True):
++                torch.testing.assert_close(left, right, rtol=1e-3, atol=2e-6)
++            for left, right in zip(states[1], states[0], strict=True):
++                torch.testing.assert_close(left, right, rtol=1e-4, atol=1e-5)
++        tail, tail_state = candidate.extra_branch.features(raw[:, 768:], states[1][-3])
++        reference, reference_state = adapter.raw(raw[:, 768:], states[1][-3])
++        torch.testing.assert_close(tail, reference, rtol=0, atol=0)
++        torch.testing.assert_close(tail_state, reference_state, rtol=0, atol=0)
++        torch.testing.assert_close(saved, saved_copy, rtol=0, atol=0)
++        torch.testing.assert_close(next_state, state_copy, rtol=0, atol=0)
++        assert not adapter.disabled and adapter.compiled is not None
++        assert tuple(candidate.state_dict()) == keys
++    finally:
++        del candidate.extra_branch._features_chunk
++        torch.backends.cuda.matmul.allow_tf32 = old_tf32
++        torch.backends.cudnn.allow_tf32 = old_cudnn_tf32
++
++
++@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
++def test_cuda_fit_scope_restores_network_and_never_retries_optimizer(monkeypatch):
++    # Arrange
++    from copy import deepcopy
++
++    from hft.models import TrainingConfig, deeplob
++
++    model = small_model(extra_feature_names=NAMES).network.cuda()
++    # Use the production model scope while keeping this failure test to one chunk.
++    owner = small_model(extra_feature_names=NAMES)
++    owner.network = model
++    config = TrainingConfig(batch_size=2, chunk_length=256, device="cuda")
++    optimizer = torch.optim.AdamW(model.parameters())
++    monkeypatch.setattr(torch, "compile", lambda fn, **kwargs: fn)
++    calls = []
++    initial_keys = tuple(model.state_dict())
++
++    def training_step(network, batches, **kwargs):
++        raw = torch.randn(2, 256, 112, device="cuda")
++        output, state = network(raw, network.initial_state(2))
++        calls.append(output.detach().clone())
++        raise RuntimeError("test optimizer failed")
++
++    monkeypatch.setattr(deeplob, "fit_recurrent_batch", training_step)
++
++    # Act / Assert
++    with pytest.raises(RuntimeError, match="test optimizer failed"):
++        owner.fit_batch((object(), object()), optimizer=optimizer, training=config)
++    assert len(calls) == 1
++    assert not owner._feature_compile_failed
++    assert "_features_chunk" not in vars(model.extra_branch)
++    assert tuple(deepcopy(model).state_dict()) == initial_keys
++
++
++@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
++def test_cuda_failed_compile_is_disabled_until_next_fit(write_sequences, monkeypatch, caplog):
++    # Arrange
++    from hft.data import SequenceDataset
++    from hft.models import TrainingConfig
++
++    model = small_model(extra_feature_names=NAMES)
++    data = SequenceDataset(write_sequences())
++    config = TrainingConfig(chunk_length=5000, device="cuda", log_every_sequences=0)
++    attempts = []
++
++    def fail(*args, **kwargs):
++        attempts.append(True)
++        raise RuntimeError("test compiler failure")
++
++    monkeypatch.setattr(torch, "compile", fail)
++
++    # Act
++    with caplog.at_level(logging.WARNING):
++        model.fit(data, training=config)
++        first_attempts = len(attempts)
++        model.fit(data.select([11]), training=config)
++
++    # Assert
++    assert first_attempts == 1 and len(attempts) == 2
++    assert caplog.text.count("effective=off") == 2
++    assert "_features_chunk" not in vars(model.network.extra_branch)
++    assert model._feature_compiler is None
++
++
++@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
++def test_cuda_cache_reuses_full_shape_and_rebuilds_on_dtype_change(monkeypatch):
++    # Arrange
++    from hft.models import TrainingConfig, deeplob
++
++    model = small_model(extra_feature_names=NAMES)
++    model.network.cuda()
++    config = TrainingConfig(batch_size=2, chunk_length=256, device="cuda")
++    optimizer = torch.optim.AdamW(model.network.parameters())
++    compilations = []
++
++    def compile(function, **kwargs):
++        compilations.append(kwargs["mode"])
++        return function
++
++    def training_step(network, batches, **kwargs):
++        parameter = next(network.parameters())
++        raw = torch.randn(len(batches), 256, 112, device="cuda", dtype=parameter.dtype)
++        branch = network.extra_branch
++        state = branch.initial_state(len(batches))
++        actual = branch.features(raw, state)
++        expected = type(branch)._features_chunk(branch, raw, state)
++        for left, right in zip(actual, expected, strict=True):
++            torch.testing.assert_close(left, right, rtol=0, atol=0)
++        branch.features(raw[:, :3], state)
++        return actual
++
++    monkeypatch.setattr(torch, "compile", compile)
++    monkeypatch.setattr(deeplob, "fit_recurrent_batch", training_step)
++
++    # Act
++    for batches in ((object(), object()), (object(), object()), (object(),)):
++        model.fit_batch(batches, optimizer=optimizer, training=config)
++    count_before_change = len(compilations)
++    model.network.double()
++    model.fit_batch((object(), object()), optimizer=optimizer, training=config)
++
++    # Assert
++    assert count_before_change == 1 and len(compilations) == 2
++    assert "_features_chunk" not in vars(model.network.extra_branch)
++
++
++@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
++@pytest.mark.parametrize("mode", ["compile", "compile_cuda_graphs"])
++def test_cuda_real_fit_saves_checkpoint_and_exports_clean_network(
++    write_sequences, tmp_path, caplog, mode
++):
++    # Arrange
++    from test_deeplob_features import preset
++
++    from hft.data import SequenceDataset
++    from hft.models import TrainingConfig
++    from hft.submission.export import export_deeplob
++
++    data = SequenceDataset(write_sequences(ids=(11,)))
++    model = small_model(
++        extra_feature_names=list(preset("v4").extra_feature_names), feature_compile=mode
++    )
++    config = TrainingConfig(chunk_length=256, device="cuda", log_every_sequences=0)
++
++    # Act
++    with caplog.at_level(logging.INFO):
++        model.fit(data, val_data=data, training=config, checkpoint_dir=tmp_path / "checkpoints")
++    checkpoint = load_model(tmp_path / "checkpoints/batch-0000000001")
++    row = next(iter(data)).features[0]
++    prediction = model.create_predictor().predict_step(row)
++    expected = checkpoint.create_predictor().predict_step(row)
++    compiled_export = export_deeplob(model, tmp_path / "compiled.onnx")
++    model.feature_compile = "off"
++    eager_export = export_deeplob(model, tmp_path / "eager.onnx")
++
++    # Assert
++    assert checkpoint.feature_compile == mode
++    assert f"effective={mode}" in caplog.text and "effective=off:" not in caplog.text
++    assert set(
++        v["step"].item() for v in checkpoint._resume_payload["optimizer"]["state"].values()
++    ) == {79}
++    assert "_features_chunk" not in vars(model.network.extra_branch)
++    assert model._feature_compiler is None
++    np.testing.assert_array_equal(prediction, expected)
++    assert compiled_export.read_bytes() == eager_export.read_bytes()
+--- before/docs/superpowers/plans/2026-11-05-deeplob-feature-compile.md
++++ after/docs/superpowers/plans/2026-11-05-deeplob-feature-compile.md
+@@ -0,0 +1,69 @@
++# DeepLOB Feature Compile Implementation Plan
++
++> **For agentic workers:** Use superpowers:executing-plans inline. User authorized implementation; no new execution-method question. Steps use checkbox syntax.
++
++**Goal:** Add off/compile/compile_cuda_graphs for CUDA feature calculation, default compile.
++
++**Architecture:** Runtime adapter in existing deeplob.py is active only during fit_batch and restored in finally. Persist the selected mode under resolved_config.runtime.feature_compile, separate from architecture. Existing artifact serialization already preserves this dictionary.
++
++**Tech Stack:** PyTorch, Hydra/OmegaConf, pytest, uv.
++
++**Spec:** docs/superpowers/specs/2026-11-05-deeplob-feature-compile-design.md
++
++## Global Constraints
++
++- Default `compile`; modes `off`, `compile`, `compile_cuda_graphs` only.
++- CPU/prediction/validation/ONNX and incomplete shapes use eager.
++- Compile feature chunks only; no LSTM compilation or new core module.
++- Pure feature calculation may fall back before optimizer updates; CUDA OOM/context faults propagate.
++- Existing architecture, state_dict, checkpoints and AdamW remain compatible.
++- Work in existing AK_research checkout, preserve pre-existing diff, no automatic commits/push.
++
++## Review Focus
++
++- Resuming via generic or class loader preserves the saved mode unless explicitly overridden.
++- Changing runtime mode never aliases or mutates architecture or invalidates optimizer resume.
++- Compiler failure disables compilation through the remainder of fit, without retrying backward.
++- Cached callable must not leak through network deepcopy, checkpoint, inference or exception paths.
++- New fit/device/shape/mode rebuilds cache; tail groups do not induce new graphs.
++
++## Task 1: Runtime configuration and persistence
++
++**Files:** Modify src/hft/models/deeplob.py, src/hft/configs/models/deeplob/base.yaml, src/hft/scripts/workflows.py. Create tests/test_deeplob_compile.py.
++
++**Interfaces:** DeepLOBModel(feature_compile: str = "compile"); validated read/write feature_compile property backed by resolved_config.runtime.feature_compile. Getter defaults to off for legacy loaded configs. Existing save/load persists runtime without artifact module edits. Loader workflow removes feature_compile before invoking a loader and applies the explicit override to DeepLOBModel afterwards; absence preserves stored selection.
++
++- [x] Write tests for default/modes/invalid values, Hydra composition, runtime roundtrip, legacy missing field, architecture isolation, generic/class workflow loading with explicit override and preserved mode.
++- [x] Run new tests and observe failures before implementation.
++- [x] Implement property, config and workflow handling, preserving existing root runtime config.
++- [x] Run tests/test_deeplob_compile.py excluding CUDA/runtime-adapter tests; expect PASS.
++
++## Task 2: Training-only compiled adapter
++
++**Files:** Modify src/hft/models/deeplob.py; extend tests/test_deeplob_compile.py.
++
++**Interfaces:** Private _CompiledFeatureChunk(branch, mode, shape) callable accepts tensor features/state and returns tensor features/state. Model fit clears runtime cache, fit_batch scopes adapter substitution with finally. Cache key identifies branch, device, dtype, group size, chunk length and mode. Adapter disables itself on safe compiler errors; model propagates this failure flag through current fit.
++
++- [x] Write failing behavior tests: safe fallback, sticky disable, no state mutation, tail routing, CUDA faults propagate, no backward retry, clean callable after errors, cache reuse/reset, CPU/off/no-branch bypass.
++- [x] Run tests and observe missing adapter/behavior failures.
++- [x] Implement lazy fullgraph/static torch.compile, checked CUDA Graph step marking and owned output clones. Log requested/effective modes. Leave optimizer, device placement and loops to existing training modules.
++- [x] Run CPU tests for adapter and persistence, expect PASS.
++
++## Task 3: CUDA, resume, ONNX and documentation
++
++**Files:** Extend tests/test_deeplob_compile.py and existing docs/model_workflows.md, CHANGELOG.md; update this plan with evidence.
++
++**Interfaces:** Existing fit/save/load/export APIs and feature_compile property from Task 1; no additional public API.
++
++- [x] Write/run CUDA tests for actual production adapter in both modes, full chunks plus tails, feature/state/gradient/AdamW tolerance, multiple calls and output ownership; check predictor and state_dict remain clean. CUDA tests skip on CPU.
++- [x] Add epoch checkpoint continuation test that switches modes and proves restored AdamW step counters; add byte-identical ONNX exports for fixed weights in all modes.
++- [x] Run appropriate existing DeepLOB/config/workflow/checkpoint/resume tests, then full CPU suite once; CUDA-specific tests run sequentially in CUDA environment. Use uv, OMP/MKL threads bounded, compiler workers=1 in test environment.
++- [x] Document constructor, YAML, continuation override, effective logs and fallback; no unconditional speed claim.
++- [x] Ruff changed paths and git diff --check; request one fresh read-only review scoped to this task's incremental diff. Resolve important findings and preserve unrelated changes.
++
++## Execution ledger
++
++Evidence and initial snapshots: outputs/deeplob-feature-compile-integration-20261105/.
++Task commits are intentionally omitted under the approved spec; archive process evidence before cleanup instead of relying on Git history.
++
++Verification: 385 CPU cases and all 15 CUDA-only cases covered; 400 current cases collected. Independent review had no findings. Ruff check/format and diff check passed. Details: outputs/deeplob-feature-compile-integration-20261105/verification.json.
+--- before/docs/superpowers/specs/2026-11-05-deeplob-feature-compile-design.md
++++ after/docs/superpowers/specs/2026-11-05-deeplob-feature-compile-design.md
+@@ -0,0 +1,95 @@
++# Настройка компиляции признаков DeepLOB
++
++Статус: согласовано в чате; пользователь уточнил значение по умолчанию — compile.
++
++## Цель и область
++
++Перенести проверенный прототип компиляции `_CausalFeatureBranch._features_chunk`
++в опциональную настройку DeepLOB. Ускорять обучение на CUDA, сохранив архитектуру,
++набор признаков, историю, имена параметров и формат весов. Эксперимент:
++`outputs/deeplob-v4-compile-20261105/REPORT.md`. Измеренный выигрыш полного
++обучающего шага небольшой и переменный; ускорение всей эпохи не гарантируется.
++
++## Подходы
++
++Выбран отдельный параметр модели с тремя значениями. Булево включение не позволяет
++выбрать оба проверенных режима. Публичные названия режимов PyTorch (`default`,
++`reduce-overhead`) заменены согласованными понятными именами. Компиляция всей сети
++и перенос настройки в общий TrainingConfig выходят за область этого изменения.
++
++```yaml
++# off | compile | compile_cuda_graphs
++feature_compile: compile
++```
++
++- `off`: обычный гибридный расчёт признаков.
++- `compile`: torch.compile(mode="default", fullgraph=True, dynamic=False).
++- `compile_cuda_graphs`: torch.compile(mode="reduce-overhead", fullgraph=True,
++  dynamic=False); CUDA Graphs используются там, где это поддерживает PyTorch.
++
++В семейном `models/deeplob/base.yaml` и конструкторе DeepLOBModel значение
++по умолчанию — `compile`. Версии наследуют его; режим можно явно изменить
++override. Версии без дополнительной ветки не запускают компиляцию.
++В YAML значение `off` записывается строкой в кавычках, чтобы YAML-парсер
++не преобразовал его в boolean. Неизвестное значение — ошибка конфигурации.
++
++## Выполнение
++
++Компилировать только расчёт производных признаков для полной группы батчей
++`training.batch_size` и полного чанка `training.chunk_length` на CUDA.
++Короткий чанк, неполная группа батчей и один шаг используют исходный расчёт.
++На CPU, при prediction, validation и экспорте ONNX используется исходный расчёт.
++При отсутствии дополнительной ветки компиляция не запускается.
++
++В режиме CUDA Graphs соблюдать проверенную в прототипе границу шага и копировать
++оба результата вне графа, сохраняя историю и вход MLP до завершения backward.
++Стоимость копий остаётся частью обучающего шага.
++
++Создавать компилируемый callable лениво и переиспользовать его при неизменных
++форме и устройстве. При новом fit или изменении условий обновлять runtime-кэш.
++Не помещать callable в дерево nn.Module или state_dict. Ограничить его действие
++обучающим вызовом; гарантировать снятие временной подстановки через finally,
++включая исключения. Копирование сети, predictor и экспорт должны видеть
++обычную сеть без runtime-обёрток.
++
++При ошибке непосредственно компиляции или запуска скомпилированного расчёта
++вывести предупреждение с режимом и причиной, отключить компиляцию для текущего
++запуска и повторить чистый расчёт признаков через eager до optimizer.step.
++Не перехватывать ошибки loss, backward и оптимизатора как ошибки компиляции.
++CUDA OOM и повреждение CUDA-контекста не маскировать автоматическим повтором.
++Писать в лог запрошенный и фактически используемый режим.
++
++## Ответственность и совместимость
++
++Существующий `models/deeplob.py` содержит архитектуру, расчёт признаков и
++модельный fit_batch — в нём разместить runtime-адаптер и управление его областью
++действия. Общий цикл, оптимизатор, устройство и checkpoint остаются в
++`models/training.py`; формат весов и запись остаются в `models/artifacts.py`.
++`models/base.py` сохраняет общий контракт fit/save/load. Новые core-модули
++не нужны. Изменять общий цикл ради DeepLOB-специфичной компиляции не требуется.
++
++Настройка — runtime-параметр DeepLOBModel, а не архитектуры DeepLOBNetwork.
++Сохранять выбранное значение в существующем resolved_config, без нового файла
++или изменения версии артефакта. При загрузке восстанавливать настройку без
++запуска компилятора; старые артефакты без неё получают off. При продолжении
++разрешить явный выбор режима с сохранением загруженных весов и AdamW.
++Изменение режима не должно считаться изменением архитектуры; побитовую
++идентичность дальнейшего обучения между режимами не обещать.
++Точный способ применения runtime-настройки к загруженной модели уточнить
++в плане по существующему пути загрузки, без общего рефакторинга артефактов.
++
++## Проверки
++
++Проверить три значения, отклонение ошибочных значений, композицию Hydra и
++CPU-путь. На CUDA проверить два режима с полным чанком и хвостами, сохранность
++истории после replay, численную близость признаков/градиентов/AdamW.
++Проверить предупреждение и отключение после ошибки компиляции до обновления
++оптимизатора, восстановление исходного callable после исключения.
++Сравнить state_dict и загрузку старых весов; сохранить и загрузить новый
++checkpoint, продолжить обучение с сохранённым AdamW и другим режимом.
++Проверить predictor и идентичность ONNX при фиксированных весах.
++Запустить относящиеся к изменению существующие тесты и Ruff.
++
++Решения о приватных именах и деталях runtime-кэша остаются реализации.
++Полное обучение, повторный большой benchmark, установка зависимостей,
++автоматический commit, push и merge в эту задачу не входят.

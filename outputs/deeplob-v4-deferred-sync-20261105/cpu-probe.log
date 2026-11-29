@@ -1,0 +1,4 @@
+PROBE cpu original {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+PROBE cpu deferred_stats {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+PROBE cpu deferred_predictions {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+PROBE cpu deferred_both {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}

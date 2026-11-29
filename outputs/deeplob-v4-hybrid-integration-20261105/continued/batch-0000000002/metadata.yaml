@@ -1,0 +1,1216 @@
+format_version: 4
+kind: deeplob
+architecture:
+  conv_channels: 16
+  instrument_channels: 32
+  auxiliary_channels: 16
+  inception_channels: 32
+  hidden_size: 64
+  use_projection: true
+  negative_slope: 0.01
+  input_size: 112
+  early_temporal_layers: 0
+  late_temporal_layers: 1
+  auxiliary_encoder: mlp
+  grouped_instruments: true
+  extra_feature_names:
+  - vt_ema_16_i0_v4
+  - vt_ema_4_i0_dv0
+  - vt_ema_16_i0_v21
+  - vt_ema_16_i0_v15
+  - vt_ema_16_i0_v0
+  - p_ema_4_i1_p9
+  - vt_ema_16_i0_dv1
+  - vt_ema_16_i0_v9
+  - p_ema_4_i1_p12
+  - vt_ema_4_i0_v4
+  - vt_ema_16_i0_dv2
+  - vt_ema_16_i1_dp2
+  - vt_ema_16_i0_v17
+  - vt_ema_16_i1_dv1
+  - vt_ema_4_i0_v14
+  - p_ema_4_i1_p8
+  - vt_ema_16_i0_v13
+  - vt_delta_4_i0_v4
+  - vt_ema_4_i0_v20
+  - vt_ema_4_i0_v21
+  - p_ema_4_i1_p5
+  - vt_ema_4_i0_v5
+  - vt_ema_4_i1_dp2
+  - vt_ema_4_i0_v8
+  - p_ema_16_i0_p8
+  - vt_ema_16_i0_v6
+  - vt_delta_16_i0_v9
+  - vt_ema_4_i1_dv2
+  - vt_ema_4_i0_v13
+  - vt_delta_16_i0_v15
+  - vt_ema_4_i0_dv2
+  - vt_ema_16_i0_v19
+  - vt_ema_4_i1_dv1
+  - p_ema_4_i0_p9
+  - vt_delta_16_i0_v17
+  - vt_ema_16_i0_v5
+  - p_ema_4_i0_p17
+  - vt_ema_4_i1_dv3
+  - p_ema_64_i0_p8
+  - p_ema_16_i0_p12
+  - p_ema_16_i0_p4
+  - p_ema_4_i0_p5
+  - vt_ema_16_i1_dp0
+  - p_ema_64_i0_p5
+  - vt_delta_16_i0_v4
+  - p_ema_16_i0_p7
+  - p_ema_16_i0_p17
+  - vt_delta_4_i0_v5
+  extra_hidden_size: 32
+  extra_output_size: 16
+  output_size: 2
+input_schema:
+  input_size: 112
+  feature_columns:
+  - i0_p0
+  - i0_p1
+  - i0_p2
+  - i0_p3
+  - i0_p4
+  - i0_p5
+  - i0_p6
+  - i0_p7
+  - i0_p8
+  - i0_p9
+  - i0_p10
+  - i0_p11
+  - i0_p12
+  - i0_p13
+  - i0_p14
+  - i0_p15
+  - i0_p16
+  - i0_p17
+  - i0_p18
+  - i0_p19
+  - i0_p20
+  - i0_p21
+  - i0_v0
+  - i0_v1
+  - i0_v2
+  - i0_v3
+  - i0_v4
+  - i0_v5
+  - i0_v6
+  - i0_v7
+  - i0_v8
+  - i0_v9
+  - i0_v10
+  - i0_v11
+  - i0_v12
+  - i0_v13
+  - i0_v14
+  - i0_v15
+  - i0_v16
+  - i0_v17
+  - i0_v18
+  - i0_v19
+  - i0_v20
+  - i0_v21
+  - i0_dp0
+  - i0_dp1
+  - i0_dp2
+  - i0_dp3
+  - i0_dv0
+  - i0_dv1
+  - i0_dv2
+  - i0_dv3
+  - i1_p0
+  - i1_p1
+  - i1_p2
+  - i1_p3
+  - i1_p4
+  - i1_p5
+  - i1_p6
+  - i1_p7
+  - i1_p8
+  - i1_p9
+  - i1_p10
+  - i1_p11
+  - i1_p12
+  - i1_p13
+  - i1_p14
+  - i1_p15
+  - i1_p16
+  - i1_p17
+  - i1_p18
+  - i1_p19
+  - i1_p20
+  - i1_p21
+  - i1_v0
+  - i1_v1
+  - i1_v2
+  - i1_v3
+  - i1_v4
+  - i1_v5
+  - i1_v6
+  - i1_v7
+  - i1_v8
+  - i1_v9
+  - i1_v10
+  - i1_v11
+  - i1_v12
+  - i1_v13
+  - i1_v14
+  - i1_v15
+  - i1_v16
+  - i1_v17
+  - i1_v18
+  - i1_v19
+  - i1_v20
+  - i1_v21
+  - i1_dp0
+  - i1_dp1
+  - i1_dp2
+  - i1_dp3
+  - i1_dv0
+  - i1_dv1
+  - i1_dv2
+  - i1_dv3
+  - a0
+  - a1
+  - a2
+  - a3
+  - a4
+  - a5
+  - a6
+  - a7
+target_columns:
+- t0
+- t1
+weights: weights.pt
+resolved_config:
+  model:
+    _target_: hft.models.deeplob.DeepLOBModel
+    conv_channels: 16
+    instrument_channels: 32
+    auxiliary_channels: 16
+    inception_channels: 32
+    hidden_size: 64
+    use_projection: true
+    negative_slope: 0.01
+    input_size: 112
+    early_temporal_layers: 0
+    late_temporal_layers: 1
+    auxiliary_encoder: mlp
+    grouped_instruments: true
+    extra_feature_names:
+    - vt_ema_16_i0_v4
+    - vt_ema_4_i0_dv0
+    - vt_ema_16_i0_v21
+    - vt_ema_16_i0_v15
+    - vt_ema_16_i0_v0
+    - p_ema_4_i1_p9
+    - vt_ema_16_i0_dv1
+    - vt_ema_16_i0_v9
+    - p_ema_4_i1_p12
+    - vt_ema_4_i0_v4
+    - vt_ema_16_i0_dv2
+    - vt_ema_16_i1_dp2
+    - vt_ema_16_i0_v17
+    - vt_ema_16_i1_dv1
+    - vt_ema_4_i0_v14
+    - p_ema_4_i1_p8
+    - vt_ema_16_i0_v13
+    - vt_delta_4_i0_v4
+    - vt_ema_4_i0_v20
+    - vt_ema_4_i0_v21
+    - p_ema_4_i1_p5
+    - vt_ema_4_i0_v5
+    - vt_ema_4_i1_dp2
+    - vt_ema_4_i0_v8
+    - p_ema_16_i0_p8
+    - vt_ema_16_i0_v6
+    - vt_delta_16_i0_v9
+    - vt_ema_4_i1_dv2
+    - vt_ema_4_i0_v13
+    - vt_delta_16_i0_v15
+    - vt_ema_4_i0_dv2
+    - vt_ema_16_i0_v19
+    - vt_ema_4_i1_dv1
+    - p_ema_4_i0_p9
+    - vt_delta_16_i0_v17
+    - vt_ema_16_i0_v5
+    - p_ema_4_i0_p17
+    - vt_ema_4_i1_dv3
+    - p_ema_64_i0_p8
+    - p_ema_16_i0_p12
+    - p_ema_16_i0_p4
+    - p_ema_4_i0_p5
+    - vt_ema_16_i1_dp0
+    - p_ema_64_i0_p5
+    - vt_delta_16_i0_v4
+    - p_ema_16_i0_p7
+    - p_ema_16_i0_p17
+    - vt_delta_4_i0_v5
+    extra_hidden_size: 32
+    extra_output_size: 16
+    output_size: 2
+  training:
+    epochs: 2
+    chunk_length: 256
+    batch_size: 1
+    learning_rate: 0.0003
+    weight_decay: 0.0
+    gradient_clip: 1.0
+    device: cuda
+    seed: 42
+    log_every_sequences: 0
+    validation_every_batches: 0
+    validation_sample_batches: 50
+    validation_sample_seed: 42
+selected_epoch: null
+history:
+- epoch: 1
+  training_mse: 0.560978256076504
+  validation:
+    t0: 0.059780144666642505
+    t1: 0.3152460370345059
+    weighted_pearson: 0.1875130908505742
+    blocks: 1
+    blocks_with_scored_rows: 1
+    selected_rows: 146
+    effective_scored_rows: 146
+    metric_clip:
+    - -2.0
+    - 2.0
+    metric_specification: global_wp
+    aggregation: mean of two target-wise global clipped Weighted Pearson correlations
+      over all masked rows
+    split: valid
+    scoring_policy: official
+    max_sequences: null
+    artifact: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-epoch-resume-20261105/epoch-1/batch-0000000001
+    elapsed_seconds: 1.5523133099995903
+    rows_seen: 20000
+    scope: full
+    epoch: 1
+    train_batches_seen: 1
+    validation_seq_ids:
+    - 6746551
+    validation_sample_batches: 1
+    duration_seconds: 1.5523133099995903
+  optimizer_steps: 79
+- epoch: 2
+  training_mse: 0.5354916912503868
+  validation:
+    t0: 0.03471909790959883
+    t1: 0.2364779330320665
+    weighted_pearson: 0.13559851547083265
+    blocks: 1
+    blocks_with_scored_rows: 1
+    selected_rows: 146
+    effective_scored_rows: 146
+    metric_clip:
+    - -2.0
+    - 2.0
+    metric_specification: global_wp
+    aggregation: mean of two target-wise global clipped Weighted Pearson correlations
+      over all masked rows
+    split: valid
+    scoring_policy: official
+    max_sequences: null
+    artifact: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/continued/batch-0000000002
+    elapsed_seconds: 0.49779265099641634
+    rows_seen: 20000
+    scope: full
+    epoch: 2
+    train_batches_seen: 2
+    validation_seq_ids:
+    - 6746551
+    validation_sample_batches: 1
+    duration_seconds: 0.49779265099641634
+  optimizer_steps: 158
+training_state:
+  next_epoch: 3
+  next_batch_index: 0
+  next_seq_ix: null
+  train_batches_seen: 2
+  optimizer_steps: 158
+  training_config:
+    epochs: 2
+    chunk_length: 256
+    batch_size: 1
+    learning_rate: 0.0003
+    weight_decay: 0.0
+    gradient_clip: 1.0
+    device: cuda
+    seed: 42
+    log_every_sequences: 0
+    validation_every_batches: 0
+    validation_sample_batches: 50
+    validation_sample_seed: 42
+  train_source:
+    path: /home/andrey/Documents/wunder-connectome/data/train.parquet
+    size: 29240219011
+    mtime_ns: 1793569592392111834
+    schema: 'seq_ix: int32
+
+      step_in_seq: int32
+
+      need_prediction: bool
+
+      i0_p0: float
+
+      i0_p1: float
+
+      i0_p2: float
+
+      i0_p3: float
+
+      i0_p4: float
+
+      i0_p5: float
+
+      i0_p6: float
+
+      i0_p7: float
+
+      i0_p8: float
+
+      i0_p9: float
+
+      i0_p10: float
+
+      i0_p11: float
+
+      i0_p12: float
+
+      i0_p13: float
+
+      i0_p14: float
+
+      i0_p15: float
+
+      i0_p16: float
+
+      i0_p17: float
+
+      i0_p18: float
+
+      i0_p19: float
+
+      i0_p20: float
+
+      i0_p21: float
+
+      i0_v0: float
+
+      i0_v1: float
+
+      i0_v2: float
+
+      i0_v3: float
+
+      i0_v4: float
+
+      i0_v5: float
+
+      i0_v6: float
+
+      i0_v7: float
+
+      i0_v8: float
+
+      i0_v9: float
+
+      i0_v10: float
+
+      i0_v11: float
+
+      i0_v12: float
+
+      i0_v13: float
+
+      i0_v14: float
+
+      i0_v15: float
+
+      i0_v16: float
+
+      i0_v17: float
+
+      i0_v18: float
+
+      i0_v19: float
+
+      i0_v20: float
+
+      i0_v21: float
+
+      i0_dp0: float
+
+      i0_dp1: float
+
+      i0_dp2: float
+
+      i0_dp3: float
+
+      i0_dv0: float
+
+      i0_dv1: float
+
+      i0_dv2: float
+
+      i0_dv3: float
+
+      i1_p0: float
+
+      i1_p1: float
+
+      i1_p2: float
+
+      i1_p3: float
+
+      i1_p4: float
+
+      i1_p5: float
+
+      i1_p6: float
+
+      i1_p7: float
+
+      i1_p8: float
+
+      i1_p9: float
+
+      i1_p10: float
+
+      i1_p11: float
+
+      i1_p12: float
+
+      i1_p13: float
+
+      i1_p14: float
+
+      i1_p15: float
+
+      i1_p16: float
+
+      i1_p17: float
+
+      i1_p18: float
+
+      i1_p19: float
+
+      i1_p20: float
+
+      i1_p21: float
+
+      i1_v0: float
+
+      i1_v1: float
+
+      i1_v2: float
+
+      i1_v3: float
+
+      i1_v4: float
+
+      i1_v5: float
+
+      i1_v6: float
+
+      i1_v7: float
+
+      i1_v8: float
+
+      i1_v9: float
+
+      i1_v10: float
+
+      i1_v11: float
+
+      i1_v12: float
+
+      i1_v13: float
+
+      i1_v14: float
+
+      i1_v15: float
+
+      i1_v16: float
+
+      i1_v17: float
+
+      i1_v18: float
+
+      i1_v19: float
+
+      i1_v20: float
+
+      i1_v21: float
+
+      i1_dp0: float
+
+      i1_dp1: float
+
+      i1_dp2: float
+
+      i1_dp3: float
+
+      i1_dv0: float
+
+      i1_dv1: float
+
+      i1_dv2: float
+
+      i1_dv3: float
+
+      a0: float
+
+      a1: float
+
+      a2: float
+
+      a3: float
+
+      a4: float
+
+      a5: float
+
+      a6: float
+
+      a7: float
+
+      t0: float
+
+      t1: float'
+    index_digest: 60d9d609a2c9c1dd9b4c6d73b542c87d8f38e4090cd1b767b055c62b5ec9d969
+    sequence_ids:
+    - 43601
+    feature_columns:
+    - i0_p0
+    - i0_p1
+    - i0_p2
+    - i0_p3
+    - i0_p4
+    - i0_p5
+    - i0_p6
+    - i0_p7
+    - i0_p8
+    - i0_p9
+    - i0_p10
+    - i0_p11
+    - i0_p12
+    - i0_p13
+    - i0_p14
+    - i0_p15
+    - i0_p16
+    - i0_p17
+    - i0_p18
+    - i0_p19
+    - i0_p20
+    - i0_p21
+    - i0_v0
+    - i0_v1
+    - i0_v2
+    - i0_v3
+    - i0_v4
+    - i0_v5
+    - i0_v6
+    - i0_v7
+    - i0_v8
+    - i0_v9
+    - i0_v10
+    - i0_v11
+    - i0_v12
+    - i0_v13
+    - i0_v14
+    - i0_v15
+    - i0_v16
+    - i0_v17
+    - i0_v18
+    - i0_v19
+    - i0_v20
+    - i0_v21
+    - i0_dp0
+    - i0_dp1
+    - i0_dp2
+    - i0_dp3
+    - i0_dv0
+    - i0_dv1
+    - i0_dv2
+    - i0_dv3
+    - i1_p0
+    - i1_p1
+    - i1_p2
+    - i1_p3
+    - i1_p4
+    - i1_p5
+    - i1_p6
+    - i1_p7
+    - i1_p8
+    - i1_p9
+    - i1_p10
+    - i1_p11
+    - i1_p12
+    - i1_p13
+    - i1_p14
+    - i1_p15
+    - i1_p16
+    - i1_p17
+    - i1_p18
+    - i1_p19
+    - i1_p20
+    - i1_p21
+    - i1_v0
+    - i1_v1
+    - i1_v2
+    - i1_v3
+    - i1_v4
+    - i1_v5
+    - i1_v6
+    - i1_v7
+    - i1_v8
+    - i1_v9
+    - i1_v10
+    - i1_v11
+    - i1_v12
+    - i1_v13
+    - i1_v14
+    - i1_v15
+    - i1_v16
+    - i1_v17
+    - i1_v18
+    - i1_v19
+    - i1_v20
+    - i1_v21
+    - i1_dp0
+    - i1_dp1
+    - i1_dp2
+    - i1_dp3
+    - i1_dv0
+    - i1_dv1
+    - i1_dv2
+    - i1_dv3
+    - a0
+    - a1
+    - a2
+    - a3
+    - a4
+    - a5
+    - a6
+    - a7
+    max_sequences: null
+    mask: null
+  progress_state:
+    epoch: 2
+    sequences: 1
+    elapsed_seconds: 12.91210054399562
+    total:
+      loss_total: 21313.640295147896
+      elements: 39802
+      grad_norm_max: 2.896968369389249
+      updates: 79
+      clipped_updates: 31
+      metric:
+        weight:
+        - 11222.540679812431
+        - 11297.935846596956
+        mean_y:
+        - 0.4000848047794085
+        - 0.004939901609217338
+        mean_p:
+        - 0.02548756668453721
+        - -0.08833647372926813
+        m2_y:
+        - 10565.752083648968
+        - 12481.02922808468
+        m2_p:
+        - 66.63958254364151
+        - 34.278695688529325
+        cross:
+        - 113.41512627474138
+        - -138.80978643534937
+        blocks_seen: 1
+        selected_rows: 19901
+        nonempty_blocks: 1
+    window:
+      loss_total: 0.0
+      elements: 0
+      grad_norm_max: 0.0
+      updates: 0
+      clipped_updates: 0
+      metric:
+        weight:
+        - 0.0
+        - 0.0
+        mean_y:
+        - 0.0
+        - 0.0
+        mean_p:
+        - 0.0
+        - 0.0
+        m2_y:
+        - 0.0
+        - 0.0
+        m2_p:
+        - 0.0
+        - 0.0
+        cross:
+        - 0.0
+        - 0.0
+        blocks_seen: 0
+        selected_rows: 0
+        nonempty_blocks: 0
+    next_log_batch: null
+  validation_source:
+    path: /home/andrey/Documents/wunder-connectome/data/valid.parquet
+    size: 5615509128
+    mtime_ns: 1793569622304914506
+    schema: 'seq_ix: int32
+
+      step_in_seq: int32
+
+      need_prediction: bool
+
+      is_scored: bool
+
+      i0_p0: float
+
+      i0_p1: float
+
+      i0_p2: float
+
+      i0_p3: float
+
+      i0_p4: float
+
+      i0_p5: float
+
+      i0_p6: float
+
+      i0_p7: float
+
+      i0_p8: float
+
+      i0_p9: float
+
+      i0_p10: float
+
+      i0_p11: float
+
+      i0_p12: float
+
+      i0_p13: float
+
+      i0_p14: float
+
+      i0_p15: float
+
+      i0_p16: float
+
+      i0_p17: float
+
+      i0_p18: float
+
+      i0_p19: float
+
+      i0_p20: float
+
+      i0_p21: float
+
+      i0_v0: float
+
+      i0_v1: float
+
+      i0_v2: float
+
+      i0_v3: float
+
+      i0_v4: float
+
+      i0_v5: float
+
+      i0_v6: float
+
+      i0_v7: float
+
+      i0_v8: float
+
+      i0_v9: float
+
+      i0_v10: float
+
+      i0_v11: float
+
+      i0_v12: float
+
+      i0_v13: float
+
+      i0_v14: float
+
+      i0_v15: float
+
+      i0_v16: float
+
+      i0_v17: float
+
+      i0_v18: float
+
+      i0_v19: float
+
+      i0_v20: float
+
+      i0_v21: float
+
+      i0_dp0: float
+
+      i0_dp1: float
+
+      i0_dp2: float
+
+      i0_dp3: float
+
+      i0_dv0: float
+
+      i0_dv1: float
+
+      i0_dv2: float
+
+      i0_dv3: float
+
+      i1_p0: float
+
+      i1_p1: float
+
+      i1_p2: float
+
+      i1_p3: float
+
+      i1_p4: float
+
+      i1_p5: float
+
+      i1_p6: float
+
+      i1_p7: float
+
+      i1_p8: float
+
+      i1_p9: float
+
+      i1_p10: float
+
+      i1_p11: float
+
+      i1_p12: float
+
+      i1_p13: float
+
+      i1_p14: float
+
+      i1_p15: float
+
+      i1_p16: float
+
+      i1_p17: float
+
+      i1_p18: float
+
+      i1_p19: float
+
+      i1_p20: float
+
+      i1_p21: float
+
+      i1_v0: float
+
+      i1_v1: float
+
+      i1_v2: float
+
+      i1_v3: float
+
+      i1_v4: float
+
+      i1_v5: float
+
+      i1_v6: float
+
+      i1_v7: float
+
+      i1_v8: float
+
+      i1_v9: float
+
+      i1_v10: float
+
+      i1_v11: float
+
+      i1_v12: float
+
+      i1_v13: float
+
+      i1_v14: float
+
+      i1_v15: float
+
+      i1_v16: float
+
+      i1_v17: float
+
+      i1_v18: float
+
+      i1_v19: float
+
+      i1_v20: float
+
+      i1_v21: float
+
+      i1_dp0: float
+
+      i1_dp1: float
+
+      i1_dp2: float
+
+      i1_dp3: float
+
+      i1_dv0: float
+
+      i1_dv1: float
+
+      i1_dv2: float
+
+      i1_dv3: float
+
+      a0: float
+
+      a1: float
+
+      a2: float
+
+      a3: float
+
+      a4: float
+
+      a5: float
+
+      a6: float
+
+      a7: float
+
+      t0: float
+
+      t1: float'
+    index_digest: 367cf349e333679f410c7cc1d3b164e8e515d42849539e5413c935557f68c679
+    sequence_ids:
+    - 6746551
+    feature_columns:
+    - i0_p0
+    - i0_p1
+    - i0_p2
+    - i0_p3
+    - i0_p4
+    - i0_p5
+    - i0_p6
+    - i0_p7
+    - i0_p8
+    - i0_p9
+    - i0_p10
+    - i0_p11
+    - i0_p12
+    - i0_p13
+    - i0_p14
+    - i0_p15
+    - i0_p16
+    - i0_p17
+    - i0_p18
+    - i0_p19
+    - i0_p20
+    - i0_p21
+    - i0_v0
+    - i0_v1
+    - i0_v2
+    - i0_v3
+    - i0_v4
+    - i0_v5
+    - i0_v6
+    - i0_v7
+    - i0_v8
+    - i0_v9
+    - i0_v10
+    - i0_v11
+    - i0_v12
+    - i0_v13
+    - i0_v14
+    - i0_v15
+    - i0_v16
+    - i0_v17
+    - i0_v18
+    - i0_v19
+    - i0_v20
+    - i0_v21
+    - i0_dp0
+    - i0_dp1
+    - i0_dp2
+    - i0_dp3
+    - i0_dv0
+    - i0_dv1
+    - i0_dv2
+    - i0_dv3
+    - i1_p0
+    - i1_p1
+    - i1_p2
+    - i1_p3
+    - i1_p4
+    - i1_p5
+    - i1_p6
+    - i1_p7
+    - i1_p8
+    - i1_p9
+    - i1_p10
+    - i1_p11
+    - i1_p12
+    - i1_p13
+    - i1_p14
+    - i1_p15
+    - i1_p16
+    - i1_p17
+    - i1_p18
+    - i1_p19
+    - i1_p20
+    - i1_p21
+    - i1_v0
+    - i1_v1
+    - i1_v2
+    - i1_v3
+    - i1_v4
+    - i1_v5
+    - i1_v6
+    - i1_v7
+    - i1_v8
+    - i1_v9
+    - i1_v10
+    - i1_v11
+    - i1_v12
+    - i1_v13
+    - i1_v14
+    - i1_v15
+    - i1_v16
+    - i1_v17
+    - i1_v18
+    - i1_v19
+    - i1_v20
+    - i1_v21
+    - i1_dp0
+    - i1_dp1
+    - i1_dp2
+    - i1_dp3
+    - i1_dv0
+    - i1_dv1
+    - i1_dv2
+    - i1_dv3
+    - a0
+    - a1
+    - a2
+    - a3
+    - a4
+    - a5
+    - a6
+    - a7
+    max_sequences: null
+    mask: null
+  validation_seq_ids: []
+  validation_sample_seed: 42
+  history:
+  - epoch: 1
+    training_mse: 0.560978256076504
+    validation:
+      t0: 0.059780144666642505
+      t1: 0.3152460370345059
+      weighted_pearson: 0.1875130908505742
+      blocks: 1
+      blocks_with_scored_rows: 1
+      selected_rows: 146
+      effective_scored_rows: 146
+      metric_clip:
+      - -2.0
+      - 2.0
+      metric_specification: global_wp
+      aggregation: mean of two target-wise global clipped Weighted Pearson correlations
+        over all masked rows
+      split: valid
+      scoring_policy: official
+      max_sequences: null
+      artifact: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-epoch-resume-20261105/epoch-1/batch-0000000001
+      elapsed_seconds: 1.5523133099995903
+      rows_seen: 20000
+      scope: full
+      epoch: 1
+      train_batches_seen: 1
+      validation_seq_ids:
+      - 6746551
+      validation_sample_batches: 1
+      duration_seconds: 1.5523133099995903
+    optimizer_steps: 79
+  - epoch: 2
+    training_mse: 0.5354916912503868
+    validation:
+      t0: 0.03471909790959883
+      t1: 0.2364779330320665
+      weighted_pearson: 0.13559851547083265
+      blocks: 1
+      blocks_with_scored_rows: 1
+      selected_rows: 146
+      effective_scored_rows: 146
+      metric_clip:
+      - -2.0
+      - 2.0
+      metric_specification: global_wp
+      aggregation: mean of two target-wise global clipped Weighted Pearson correlations
+        over all masked rows
+      split: valid
+      scoring_policy: official
+      max_sequences: null
+      artifact: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/continued/batch-0000000002
+      elapsed_seconds: 0.49779265099641634
+      rows_seen: 20000
+      scope: full
+      epoch: 2
+      train_batches_seen: 2
+      validation_seq_ids:
+      - 6746551
+      validation_sample_batches: 1
+      duration_seconds: 0.49779265099641634
+    optimizer_steps: 158
+  validation_history: []
+  best_score: 0.1875130908505742
+  best_epoch: 1
+  format_version: 3
+  continuation_mode: restore_optimizer
+validation: null
+full_validation:
+  t0: 0.03471909790959883
+  t1: 0.2364779330320665
+  weighted_pearson: 0.13559851547083265
+  blocks: 1
+  blocks_with_scored_rows: 1
+  selected_rows: 146
+  effective_scored_rows: 146
+  metric_clip:
+  - -2.0
+  - 2.0
+  metric_specification: global_wp
+  aggregation: mean of two target-wise global clipped Weighted Pearson correlations
+    over all masked rows
+  split: valid
+  scoring_policy: official
+  max_sequences: null
+  artifact: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/continued/batch-0000000002
+  elapsed_seconds: 0.49779265099641634
+  rows_seen: 20000
+  scope: full
+  epoch: 2
+  train_batches_seen: 2
+  validation_seq_ids:
+  - 6746551
+  validation_sample_batches: 1
+  duration_seconds: 0.49779265099641634

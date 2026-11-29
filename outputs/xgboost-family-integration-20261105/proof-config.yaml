@@ -1,0 +1,5 @@
+project_root: /home/andrey/Documents/wunder-connectome
+submission_python: /home/andrey/.cache/connectome-boosting-submission-py311/bin/python
+valid: data/valid.parquet
+mask: data/valid_mask.parquet
+seed: 42

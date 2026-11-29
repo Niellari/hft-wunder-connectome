@@ -1,0 +1,58 @@
+{
+  "cpu_passed": 353,
+  "cuda_passed": 3,
+  "collected": 356,
+  "full_coverage": true,
+  "onnx_byte_identical": {
+    "v4": "d1517746c1388816653fc73dd5cf087f732eec5adbb6c41d79c8923489a87072",
+    "v5": "0db27b362d2647bee5fb50b795edd335604461a391aeee816c3c87ebe7256ad4"
+  },
+  "resume": {
+    "passed": true,
+    "before_adamw_steps": [
+      79.0
+    ],
+    "after_adamw_steps": [
+      158.0
+    ],
+    "next_epoch": 3,
+    "history": [
+      1,
+      2
+    ],
+    "checkpoint": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/continued/batch-0000000002",
+    "validation": {
+      "t0": 0.03471909790959883,
+      "t1": 0.2364779330320665,
+      "weighted_pearson": 0.13559851547083265,
+      "blocks": 1,
+      "blocks_with_scored_rows": 1,
+      "selected_rows": 146,
+      "effective_scored_rows": 146,
+      "metric_clip": [
+        -2.0,
+        2.0
+      ],
+      "metric_specification": "global_wp",
+      "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+      "split": "valid",
+      "scoring_policy": "official",
+      "max_sequences": null,
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/continued/batch-0000000002",
+      "elapsed_seconds": 0.49779265099641634,
+      "rows_seen": 20000,
+      "scope": "full",
+      "epoch": 2,
+      "train_batches_seen": 2,
+      "validation_seq_ids": [
+        6746551
+      ],
+      "validation_sample_batches": 1,
+      "duration_seconds": 0.49779265099641634
+    }
+  },
+  "code_sha256": {
+    "src/hft/models/deeplob.py": "91a1f0f20c7d2b03ce4b357d97e6facdf3ce4acf0cc41c273b0840d6c79080a0",
+    "tests/test_deeplob_features.py": "c0b59277923aa2dc2b60bd9560c16d52ac7feb73744993f553e13155203a895a"
+  }
+}

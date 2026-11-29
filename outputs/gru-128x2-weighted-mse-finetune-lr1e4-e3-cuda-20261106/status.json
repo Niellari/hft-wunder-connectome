@@ -1,0 +1,27 @@
+{
+  "pid": 30123,
+  "state": "completed",
+  "phase": "completed",
+  "started_msk": "2026-11-06T16:29:55.972579+03:00",
+  "train_batches": 10607,
+  "valid_batches": 1873,
+  "epochs": 3,
+  "loss": "weighted_mse",
+  "initialization": "epoch_end_checkpoint",
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "updated_msk": "2026-11-06T16:50:01.233772+03:00",
+  "additional_epochs": 2,
+  "optimizer_policy": "restore AdamW and RNG from epoch-end checkpoint; continue low-LR phase from epoch 1 through epoch 3",
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/artifact",
+  "validation_wp": 0.6708784196476322,
+  "verification_wp": 0.6690981501653012,
+  "elapsed_seconds": 1065.2966277019987,
+  "training_completed": true,
+  "best_checkpoint": {
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/checkpoints/batch-0000020480",
+    "mini_wp": 0.7021819782233818,
+    "train_batches": 20480
+  },
+  "best_raw_wp": 0.6696666981372998,
+  "best_calibrated_wp": 0.6691610248889146
+}

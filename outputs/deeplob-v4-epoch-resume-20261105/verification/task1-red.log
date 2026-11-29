@@ -1,0 +1,448 @@
+FFFFFFFFFFFFF.............                                               [100%]
+=================================== FAILURES ===================================
+__________________________ test_epoch_state_roundtrip __________________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c94bb100>
+
+    def test_epoch_state_roundtrip(write_sequences):
+        # Arrange
+        data, _, state = checkpoint_parts(write_sequences)
+>       state = dataclasses.replace(
+            completed_state(data, state), format_version=3, continuation_mode="restore_optimizer"
+        )
+
+tests/test_checkpoints.py:30: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+__________________ test_epoch_state_rejects_mid_epoch_cursor ___________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c74c3e20>
+
+    def test_epoch_state_rejects_mid_epoch_cursor(write_sequences):
+        # Arrange
+        _, _, state = checkpoint_parts(write_sequences)
+    
+        # Act / Assert
+>       with pytest.raises(ValueError, match="epoch"):
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'epoch'
+E         Actual message: 'unsupported training state version'
+
+tests/test_checkpoints.py:46: AssertionError
+_____________________ test_optimizer_rng_payload_roundtrip _____________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c73fc180>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_optimizer_rng_payload_rou0')
+
+    def test_optimizer_rng_payload_roundtrip(write_sequences, tmp_path):
+        # Arrange
+>       model, state, optimizer, payload = epoch_checkpoint_parts(write_sequences)
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:52: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+_______________ test_epoch_payload_rejects_corruption[optimizer] _______________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c74c3f60>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_epoch_payload_rejects_cor0')
+fault = 'optimizer'
+
+    @pytest.mark.parametrize(
+        "fault", ["optimizer", "rng", "names", "shape", "step", "nan", "rng_value"]
+    )
+    def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+        # Arrange
+>       model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:84: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+__________________ test_epoch_payload_rejects_corruption[rng] __________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c73fc0e0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_epoch_payload_rejects_cor1')
+fault = 'rng'
+
+    @pytest.mark.parametrize(
+        "fault", ["optimizer", "rng", "names", "shape", "step", "nan", "rng_value"]
+    )
+    def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+        # Arrange
+>       model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:84: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+_________________ test_epoch_payload_rejects_corruption[names] _________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c73fc900>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_epoch_payload_rejects_cor2')
+fault = 'names'
+
+    @pytest.mark.parametrize(
+        "fault", ["optimizer", "rng", "names", "shape", "step", "nan", "rng_value"]
+    )
+    def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+        # Arrange
+>       model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:84: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+_________________ test_epoch_payload_rejects_corruption[shape] _________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c73fc9a0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_epoch_payload_rejects_cor3')
+fault = 'shape'
+
+    @pytest.mark.parametrize(
+        "fault", ["optimizer", "rng", "names", "shape", "step", "nan", "rng_value"]
+    )
+    def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+        # Arrange
+>       model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:84: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+_________________ test_epoch_payload_rejects_corruption[step] __________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c73fcc20>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_epoch_payload_rejects_cor4')
+fault = 'step'
+
+    @pytest.mark.parametrize(
+        "fault", ["optimizer", "rng", "names", "shape", "step", "nan", "rng_value"]
+    )
+    def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+        # Arrange
+>       model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:84: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+__________________ test_epoch_payload_rejects_corruption[nan] __________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c73fc540>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_epoch_payload_rejects_cor5')
+fault = 'nan'
+
+    @pytest.mark.parametrize(
+        "fault", ["optimizer", "rng", "names", "shape", "step", "nan", "rng_value"]
+    )
+    def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+        # Arrange
+>       model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:84: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+_______________ test_epoch_payload_rejects_corruption[rng_value] _______________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c73fd260>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_epoch_payload_rejects_cor6')
+fault = 'rng_value'
+
+    @pytest.mark.parametrize(
+        "fault", ["optimizer", "rng", "names", "shape", "step", "nan", "rng_value"]
+    )
+    def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+        # Arrange
+>       model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:84: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+__________________ test_epoch_payload_is_independent_snapshot __________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5c73fd3a0>
+
+    def test_epoch_payload_is_independent_snapshot(write_sequences):
+        # Arrange
+>       model, _, optimizer, payload = epoch_checkpoint_parts(write_sequences)
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:111: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+__________________ test_epoch_payload_allows_unused_parameter __________________
+
+    def test_epoch_payload_allows_unused_parameter():
+        # Arrange
+        network = torch.nn.Linear(3, 2)
+        optimizer = torch.optim.AdamW(network.parameters())
+        network.weight.sum().backward()
+        optimizer.step()
+    
+        # Act
+>       payload = training._capture_resume_payload(network, optimizer, torch.device("cpu"))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'hft.models.training' has no attribute '_capture_resume_payload'
+
+tests/test_checkpoints.py:135: AttributeError
+_____________________ test_epoch_payload_publish_is_atomic _____________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71b5bf6523e0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_epoch_payload_publish_is_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x71b5bff06d90>
+
+    def test_epoch_payload_publish_is_atomic(write_sequences, tmp_path, monkeypatch):
+        # Arrange
+>       model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_checkpoints.py:144: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_checkpoints.py:17: in epoch_checkpoint_parts
+    state = dataclasses.replace(
+../../.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/dataclasses.py:1503: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:20: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = TrainingState(next_epoch=2, next_batch_index=0, next_seq_ix=None, train_batches_seen=1, optimizer_steps=2, training_co...ps': 2}], validation_history=[], best_score=0.3, best_epoch=1, format_version=3, continuation_mode='restore_optimizer')
+
+    def __post_init__(self):
+        from .progress import TrainingProgress
+    
+        try:
+            json.dumps(asdict(self), allow_nan=False)
+            config = TrainingConfig.from_config(self.training_config)
+            if type(self.format_version) is not int or self.format_version != 2:
+>               raise ValueError("unsupported training state version")
+E               ValueError: unsupported training state version
+
+src/hft/models/training.py:145: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_checkpoints.py::test_epoch_state_roundtrip - ValueError: un...
+FAILED tests/test_checkpoints.py::test_epoch_state_rejects_mid_epoch_cursor
+FAILED tests/test_checkpoints.py::test_optimizer_rng_payload_roundtrip - Valu...
+FAILED tests/test_checkpoints.py::test_epoch_payload_rejects_corruption[optimizer]
+FAILED tests/test_checkpoints.py::test_epoch_payload_rejects_corruption[rng]
+FAILED tests/test_checkpoints.py::test_epoch_payload_rejects_corruption[names]
+FAILED tests/test_checkpoints.py::test_epoch_payload_rejects_corruption[shape]
+FAILED tests/test_checkpoints.py::test_epoch_payload_rejects_corruption[step]
+FAILED tests/test_checkpoints.py::test_epoch_payload_rejects_corruption[nan]
+FAILED tests/test_checkpoints.py::test_epoch_payload_rejects_corruption[rng_value]
+FAILED tests/test_checkpoints.py::test_epoch_payload_is_independent_snapshot
+FAILED tests/test_checkpoints.py::test_epoch_payload_allows_unused_parameter
+FAILED tests/test_checkpoints.py::test_epoch_payload_publish_is_atomic - Valu...
+13 failed, 13 passed in 5.12s

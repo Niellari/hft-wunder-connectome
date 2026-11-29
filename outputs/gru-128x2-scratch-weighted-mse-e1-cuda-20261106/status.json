@@ -1,0 +1,17 @@
+{
+  "pid": 20014,
+  "state": "completed",
+  "phase": "completed",
+  "started_msk": "2026-11-06T14:19:00.715272+03:00",
+  "train_batches": 10607,
+  "valid_batches": 1873,
+  "epochs": 1,
+  "loss": "weighted_mse",
+  "initialization": "fresh",
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "updated_msk": "2026-11-06T14:36:22.340682+03:00",
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/artifact",
+  "validation_wp": 0.6289107374332917,
+  "verification_wp": 0.6277778239885587,
+  "elapsed_seconds": 1041.6254975419997
+}

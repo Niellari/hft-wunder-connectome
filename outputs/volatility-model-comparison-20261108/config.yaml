@@ -1,0 +1,12 @@
+valid: data/valid.parquet
+regimes: outputs/volatility-regimes-20261108/valid-regimes.npz
+gru_reference: outputs/gru-v4-hypotheses-20261107
+workers: 4
+torch_threads: 2
+group_size: 4
+chunk_length: 512
+models:
+  deeplob_v5: outputs/deeplob-v5-weighted-mse-full-e6-cuda-20261106/artifact
+  deeplob_v6: outputs/deeplob-v6-weighted-mse-full-e1-cuda-20261106/artifact
+  xgb_a192: outputs/boosting-v1-a192-2048x1024-cuda-20261105/artifact
+  xgb_micro4: outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/artifact

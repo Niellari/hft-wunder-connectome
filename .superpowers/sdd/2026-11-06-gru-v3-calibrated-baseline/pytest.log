@@ -1,0 +1,45 @@
+
+==================================== ERRORS ====================================
+___________________ ERROR collecting tests/test_boosting.py ____________________
+import file mismatch:
+imported module 'test_boosting' has this __file__ attribute:
+  /home/andrey/Documents/wunder-connectome/outputs/commit-batch-20261106/initial/tests/test_boosting.py
+which is not the same as the test file we want to collect:
+  /home/andrey/Documents/wunder-connectome/tests/test_boosting.py
+HINT: remove __pycache__ / .pyc files and/or use a unique basename for your test file modules
+________________ ERROR collecting tests/test_deeplob_compile.py ________________
+import file mismatch:
+imported module 'test_deeplob_compile' has this __file__ attribute:
+  /home/andrey/Documents/wunder-connectome/outputs/commit-batch-20261106/initial/tests/test_deeplob_compile.py
+which is not the same as the test file we want to collect:
+  /home/andrey/Documents/wunder-connectome/tests/test_deeplob_compile.py
+HINT: remove __pycache__ / .pyc files and/or use a unique basename for your test file modules
+________________ ERROR collecting tests/test_deeplob_export.py _________________
+import file mismatch:
+imported module 'test_deeplob_export' has this __file__ attribute:
+  /home/andrey/Documents/wunder-connectome/outputs/commit-batch-20261106/initial/tests/test_deeplob_export.py
+which is not the same as the test file we want to collect:
+  /home/andrey/Documents/wunder-connectome/tests/test_deeplob_export.py
+HINT: remove __pycache__ / .pyc files and/or use a unique basename for your test file modules
+__________________ ERROR collecting tests/test_deeplob_v6.py ___________________
+import file mismatch:
+imported module 'test_deeplob_v6' has this __file__ attribute:
+  /home/andrey/Documents/wunder-connectome/outputs/commit-batch-20261106/initial/tests/test_deeplob_v6.py
+which is not the same as the test file we want to collect:
+  /home/andrey/Documents/wunder-connectome/tests/test_deeplob_v6.py
+HINT: remove __pycache__ / .pyc files and/or use a unique basename for your test file modules
+___________________ ERROR collecting tests/test_training.py ____________________
+import file mismatch:
+imported module 'test_training' has this __file__ attribute:
+  /home/andrey/Documents/wunder-connectome/outputs/commit-batch-20261106/initial/tests/test_training.py
+which is not the same as the test file we want to collect:
+  /home/andrey/Documents/wunder-connectome/tests/test_training.py
+HINT: remove __pycache__ / .pyc files and/or use a unique basename for your test file modules
+=========================== short test summary info ============================
+ERROR tests/test_boosting.py
+ERROR tests/test_deeplob_compile.py
+ERROR tests/test_deeplob_export.py
+ERROR tests/test_deeplob_v6.py
+ERROR tests/test_training.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 5 errors during collection !!!!!!!!!!!!!!!!!!!!
+5 errors in 3.88s

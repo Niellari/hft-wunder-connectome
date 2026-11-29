@@ -1,0 +1,9 @@
+{
+  "state": "running",
+  "phase": "training",
+  "pid": 138171,
+  "started_msk": "2026-11-05T02:41:04.342720+03:00",
+  "updated_msk": "2026-11-05T02:41:07.376603+03:00",
+  "train_batches": 10607,
+  "valid_batches": 1873
+}

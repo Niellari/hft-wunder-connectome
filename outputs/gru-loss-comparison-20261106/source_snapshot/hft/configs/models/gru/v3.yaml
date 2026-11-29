@@ -1,0 +1,7 @@
+defaults:
+  - /models/base@_here_
+  - _self_
+
+_target_: hft.models.gru.PretrainedGRUModel
+input_size: 112
+source: wnn_connectome_starterpack/baseline/baseline.onnx

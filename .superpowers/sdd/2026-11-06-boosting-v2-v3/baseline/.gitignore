@@ -1,0 +1,59 @@
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.uv-cache/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Competition datasets and downloaded archives
+/data/**
+!/data/.gitkeep
+/datasets/**
+!/datasets/.gitkeep
+*.pq
+*.parquet
+*.tar.gz
+*.zip
+
+# Model weights and training artifacts
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.joblib
+/artifacts/
+/checkpoints/
+/outputs/
+/runs/
+/wandb/
+/mlruns/
+*.log
+
+# Registered models are explicitly shared with the team through ordinary Git.
+!/model_registry/models/**/weights.pt
+!/model_registry/models/**/submissions/*.zip
+/model_registry/.registry.lock
+/model_registry/.register-*/
+
+# Local editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-2930x1024-cuda-20261106/run.py", line 14, in <module>
+    from hft.models import load_model
+  File "/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-2930x1024-cuda-20261106/source_snapshot/hft/__init__.py", line 6, in <module>
+    from .utils import FEATURE_COLUMNS, weighted_pearson
+  File "/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-2930x1024-cuda-20261106/source_snapshot/hft/utils.py", line 7, in <module>
+    import pyarrow.parquet as pq
+  File "/home/andrey/.cache/connectome-boosting-py312/lib/python3.12/site-packages/pyarrow/__init__.py", line 59, in <module>
+    from pyarrow.lib import (BuildInfo, CppBuildInfo, RuntimeInfo, set_timezone_db_path,
+  File "pyarrow/io.pxi", line 33, in init pyarrow.lib
+  File "/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-2930x1024-cuda-20261106/queue.py", line 24, in <module>
+    with (run/'run.log').open('xb') as log:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/andrey/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileExistsError: [Errno 17] File exists: '/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-2930x1024-cuda-20261106/run.log'

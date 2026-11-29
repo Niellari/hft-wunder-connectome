@@ -1,0 +1,15 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/best-mini-artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/submission.zip",
+  "size_bytes": 719455,
+  "isolated_check": true,
+  "max_absolute_error": 2.1457672119140625e-06,
+  "probe_steps": 512,
+  "probe_steps_per_second": 6028.4092318227185,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false,
+  "weights_sha256": "ca7d6a1c11454b03b674e1d183b92346b691b99b6919699f6e08b3f9ef73db90",
+  "local_native_verification_wp": 0.6696666981372998,
+  "calibration": false,
+  "submission_sha256": "f829943a53774716f375c740cfece0e691c7e1548679ceffdee22909904b7766"
+}

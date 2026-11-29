@@ -1,0 +1,127 @@
+{
+  "epochs": [
+    {
+      "epoch": 1,
+      "discovery_wp": 0.6573714183676299,
+      "best_epoch": 1,
+      "cumulative_optimizer_steps": 26228,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 414.75601492500573,
+      "validation_seconds": 21.744070208005724,
+      "group_compute_seconds": 249.89911116902658,
+      "lr_last": 0.0008550283378245137,
+      "peak_cuda_allocated_mib": 463.0546875
+    },
+    {
+      "epoch": 2,
+      "discovery_wp": 0.6634732581815335,
+      "best_epoch": 2,
+      "cumulative_optimizer_steps": 52456,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 402.98317193600815,
+      "validation_seconds": 22.374154855991947,
+      "group_compute_seconds": 236.496263162815,
+      "lr_last": 0.0005050148227882731,
+      "peak_cuda_allocated_mib": 463.0546875
+    },
+    {
+      "epoch": 3,
+      "discovery_wp": 0.6700940863891738,
+      "best_epoch": 3,
+      "cumulative_optimizer_steps": 78684,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 397.91067282500444,
+      "validation_seconds": 23.19231448600476,
+      "group_compute_seconds": 232.28131285005657,
+      "lr_last": 0.00015499262476369427,
+      "peak_cuda_allocated_mib": 463.0546875
+    },
+    {
+      "epoch": 4,
+      "discovery_wp": 0.6722036936752012,
+      "best_epoch": 4,
+      "cumulative_optimizer_steps": 104912,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 401.56891049999103,
+      "validation_seconds": 23.46082462600316,
+      "group_compute_seconds": 235.91704369887884,
+      "lr_last": 1.0000000221934417e-05,
+      "peak_cuda_allocated_mib": 463.0546875
+    },
+    {
+      "epoch": 5,
+      "discovery_wp": 0.6722522159398436,
+      "best_epoch": 5,
+      "cumulative_optimizer_steps": 131140,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 400.7792677980033,
+      "validation_seconds": 22.893434687997797,
+      "group_compute_seconds": 237.18466971704038,
+      "lr_last": 1e-05,
+      "peak_cuda_allocated_mib": 463.0546875
+    },
+    {
+      "epoch": 6,
+      "discovery_wp": 0.6723315124977551,
+      "best_epoch": 6,
+      "cumulative_optimizer_steps": 157368,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 402.82374257800984,
+      "validation_seconds": 23.13660856000206,
+      "group_compute_seconds": 236.7602551021555,
+      "lr_last": 1e-05,
+      "peak_cuda_allocated_mib": 463.0546875
+    },
+    {
+      "epoch": 7,
+      "discovery_wp": 0.6724249505862405,
+      "best_epoch": 7,
+      "cumulative_optimizer_steps": 183596,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 408.02294890600024,
+      "validation_seconds": 23.015360544013674,
+      "group_compute_seconds": 242.57186864485266,
+      "lr_last": 1e-05,
+      "peak_cuda_allocated_mib": 463.0546875
+    },
+    {
+      "epoch": 8,
+      "discovery_wp": 0.6725126160705128,
+      "best_epoch": 8,
+      "cumulative_optimizer_steps": 209824,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 400.97015961598663,
+      "validation_seconds": 23.395437416998902,
+      "group_compute_seconds": 235.61550888391503,
+      "lr_last": 1e-05,
+      "peak_cuda_allocated_mib": 463.0546875
+    },
+    {
+      "epoch": 9,
+      "discovery_wp": 0.6725876938117736,
+      "best_epoch": 9,
+      "cumulative_optimizer_steps": 236052,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 413.82946899699164,
+      "validation_seconds": 23.8561184900027,
+      "group_compute_seconds": 247.25333563906315,
+      "lr_last": 1e-05,
+      "peak_cuda_allocated_mib": 463.0546875
+    },
+    {
+      "epoch": 10,
+      "discovery_wp": 0.6726505890635821,
+      "best_epoch": 10,
+      "cumulative_optimizer_steps": 262280,
+      "epoch_optimizer_steps": 26228,
+      "epoch_wall_seconds": 403.63833111499844,
+      "validation_seconds": 23.10746134100191,
+      "group_compute_seconds": 236.8387226040213,
+      "lr_last": 1e-05,
+      "peak_cuda_allocated_mib": 463.0546875
+    }
+  ],
+  "best_significant": 0.6726505890635821,
+  "bad_epochs": 0,
+  "stop_reason": "maximum_epochs_reached"
+}

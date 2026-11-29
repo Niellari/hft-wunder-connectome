@@ -1,0 +1,113 @@
+{
+  "parity": {
+    "split_control": {
+      "passed": true,
+      "max_absolute_error": 0.0,
+      "all_nine_recurrent_states_compared_every_step": true,
+      "patterns": [
+        "all_zero",
+        "both_instruments_constant_aux_changes",
+        "i0_constant",
+        "i1_constant",
+        "all_random"
+      ]
+    },
+    "spatial_cache": {
+      "passed": true,
+      "max_absolute_error": 1.862645149230957e-08,
+      "all_nine_recurrent_states_compared_every_step": true,
+      "patterns": [
+        "all_zero",
+        "both_instruments_constant_aux_changes",
+        "i0_constant",
+        "i1_constant",
+        "all_random"
+      ]
+    },
+    "cache_i1": {
+      "passed": true,
+      "max_absolute_error": 2.2351741790771484e-08,
+      "all_nine_recurrent_states_compared_every_step": true,
+      "patterns": [
+        "all_zero",
+        "both_instruments_constant_aux_changes",
+        "i0_constant",
+        "i1_constant",
+        "all_random"
+      ]
+    },
+    "cache_i1_dispatch": {
+      "passed": true,
+      "max_absolute_error": 0.0,
+      "all_nine_recurrent_states_compared_every_step": true,
+      "patterns": [
+        "all_zero",
+        "both_instruments_constant_aux_changes",
+        "i0_constant",
+        "i1_constant",
+        "all_random"
+      ],
+      "cache_hit_session_calls": 765,
+      "full_session_calls": 515
+    }
+  },
+  "branch_execution_profiles": {
+    "repeated": {
+      "events": 128,
+      "operators": {
+        "Gather": 128,
+        "Split": 256,
+        "Reshape": 516,
+        "Gemm": 258,
+        "Conv": 1536,
+        "ReorderOutput": 896,
+        "Concat": 1280,
+        "ReorderInput": 896,
+        "Greater": 128,
+        "Unsqueeze": 256,
+        "Equal": 256,
+        "And": 256,
+        "Cast": 512,
+        "ReduceMin": 256,
+        "FusedConv": 6,
+        "If": 256,
+        "MaxPool": 128,
+        "Squeeze": 256,
+        "Transpose": 256,
+        "LSTM": 128,
+        "Slice": 896,
+        "Identity": 766
+      },
+      "profile_path": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v2-spatial-cache-20261102/profile_repeated_2026-11-02_03-51-20_245.json"
+    },
+    "random": {
+      "events": 128,
+      "operators": {
+        "Gather": 128,
+        "Split": 256,
+        "Reshape": 1024,
+        "Gemm": 512,
+        "Conv": 1536,
+        "ReorderOutput": 896,
+        "Concat": 1280,
+        "ReorderInput": 896,
+        "Greater": 128,
+        "Unsqueeze": 256,
+        "Equal": 256,
+        "And": 256,
+        "Cast": 512,
+        "ReduceMin": 256,
+        "FusedConv": 768,
+        "If": 256,
+        "MaxPool": 128,
+        "Squeeze": 256,
+        "Transpose": 256,
+        "LSTM": 128,
+        "Slice": 896,
+        "Identity": 512
+      },
+      "profile_path": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v2-spatial-cache-20261102/profile_random_2026-11-02_03-51-20_451.json"
+    }
+  },
+  "actual_convolution_skipping_confirmed": true
+}

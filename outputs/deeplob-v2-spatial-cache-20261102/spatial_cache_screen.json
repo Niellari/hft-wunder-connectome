@@ -1,0 +1,7 @@
+{
+  "variant": "spatial_cache",
+  "mode": "screen",
+  "passed": true,
+  "max_absolute_error": 1.4901161193847656e-08,
+  "seconds": 0.11509262799518183
+}

@@ -1,0 +1,22 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-runtime-probe-20261106/artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-runtime-probe-20261106/micro4-b-v3-runtime-probe-300-rounds.zip",
+  "size_bytes": 231777,
+  "isolated_check": true,
+  "max_absolute_error": 3.8743019104003906e-07,
+  "probe_steps": 80000,
+  "probe_steps_per_second": 4836.354333856398,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false,
+  "purpose": "runtime-only probe, NOT model quality evaluation",
+  "synthetic_targets": true,
+  "target_seed": 20261106,
+  "real_training_targets_used": false,
+  "train_batches": 1,
+  "train_rows": 1024,
+  "rounds": 300,
+  "features": 732,
+  "total_tree_nodes": 26750,
+  "elapsed_seconds": 55.6163143470003,
+  "sha256": "9dd5fdcba1557c97d48491d97ca48c06c2a940f95cfb68178460c81881965074"
+}

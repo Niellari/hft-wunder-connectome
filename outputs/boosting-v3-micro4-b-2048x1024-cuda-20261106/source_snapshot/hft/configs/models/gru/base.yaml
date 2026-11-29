@@ -1,0 +1,8 @@
+defaults:
+  - /models/base@_here_
+  - _self_
+
+_target_: hft.models.gru.GRUModel
+hidden_size: 128
+num_layers: 2
+dropout: 0.0

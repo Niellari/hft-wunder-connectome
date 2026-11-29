@@ -1,0 +1,23 @@
+instance_id: gru-v4-weighted-mse-20261106
+model_ref: models/gru/v4
+author: user
+label: GRU v4 · weighted MSE · без калибровки
+training_commit: null
+evaluation:
+  evaluation_id: local-verification-937-001
+  source: local
+  score: 0.6696666981372998
+  t0: 0.6620628784904391
+  t1: 0.6772705177841605
+  protocol: gru-baseline-verification-937-seed-20261105-global-wp-v1
+  dataset: data/valid.parquet + data/valid_mask.parquet; 937 verification batches;
+    need_prediction AND is_scored; 1781904 scored rows; IDs in reference gru-v3-calibrated-20261106/report.json
+  environment: RTX 3050 Laptop; PyTorch 2.14.1+cu126; CUDA native float32; 4 torch
+    threads; TF32 off
+  timing_scope: evaluation_total
+  measurement_origin: imported_report
+  source_report: /home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/best-mini-calibration-comparison.json
+  note: Raw network, no calibration. Selected by fixed mini-validation 50 batches,
+    low-LR training checkpoint 20480. Repeatedly used validation. Report elapsed_seconds
+    includes fitting calibration and both score variants; not imported as evaluation
+    time. Exported ONNX full validation score and competition time/RAM not measured.

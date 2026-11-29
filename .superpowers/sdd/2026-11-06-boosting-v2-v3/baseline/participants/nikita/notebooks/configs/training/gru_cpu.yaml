@@ -1,0 +1,6 @@
+defaults:
+  - /training/default@_here_
+  - _self_
+
+epochs: 2
+device: cpu

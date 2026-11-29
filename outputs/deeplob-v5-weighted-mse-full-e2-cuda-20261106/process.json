@@ -1,0 +1,13 @@
+{
+  "launcher_pid": 26981,
+  "command": [
+    "/home/andrey/.cache/connectome-tools/uv",
+    "run",
+    "--no-project",
+    "--python",
+    "/home/andrey/.cache/connectome-v4-cuda/bin/python",
+    "python",
+    "-u",
+    "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-weighted-mse-full-e2-cuda-20261106/train.py"
+  ]
+}

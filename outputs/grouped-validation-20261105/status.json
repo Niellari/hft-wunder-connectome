@@ -1,0 +1,6 @@
+{
+  "phase": "complete",
+  "source_hashes_verified": true,
+  "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "torch": "2.14.1+cu126"
+}

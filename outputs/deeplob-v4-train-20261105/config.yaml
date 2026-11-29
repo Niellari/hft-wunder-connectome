@@ -1,0 +1,20 @@
+project_root: /home/andrey/Documents/wunder-connectome
+preset: v4
+train_batches: 32
+valid_batches: 8
+train_sample_seed: 42
+valid_sample_seed: 43
+threads: 2
+training:
+  epochs: 2
+  chunk_length: 256
+  batch_size: 4
+  learning_rate: 0.0003
+  weight_decay: 0.0
+  gradient_clip: 1.0
+  device: cpu
+  seed: 42
+  log_every_sequences: 4
+  validation_every_batches: 0
+  validation_sample_batches: 8
+  validation_sample_seed: 43

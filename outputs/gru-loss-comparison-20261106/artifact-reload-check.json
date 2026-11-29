@@ -1,0 +1,29 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "variant": "mse",
+      "seq_ix": 256678,
+      "scored_rows": 2599,
+      "max_abs_error": 0.0
+    },
+    {
+      "variant": "weighted_mse",
+      "seq_ix": 256678,
+      "scored_rows": 2599,
+      "max_abs_error": 0.0
+    },
+    {
+      "variant": "mixed_50",
+      "seq_ix": 256678,
+      "scored_rows": 2599,
+      "max_abs_error": 0.0
+    },
+    {
+      "variant": "mse_then_weighted",
+      "seq_ix": 256678,
+      "scored_rows": 2599,
+      "max_abs_error": 0.0
+    }
+  ]
+}

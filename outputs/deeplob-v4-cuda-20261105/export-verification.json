@@ -1,0 +1,11 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-cuda-20261105/smoke-artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-cuda-20261105/smoke-submission.zip",
+  "size_bytes": 348840,
+  "isolated_check": true,
+  "max_absolute_error": 5.21540641784668e-08,
+  "probe_steps": 512,
+  "probe_steps_per_second": 3743.7361974138335,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false
+}

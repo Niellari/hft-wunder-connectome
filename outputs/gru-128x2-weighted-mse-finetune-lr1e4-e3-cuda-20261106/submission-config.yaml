@@ -1,0 +1,4 @@
+project_root: /home/andrey/Documents/wunder-connectome
+outputs:
+  artifact: /home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/best-mini-artifact
+  submission: /home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/submission.zip

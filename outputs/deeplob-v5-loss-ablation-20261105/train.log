@@ -1,0 +1,166 @@
+loss self-tests passed
+{"updated": "2026-11-05T06:24:50+0300", "pid": 242284, "phase": "loading", "variant": "mse"}
+{"updated": "2026-11-05T06:25:02+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 32, "total": 1024, "seconds": 12.194812077999813}
+{"updated": "2026-11-05T06:25:11+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 64, "total": 1024, "seconds": 20.82004718999815}
+{"updated": "2026-11-05T06:25:16+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 96, "total": 1024, "seconds": 25.826434627000708}
+{"updated": "2026-11-05T06:25:23+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 128, "total": 1024, "seconds": 32.7140896130004}
+{"updated": "2026-11-05T06:25:30+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 160, "total": 1024, "seconds": 39.70275441699778}
+{"updated": "2026-11-05T06:25:38+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 192, "total": 1024, "seconds": 47.44438476299547}
+{"updated": "2026-11-05T06:25:46+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 224, "total": 1024, "seconds": 55.38039000199933}
+{"updated": "2026-11-05T06:25:59+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 256, "total": 1024, "seconds": 68.79965353399894}
+{"updated": "2026-11-05T06:26:12+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 288, "total": 1024, "seconds": 82.22303653199924}
+{"updated": "2026-11-05T06:26:26+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 320, "total": 1024, "seconds": 95.66322139099793}
+{"updated": "2026-11-05T06:26:39+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 352, "total": 1024, "seconds": 109.09912148399599}
+{"updated": "2026-11-05T06:26:53+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 384, "total": 1024, "seconds": 122.51870519499789}
+{"updated": "2026-11-05T06:27:06+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 416, "total": 1024, "seconds": 135.91549919299723}
+{"updated": "2026-11-05T06:27:19+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 448, "total": 1024, "seconds": 149.32773738299875}
+{"updated": "2026-11-05T06:27:33+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 480, "total": 1024, "seconds": 162.73685014199873}
+{"updated": "2026-11-05T06:27:46+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 512, "total": 1024, "seconds": 176.1712733029999}
+{"updated": "2026-11-05T06:28:00+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 544, "total": 1024, "seconds": 189.6430412990012}
+{"updated": "2026-11-05T06:28:13+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 576, "total": 1024, "seconds": 203.06886881899845}
+{"updated": "2026-11-05T06:28:27+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 608, "total": 1024, "seconds": 216.4760635720013}
+{"updated": "2026-11-05T06:28:41+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 640, "total": 1024, "seconds": 230.83812341900193}
+{"updated": "2026-11-05T06:28:51+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 672, "total": 1024, "seconds": 240.408578898001}
+{"updated": "2026-11-05T06:29:00+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 704, "total": 1024, "seconds": 249.97254356299527}
+{"updated": "2026-11-05T06:29:10+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 736, "total": 1024, "seconds": 259.63267965499836}
+{"updated": "2026-11-05T06:29:23+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 768, "total": 1024, "seconds": 273.31060413399973}
+{"updated": "2026-11-05T06:29:38+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 800, "total": 1024, "seconds": 287.4262856810019}
+{"updated": "2026-11-05T06:29:52+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 832, "total": 1024, "seconds": 301.6093887390016}
+{"updated": "2026-11-05T06:30:06+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 864, "total": 1024, "seconds": 315.7471392829975}
+{"updated": "2026-11-05T06:30:20+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 896, "total": 1024, "seconds": 329.9604249059994}
+{"updated": "2026-11-05T06:30:34+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 928, "total": 1024, "seconds": 344.14286772899504}
+{"updated": "2026-11-05T06:30:49+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 960, "total": 1024, "seconds": 358.4421799990014}
+{"updated": "2026-11-05T06:31:03+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 992, "total": 1024, "seconds": 372.6342830239955}
+{"updated": "2026-11-05T06:31:17+0300", "pid": 242284, "phase": "training", "variant": "mse", "done": 1024, "total": 1024, "seconds": 386.7655407209968}
+{"updated": "2026-11-05T06:31:18+0300", "pid": 242284, "phase": "selection_validation", "variant": "mse"}
+{"updated": "2026-11-05T06:32:02+0300", "pid": 242284, "phase": "loading", "variant": "weighted_mse"}
+{"updated": "2026-11-05T06:32:14+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 32, "total": 1024, "seconds": 12.183535372998449}
+{"updated": "2026-11-05T06:32:24+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 64, "total": 1024, "seconds": 22.096495703000983}
+{"updated": "2026-11-05T06:32:32+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 96, "total": 1024, "seconds": 29.796034935003263}
+{"updated": "2026-11-05T06:32:43+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 128, "total": 1024, "seconds": 41.00210650599911}
+{"updated": "2026-11-05T06:32:50+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 160, "total": 1024, "seconds": 48.10961901400151}
+{"updated": "2026-11-05T06:33:02+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 192, "total": 1024, "seconds": 59.5956090710024}
+{"updated": "2026-11-05T06:33:11+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 224, "total": 1024, "seconds": 69.43724487900181}
+{"updated": "2026-11-05T06:33:21+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 256, "total": 1024, "seconds": 79.40187328899628}
+{"updated": "2026-11-05T06:33:31+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 288, "total": 1024, "seconds": 89.08291007200023}
+{"updated": "2026-11-05T06:33:39+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 320, "total": 1024, "seconds": 97.13740004900319}
+{"updated": "2026-11-05T06:33:50+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 352, "total": 1024, "seconds": 108.1332579459995}
+{"updated": "2026-11-05T06:33:58+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 384, "total": 1024, "seconds": 115.70783686399955}
+{"updated": "2026-11-05T06:34:09+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 416, "total": 1024, "seconds": 126.62985658500111}
+{"updated": "2026-11-05T06:34:19+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 448, "total": 1024, "seconds": 136.62933314900147}
+{"updated": "2026-11-05T06:34:28+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 480, "total": 1024, "seconds": 146.2815442639985}
+{"updated": "2026-11-05T06:34:39+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 512, "total": 1024, "seconds": 156.87812758499786}
+{"updated": "2026-11-05T06:34:49+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 544, "total": 1024, "seconds": 166.75445548399875}
+{"updated": "2026-11-05T06:35:03+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 576, "total": 1024, "seconds": 181.0388452679981}
+{"updated": "2026-11-05T06:35:17+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 608, "total": 1024, "seconds": 195.3169177029995}
+{"updated": "2026-11-05T06:35:32+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 640, "total": 1024, "seconds": 209.70924325099622}
+{"updated": "2026-11-05T06:35:46+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 672, "total": 1024, "seconds": 223.86848357699637}
+{"updated": "2026-11-05T06:36:01+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 704, "total": 1024, "seconds": 238.64240789299947}
+{"updated": "2026-11-05T06:36:15+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 736, "total": 1024, "seconds": 252.93327300099918}
+{"updated": "2026-11-05T06:36:29+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 768, "total": 1024, "seconds": 267.21600587500143}
+{"updated": "2026-11-05T06:36:43+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 800, "total": 1024, "seconds": 281.2548884170028}
+{"updated": "2026-11-05T06:36:57+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 832, "total": 1024, "seconds": 295.4956978019982}
+{"updated": "2026-11-05T06:37:12+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 864, "total": 1024, "seconds": 309.64645941599883}
+{"updated": "2026-11-05T06:37:26+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 896, "total": 1024, "seconds": 323.9389886470017}
+{"updated": "2026-11-05T06:37:40+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 928, "total": 1024, "seconds": 338.1958394309986}
+{"updated": "2026-11-05T06:37:54+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 960, "total": 1024, "seconds": 352.4121640700032}
+{"updated": "2026-11-05T06:38:09+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 992, "total": 1024, "seconds": 366.5996958129981}
+{"updated": "2026-11-05T06:38:23+0300", "pid": 242284, "phase": "training", "variant": "weighted_mse", "done": 1024, "total": 1024, "seconds": 380.8632387969992}
+{"updated": "2026-11-05T06:38:23+0300", "pid": 242284, "phase": "selection_validation", "variant": "weighted_mse"}
+{"updated": "2026-11-05T06:39:06+0300", "pid": 242284, "phase": "loading", "variant": "mse_corr_0_1"}
+{"updated": "2026-11-05T06:39:17+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 32, "total": 1024, "seconds": 10.937786257003609}
+{"updated": "2026-11-05T06:39:24+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 64, "total": 1024, "seconds": 18.501430458003597}
+{"updated": "2026-11-05T06:39:38+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 96, "total": 1024, "seconds": 32.637606201999006}
+{"updated": "2026-11-05T06:39:53+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 128, "total": 1024, "seconds": 46.9999780299986}
+{"updated": "2026-11-05T06:40:07+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 160, "total": 1024, "seconds": 61.16791656100395}
+{"updated": "2026-11-05T06:40:21+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 192, "total": 1024, "seconds": 75.39563258999988}
+{"updated": "2026-11-05T06:40:35+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 224, "total": 1024, "seconds": 89.53132667599857}
+{"updated": "2026-11-05T06:40:49+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 256, "total": 1024, "seconds": 103.80378014899907}
+{"updated": "2026-11-05T06:41:04+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 288, "total": 1024, "seconds": 117.93161139600124}
+{"updated": "2026-11-05T06:41:18+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 320, "total": 1024, "seconds": 132.19662792600138}
+{"updated": "2026-11-05T06:41:32+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 352, "total": 1024, "seconds": 146.33372378499917}
+{"updated": "2026-11-05T06:41:46+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 384, "total": 1024, "seconds": 160.6501178510007}
+{"updated": "2026-11-05T06:42:00+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 416, "total": 1024, "seconds": 174.84300128599716}
+{"updated": "2026-11-05T06:42:15+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 448, "total": 1024, "seconds": 189.20311662599852}
+{"updated": "2026-11-05T06:42:29+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 480, "total": 1024, "seconds": 203.34422036300384}
+{"updated": "2026-11-05T06:42:43+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 512, "total": 1024, "seconds": 217.71850748499855}
+{"updated": "2026-11-05T06:42:57+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 544, "total": 1024, "seconds": 231.80645521800034}
+{"updated": "2026-11-05T06:43:12+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 576, "total": 1024, "seconds": 246.1834648829972}
+{"updated": "2026-11-05T06:43:26+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 608, "total": 1024, "seconds": 260.30858158200135}
+{"updated": "2026-11-05T06:43:40+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 640, "total": 1024, "seconds": 274.6833897079996}
+{"updated": "2026-11-05T06:43:54+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 672, "total": 1024, "seconds": 288.83868814000016}
+{"updated": "2026-11-05T06:44:09+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 704, "total": 1024, "seconds": 303.15903405000427}
+{"updated": "2026-11-05T06:44:23+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 736, "total": 1024, "seconds": 317.27483429900167}
+{"updated": "2026-11-05T06:44:37+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 768, "total": 1024, "seconds": 331.6640176590008}
+{"updated": "2026-11-05T06:44:51+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 800, "total": 1024, "seconds": 345.8372145050016}
+{"updated": "2026-11-05T06:45:06+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 832, "total": 1024, "seconds": 360.19399694800086}
+{"updated": "2026-11-05T06:45:20+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 864, "total": 1024, "seconds": 374.34915838800225}
+{"updated": "2026-11-05T06:45:35+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 896, "total": 1024, "seconds": 388.90299529599724}
+{"updated": "2026-11-05T06:45:49+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 928, "total": 1024, "seconds": 403.0416184610003}
+{"updated": "2026-11-05T06:46:03+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 960, "total": 1024, "seconds": 417.39344453700323}
+{"updated": "2026-11-05T06:46:17+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 992, "total": 1024, "seconds": 431.5840016580041}
+{"updated": "2026-11-05T06:46:32+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_1", "done": 1024, "total": 1024, "seconds": 445.90847713100084}
+{"updated": "2026-11-05T06:46:32+0300", "pid": 242284, "phase": "selection_validation", "variant": "mse_corr_0_1"}
+{"updated": "2026-11-05T06:47:15+0300", "pid": 242284, "phase": "loading", "variant": "mse_corr_0_5"}
+{"updated": "2026-11-05T06:47:27+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 32, "total": 1024, "seconds": 12.052357827997184}
+{"updated": "2026-11-05T06:47:36+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 64, "total": 1024, "seconds": 21.308358128997497}
+{"updated": "2026-11-05T06:47:46+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 96, "total": 1024, "seconds": 31.164011998000205}
+{"updated": "2026-11-05T06:47:54+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 128, "total": 1024, "seconds": 38.95051542500005}
+{"updated": "2026-11-05T06:48:08+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 160, "total": 1024, "seconds": 53.15952124800242}
+{"updated": "2026-11-05T06:48:23+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 192, "total": 1024, "seconds": 67.67966733600042}
+{"updated": "2026-11-05T06:48:37+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 224, "total": 1024, "seconds": 81.952781082}
+{"updated": "2026-11-05T06:48:52+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 256, "total": 1024, "seconds": 96.51606144599646}
+{"updated": "2026-11-05T06:49:06+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 288, "total": 1024, "seconds": 110.78900734800118}
+{"updated": "2026-11-05T06:49:21+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 320, "total": 1024, "seconds": 125.51399965699966}
+{"updated": "2026-11-05T06:49:35+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 352, "total": 1024, "seconds": 139.80689371700282}
+{"updated": "2026-11-05T06:49:49+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 384, "total": 1024, "seconds": 154.15715920199727}
+{"updated": "2026-11-05T06:50:03+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 416, "total": 1024, "seconds": 168.28002444100275}
+{"updated": "2026-11-05T06:50:18+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 448, "total": 1024, "seconds": 182.81492009599606}
+{"updated": "2026-11-05T06:50:32+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 480, "total": 1024, "seconds": 197.01096790500014}
+{"updated": "2026-11-05T06:50:46+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 512, "total": 1024, "seconds": 211.36302364100266}
+{"updated": "2026-11-05T06:51:01+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 544, "total": 1024, "seconds": 225.55889988900162}
+{"updated": "2026-11-05T06:51:15+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 576, "total": 1024, "seconds": 240.0531384240021}
+{"updated": "2026-11-05T06:51:29+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 608, "total": 1024, "seconds": 254.22748450299696}
+{"updated": "2026-11-05T06:51:44+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 640, "total": 1024, "seconds": 268.7003666349992}
+{"updated": "2026-11-05T06:51:58+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 672, "total": 1024, "seconds": 282.91396621499734}
+{"updated": "2026-11-05T06:52:12+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 704, "total": 1024, "seconds": 297.17583958400064}
+{"updated": "2026-11-05T06:52:26+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 736, "total": 1024, "seconds": 311.3714945269967}
+{"updated": "2026-11-05T06:52:41+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 768, "total": 1024, "seconds": 325.67337445700105}
+{"updated": "2026-11-05T06:52:55+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 800, "total": 1024, "seconds": 339.80549712399807}
+{"updated": "2026-11-05T06:53:09+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 832, "total": 1024, "seconds": 354.01678237300075}
+{"updated": "2026-11-05T06:53:23+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 864, "total": 1024, "seconds": 368.0170136029992}
+{"updated": "2026-11-05T06:53:37+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 896, "total": 1024, "seconds": 382.33114160800324}
+{"updated": "2026-11-05T06:53:51+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 928, "total": 1024, "seconds": 396.3971994780004}
+{"updated": "2026-11-05T06:54:06+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 960, "total": 1024, "seconds": 410.5086801389989}
+{"updated": "2026-11-05T06:54:19+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 992, "total": 1024, "seconds": 424.34923937299754}
+{"updated": "2026-11-05T06:54:34+0300", "pid": 242284, "phase": "training", "variant": "mse_corr_0_5", "done": 1024, "total": 1024, "seconds": 438.54812229899835}
+{"updated": "2026-11-05T06:54:34+0300", "pid": 242284, "phase": "selection_validation", "variant": "mse_corr_0_5"}
+{"updated": "2026-11-05T06:55:27+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 0, "total": 1873}
+{"updated": "2026-11-05T06:55:47+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 100, "total": 1873}
+{"updated": "2026-11-05T06:56:08+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 200, "total": 1873}
+{"updated": "2026-11-05T06:56:27+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 300, "total": 1873}
+{"updated": "2026-11-05T06:56:47+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 400, "total": 1873}
+{"updated": "2026-11-05T06:57:07+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 500, "total": 1873}
+{"updated": "2026-11-05T06:57:25+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 600, "total": 1873}
+{"updated": "2026-11-05T06:57:43+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 700, "total": 1873}
+{"updated": "2026-11-05T06:58:01+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 800, "total": 1873}
+{"updated": "2026-11-05T06:58:19+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 900, "total": 1873}
+{"updated": "2026-11-05T06:58:36+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 1000, "total": 1873}
+{"updated": "2026-11-05T06:59:05+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 1100, "total": 1873}
+{"updated": "2026-11-05T06:59:33+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 1200, "total": 1873}
+{"updated": "2026-11-05T07:00:02+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 1300, "total": 1873}
+{"updated": "2026-11-05T07:00:31+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 1400, "total": 1873}
+{"updated": "2026-11-05T07:01:00+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 1500, "total": 1873}
+{"updated": "2026-11-05T07:01:29+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 1600, "total": 1873}
+{"updated": "2026-11-05T07:01:57+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 1700, "total": 1873}
+{"updated": "2026-11-05T07:02:26+0300", "pid": 242284, "phase": "full_validation", "variant": "mse", "done": 1800, "total": 1873}
+{"updated": "2026-11-05T07:02:53+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 0, "total": 1873}
+{"updated": "2026-11-05T07:03:22+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 100, "total": 1873}
+{"updated": "2026-11-05T07:03:51+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 200, "total": 1873}
+{"updated": "2026-11-05T07:04:20+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 300, "total": 1873}
+{"updated": "2026-11-05T07:04:49+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 400, "total": 1873}
+{"updated": "2026-11-05T07:05:18+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 500, "total": 1873}
+{"updated": "2026-11-05T07:05:46+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 600, "total": 1873}
+{"updated": "2026-11-05T07:06:15+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 700, "total": 1873}
+{"updated": "2026-11-05T07:06:44+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 800, "total": 1873}
+{"updated": "2026-11-05T07:07:13+0300", "pid": 242284, "phase": "full_validation", "variant": "weighted_mse", "done": 900, "total": 1873}

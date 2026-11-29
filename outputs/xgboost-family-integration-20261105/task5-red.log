@@ -1,0 +1,40 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_____________ test_boosting_onnx_vector_leaves_and_thresholds[cpu] _____________
+
+write_sequences = <function write_sequences.<locals>.write at 0x70319ad9c220>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-9/test_boosting_onnx_vector_leav0')
+device = 'cpu'
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    @pytest.mark.parametrize('device',['cpu','cuda'])
+    def test_boosting_onnx_vector_leaves_and_thresholds(write_sequences,tmp_path,device):
+        # Arrange
+        import onnxruntime as ort
+        from hft.data import SequenceDataset
+        from hft.models.boosting import BoostingTrainingConfig
+>       from hft.submission.export import export_boosting
+E       ImportError: cannot import name 'export_boosting' from 'hft.submission.export' (/home/andrey/Documents/wunder-connectome/src/hft/submission/export.py)
+
+tests/test_boosting.py:536: ImportError
+____________ test_boosting_onnx_vector_leaves_and_thresholds[cuda] _____________
+
+write_sequences = <function write_sequences.<locals>.write at 0x703174b371a0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-9/test_boosting_onnx_vector_leav1')
+device = 'cuda'
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    @pytest.mark.parametrize('device',['cpu','cuda'])
+    def test_boosting_onnx_vector_leaves_and_thresholds(write_sequences,tmp_path,device):
+        # Arrange
+        import onnxruntime as ort
+        from hft.data import SequenceDataset
+        from hft.models.boosting import BoostingTrainingConfig
+>       from hft.submission.export import export_boosting
+E       ImportError: cannot import name 'export_boosting' from 'hft.submission.export' (/home/andrey/Documents/wunder-connectome/src/hft/submission/export.py)
+
+tests/test_boosting.py:536: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_boosting_onnx_vector_leaves_and_thresholds[cpu]
+FAILED tests/test_boosting.py::test_boosting_onnx_vector_leaves_and_thresholds[cuda]
+2 failed, 42 deselected in 1.05s

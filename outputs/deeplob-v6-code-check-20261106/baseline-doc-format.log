@@ -1,0 +1,32 @@
+unformatted: File would be reformatted
+   --> outputs/deeplob-v6-code-check-20261106/baseline/model_workflows.md:169:62
+    |
+168 | model = DeepLOBModel()
+    - model.fit(train_data, val_data=valid_data, training=training,
+    -           checkpoint_dir=checkpoint_dir)
+169 + model.fit(train_data, val_data=valid_data, training=training, checkpoint_dir=checkpoint_dir)
+170 | model.save(artifact_path)
+--------------------------------------------------------------------------------
+432 | model = instantiate(cfg.model)
+    - model.fit(train, val_data=valid, training=settings,
+    -           checkpoint_dir=project_root / "checkpoints/run-1")
+433 + model.fit(
+434 +     train, val_data=valid, training=settings, checkpoint_dir=project_root / "checkpoints/run-1"
+435 + )
+436 |
+    - checkpoint = (project_root / "checkpoints/run-1"
+    -               / f"batch-{len(train.sequence_ids):010d}")
+437 + checkpoint = project_root / "checkpoints/run-1" / f"batch-{len(train.sequence_ids):010d}"
+438 | model = load_model(checkpoint)
+    - model.fit(train, val_data=valid, training=replace(settings, epochs=2),
+    -           checkpoint_dir=project_root / "checkpoints/run-2")
+439 + model.fit(
+440 +     train,
+441 +     val_data=valid,
+442 +     training=replace(settings, epochs=2),
+443 +     checkpoint_dir=project_root / "checkpoints/run-2",
+444 + )
+445 | model.save(project_root / "artifacts/after-two-epochs")
+    |
+
+1 file would be reformatted

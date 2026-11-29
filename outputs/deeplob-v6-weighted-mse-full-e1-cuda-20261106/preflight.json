@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "model": "deeplob/v6",
+  "loss": "weighted_mse",
+  "train_batches": 1,
+  "validation_batches": 1,
+  "cuda": true,
+  "checkpoint_loaded": true,
+  "optimizer_rng_saved": true,
+  "artifact_loaded": true,
+  "submission": {
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v6-weighted-mse-full-e1-cuda-20261106/smoke/artifact",
+    "output": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v6-weighted-mse-full-e1-cuda-20261106/smoke/submission.zip",
+    "size_bytes": 368236,
+    "isolated_check": true,
+    "max_absolute_error": 3.725290298461914e-08,
+    "probe_steps": 512,
+    "probe_steps_per_second": 5470.845017437492,
+    "full_test_runtime_verified": false,
+    "target_linux_verified": false
+  }
+}

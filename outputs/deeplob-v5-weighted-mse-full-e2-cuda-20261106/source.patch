@@ -1,0 +1,1161 @@
+diff --git a/src/hft/configs/models/deeplob/base.yaml b/src/hft/configs/models/deeplob/base.yaml
+index 1fffede..c6d0a0c 100644
+--- a/src/hft/configs/models/deeplob/base.yaml
++++ b/src/hft/configs/models/deeplob/base.yaml
+@@ -20,3 +20,10 @@ grouped_instruments: false # true | false; independent weights in groups=2.
+ extra_feature_names: []
+ extra_hidden_size: 32
+ extra_output_size: 16
++
++# CUDA training of complete feature chunks: off | compile | compile_cuda_graphs.
++feature_compile: compile
++
++# Add a zero-initialized MLP correction from the representation before LSTM.
++use_fast_head: false
++fast_head_hidden_size: 32
+diff --git a/src/hft/models/__init__.py b/src/hft/models/__init__.py
+index d58d96e..035bd66 100644
+--- a/src/hft/models/__init__.py
++++ b/src/hft/models/__init__.py
+@@ -1,5 +1,6 @@
+ from .artifacts import load_model
+ from .base import BaseModel, BasePredictor, PredictionBatch, PyTorchModel
++from .boosting import BoostingTrainingConfig, XGBoostModel
+ from .deeplob import DeepLOBModel
+ from .gru import GRUModel
+ from .training import TrainingConfig
+@@ -12,5 +13,7 @@ __all__ = [
+     "GRUModel",
+     "DeepLOBModel",
+     "TrainingConfig",
++    "BoostingTrainingConfig",
++    "XGBoostModel",
+     "load_model",
+ ]
+diff --git a/src/hft/models/artifacts.py b/src/hft/models/artifacts.py
+index 3023a97..8dcfe11 100644
+--- a/src/hft/models/artifacts.py
++++ b/src/hft/models/artifacts.py
+@@ -1,4 +1,4 @@
+-"""Atomic two-file artifacts for registered PyTorch models."""
++"""Atomic two-file model artifacts and the shared model registry."""
+ 
+ import json
+ import pickle
+@@ -7,18 +7,19 @@ from collections.abc import Mapping
+ from contextlib import contextmanager
+ from copy import deepcopy
+ from dataclasses import asdict
++from math import isfinite
+ from pathlib import Path
+ 
+ import torch
+ from omegaconf import OmegaConf
+ 
+ from hft.models import training
+-from hft.models.base import PyTorchModel
++from hft.models.base import BaseModel, PyTorchModel
+ from hft.utils import TARGET_COLUMNS
+ 
+ 
+ def save_model(
+-    model: PyTorchModel,
++    model: BaseModel,
+     path: Path,
+     *,
+     training_state: training.TrainingState | None = None,
+@@ -30,7 +31,7 @@ def save_model(
+     """Publishes current/best tensors and one metadata dictionary atomically.
+ 
+     Args:
+-        model: Registered PyTorch model holding the current weights.
++        model: Model holding native boosting weights or registered PyTorch tensors.
+         path: New or empty output directory.
+         training_state: Completed-batch position for continuation, if any.
+         best_weights: Previous best epoch-end weights for continuation.
+@@ -42,6 +43,12 @@ def save_model(
+         FileExistsError: The directory contains an existing artifact.
+         ValueError: The model type, state or best weights are inconsistent.
+     """
++    from .boosting import XGBoostModel
++
++    if isinstance(model, XGBoostModel):
++        if any(value is not None for value in (training_state, best_weights, resume_payload)):
++            raise ValueError("boosting does not accept PyTorch checkpoint state")
++        return _save_boosting(model, path)
+     if PyTorchModel.registry.get(model.model_kind) is not type(model):
+         raise ValueError("model kind must identify its registered class")
+     if training_state is not None:
+@@ -99,12 +106,16 @@ def save_model(
+         temporary.rename(path)
+ 
+ 
+-def load_model(path: Path) -> PyTorchModel:
++def load_model(path: Path) -> BaseModel:
+     """Loads the current format and its fixed external feature schema."""
+     path = Path(path).resolve()
+     if not (path / "metadata.yaml").exists():
+         raise ValueError("unsupported artifact layout: metadata.yaml is required")
+     metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
++    if isinstance(metadata, dict) and (
++        metadata.get("kind") == "boosting" or metadata.get("format_version") == 5
++    ):
++        return _load_boosting(path, metadata)
+     if (
+         not isinstance(metadata, dict)
+         or type(metadata.get("format_version")) is not int
+@@ -507,8 +518,10 @@ def read_registry(root: Path) -> list[dict]:
+                     raise ValueError("submission family mismatch")
+                 if not any(s["submission_id"] == primary for s in registry["submissions"]):
+                     raise ValueError("primary submission is missing from registry")
+-            elif artifact_type == "pytorch":
+-                weights = _registry_file(path / "weights.pt")
++            elif artifact_type in {"pytorch", "xgboost"}:
++                if (artifact_type == "xgboost") != (metadata.get("kind") == "boosting"):
++                    raise ValueError("registry artifact type does not match model kind")
++                weights = _registry_file(path / _artifact_weights(metadata))
+                 weights_hash, weights_bytes = _registry_hash(weights), weights.stat().st_size
+             else:
+                 raise ValueError("unsupported registry artifact type")
+@@ -556,9 +569,11 @@ def read_registry(root: Path) -> list[dict]:
+                         raise ValueError("unknown submission ID")
+             if not evaluations:
+                 raise ValueError("registered models require an evaluation")
+-            if artifact_type == "pytorch":
++            if artifact_type in {"pytorch", "xgboost"}:
+                 loaded = load_model(path)
+-                if not all(torch.isfinite(v).all() for v in loaded.network.state_dict().values()):
++                if artifact_type == "pytorch" and not all(
++                    torch.isfinite(v).all() for v in loaded.network.state_dict().values()
++                ):
+                     raise ValueError("nonfinite model weights")
+         except (KeyError, TypeError, AttributeError) as error:
+             raise ValueError(f"invalid registry metadata: {path.name}") from error
+@@ -577,7 +592,7 @@ def register_model(
+     label: str | None = None,
+     training_commit: str | None = None,
+ ) -> dict:
+-    """Copies a PyTorch artifact or complete deployment ZIP with an initial evaluation."""
++    """Copies a native model artifact or complete deployment ZIP with an initial evaluation."""
+     import shutil
+ 
+     root, source = Path(root).absolute(), Path(source).absolute()
+@@ -595,12 +610,15 @@ def register_model(
+     target = _registry_model_dir(root, instance_id)
+     _registry_text(author, "author")
+     _registry_text(label or instance_id, "label")
+-    for name in ("weights.pt", "metadata.yaml"):
+-        _registry_file(source / name)
++    _registry_file(source / "metadata.yaml")
+     metadata = OmegaConf.to_container(OmegaConf.load(source / "metadata.yaml"), resolve=True)
++    weight_name = _artifact_weights(metadata)
++    _registry_file(source / weight_name)
+     metadata.pop("registry", None)
+     loaded = load_model(source)
+-    if not all(torch.isfinite(v).all() for v in loaded.network.state_dict().values()):
++    if isinstance(loaded, PyTorchModel) and not all(
++        torch.isfinite(v).all() for v in loaded.network.state_dict().values()
++    ):
+         raise ValueError("nonfinite model weights")
+     _registry_preset(model_ref, metadata["kind"])
+     initial = _registry_evaluation(evaluation, default_author=author)
+@@ -614,8 +632,9 @@ def register_model(
+         model_ref=model_ref,
+         registered_at=_registry_now(),
+         training_commit=training_commit,
+-        weights_sha256=_registry_hash(source / "weights.pt"),
+-        weights_bytes=(source / "weights.pt").stat().st_size,
++        weights_sha256=_registry_hash(source / weight_name),
++        weights_bytes=(source / weight_name).stat().st_size,
++        artifact_type="xgboost" if metadata["kind"] == "boosting" else "pytorch",
+         source_metadata_sha256=_registry_hash(source / "metadata.yaml"),
+         artifact_sha256=_registry_core_hash(metadata),
+         submissions=[],
+@@ -660,9 +679,9 @@ def register_model(
+         with tempfile.TemporaryDirectory(dir=root, prefix=".register-") as staging:
+             temporary = Path(staging) / "artifact"
+             temporary.mkdir()
+-            shutil.copyfile(source / "weights.pt", temporary / "weights.pt")
++            shutil.copyfile(source / weight_name, temporary / weight_name)
+             OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
+-            if _registry_hash(temporary / "weights.pt") != registry["weights_sha256"]:
++            if _registry_hash(temporary / weight_name) != registry["weights_sha256"]:
+                 raise ValueError("source weights changed while copying")
+             load_model(temporary)
+             temporary.rename(target)
+@@ -822,9 +841,9 @@ def validate_report_artifact(root: Path, instance_id: str, source: Path) -> None
+     if record is None:
+         raise ValueError(f"unknown model instance: {instance_id}")
+     try:
+-        weights = _registry_file(source / "weights.pt")
+         metadata_path = _registry_file(source / "metadata.yaml")
+         metadata = OmegaConf.to_container(OmegaConf.load(metadata_path), resolve=True)
++        weights = _registry_file(source / _artifact_weights(metadata))
+         matches = (
+             _registry_hash(weights) == record["registry"]["weights_sha256"]
+             and _registry_core_hash(metadata) == record["registry"]["artifact_sha256"]
+@@ -882,6 +901,23 @@ def _registry_submission_info(source: Path) -> dict:
+                     input="hidden", output="next_hidden", shape=[layers, 1, hidden], dtype="float32"
+                 )
+             ]
++        elif version == 5 and deployment.get("kind") == "boosting":
++            from .boosting import A192FeatureState, _schema_hash
++
++            kind = "boosting"
++            names = deployment.get("feature_names")
++            if (
++                width != 112
++                or deployment.get("feature_columns") != list(FEATURE_COLUMNS)
++                or deployment.get("engine") != "xgboost_onnx"
++                or not isinstance(names, list)
++                or _schema_hash(names)
++                != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
++                or deployment.get("feature_schema_sha256") != _schema_hash(names)
++            ):
++                raise ValueError("invalid boosting deployment schema")
++            A192FeatureState(names)
++            specs = []
+         elif version in {3, 4} and deployment.get("kind") == "deeplob":
+             kind = "deeplob"
+             if width != 112 or deployment.get("feature_columns") != list(FEATURE_COLUMNS):
+@@ -896,6 +932,27 @@ def _registry_submission_info(source: Path) -> dict:
+             raise ValueError("unsupported deployment format")
+         graph = onnx.load_model_from_string(model_bytes)
+         onnx.checker.check_model(graph)
++        if kind == "boosting":
++            from onnx import AttributeProto, numpy_helper
++
++            for node in graph.graph.node:
++                for attribute in node.attribute:
++                    if attribute.type == AttributeProto.FLOAT:
++                        values = [attribute.f]
++                    elif attribute.type == AttributeProto.FLOATS:
++                        values = attribute.floats
++                    elif attribute.type == AttributeProto.TENSOR:
++                        values = numpy_helper.to_array(attribute.t).flat
++                    elif attribute.type == AttributeProto.TENSORS:
++                        values = (
++                            v
++                            for tensor in attribute.tensors
++                            for v in numpy_helper.to_array(tensor).flat
++                        )
++                    else:
++                        continue
++                    if not all(isfinite(float(value)) for value in values):
++                        raise ValueError("boosting ONNX attributes must be finite")
+         options = ort.SessionOptions()
+         options.intra_op_num_threads = 1
+         options.inter_op_num_threads = 1
+@@ -909,7 +966,9 @@ def _registry_submission_info(source: Path) -> dict:
+             *(s["output"] for s in specs),
+         }:
+             raise ValueError("ONNX input/output names do not match deployment")
+-        if inputs["features"].shape != [1, 1, width] or outputs["prediction"].shape != [1, 1, 2]:
++        if inputs["features"].shape != (
++            ["N", 192] if kind == "boosting" else [1, 1, width]
++        ) or outputs["prediction"].shape != (["N", 2] if kind == "boosting" else [1, 1, 2]):
+             raise ValueError("ONNX feature or prediction shape does not match deployment")
+         if (
+             inputs["features"].type != "tensor(float)"
+@@ -1068,3 +1127,128 @@ def _register_submission_model(
+             OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
+             temporary.rename(target)
+     return metadata
++
++
++def _artifact_weights(metadata: dict) -> str:
++    """Resolve only known artifact layouts, never arbitrary metadata paths."""
++    if metadata.get("kind") == "boosting":
++        if (
++            metadata.get("format_version") != 5
++            or metadata.get("engine") != "xgboost"
++            or metadata.get("weights") != "weights.json"
++        ):
++            raise ValueError("invalid boosting artifact layout")
++        return "weights.json"
++    if metadata.get("format_version") not in (3, 4) or metadata.get("weights") != "weights.pt":
++        raise ValueError("invalid PyTorch artifact layout")
++    return "weights.pt"
++
++
++def _validate_boosting_metadata(metadata):
++    from hft.utils import FEATURE_COLUMNS
++
++    from .boosting import XGBoostModel, _schema_hash
++
++    try:
++        _artifact_weights(metadata)
++        json.dumps(metadata, allow_nan=False)
++        if metadata["target_columns"] != list(TARGET_COLUMNS) or metadata["input_schema"] != {
++            "input_size": 112,
++            "feature_columns": list(FEATURE_COLUMNS),
++        }:
++            raise ValueError("invalid boosting input/target schema")
++        model = XGBoostModel(**metadata["architecture"])
++        if metadata["feature_schema_sha256"] != _schema_hash(model.feature_names):
++            raise ValueError("invalid internal feature schema hash")
++        total, best = metadata["trained_rounds"], metadata["best_round"]
++        if type(total) is not int or type(best) is not int or not 1 <= best <= total:
++            raise ValueError("invalid boosting round counts")
++        if not isinstance(metadata["history"], list) or len(metadata["history"]) != total:
++            raise ValueError("invalid boosting history")
++        return model
++    except (KeyError, TypeError, OverflowError) as error:
++        raise ValueError("invalid boosting artifact metadata") from error
++
++
++def _save_boosting(model, path):
++    from .boosting import _schema_hash
++
++    if not model.fitted or model.booster is None:
++        raise ValueError("fit or load boosting before saving")
++    path = Path(path).resolve()
++    if path.exists() and (not path.is_dir() or any(path.iterdir())):
++        raise FileExistsError(f"artifact already exists: {path}")
++    metadata = dict(
++        format_version=5,
++        kind="boosting",
++        engine="xgboost",
++        weights="weights.json",
++        architecture=model.architecture,
++        input_schema=dict(input_size=112, feature_columns=list(model.feature_columns)),
++        target_columns=list(TARGET_COLUMNS),
++        feature_schema_sha256=_schema_hash(model.feature_names),
++        resolved_config=model.resolved_config,
++        trained_rounds=model.trained_rounds,
++        best_round=model.best_round,
++        history=model.history,
++        training_state=model.training_state,
++        validation=model.validation_report,
++    )
++    _validate_boosting_metadata(metadata)
++    path.parent.mkdir(parents=True, exist_ok=True)
++    with tempfile.TemporaryDirectory(dir=path.parent) as staging:
++        temporary = Path(staging) / "artifact"
++        temporary.mkdir()
++        model.booster.save_model(temporary / "weights.json")
++        OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
++        _load_boosting(temporary, metadata)
++        if path.exists():
++            path.rmdir()
++        temporary.rename(path)
++
++
++def _load_boosting(path, metadata):
++    from .boosting import _native_library
++
++    model = _validate_boosting_metadata(metadata)
++    weights = path / "weights.json"
++    if weights.is_symlink() or weights.resolve().parent != path.resolve():
++        raise ValueError("invalid boosting weight path")
++    xgb = _native_library()
++    try:
++        raw = json.loads(weights.read_text())
++        json.dumps(raw, allow_nan=False)
++        learner = raw["learner"]
++        if learner.get("feature_names") != list(model.feature_names):
++            raise ValueError("native boosting feature schema mismatch")
++        if learner["objective"]["name"] != "reg:squarederror":
++            raise ValueError("unsupported boosting objective")
++        forest = learner["gradient_booster"]
++        if forest["name"] != "gbtree" or any(
++            int(tree["tree_param"]["size_leaf_vector"]) != 2
++            or any(value != 0 for value in tree["split_type"])
++            for tree in forest["model"]["trees"]
++        ):
++            raise ValueError("expected numerical vector-leaf gbtree")
++        base = json.loads(learner["learner_model_param"]["base_score"])
++        if len(base) != 2 or not all(isfinite(float(v)) for v in base):
++            raise ValueError("invalid vector intercept")
++        model.booster = xgb.Booster(params={"device": "cpu", "nthread": 1})
++        model.booster.load_model(weights)
++        if (
++            model.booster.num_features() != 192
++            or model.booster.num_boosted_rounds() != metadata["trained_rounds"]
++            or int(learner["learner_model_param"]["num_target"]) != 2
++        ):
++            raise ValueError("native boosting dimensions/rounds mismatch")
++    except (OSError, KeyError, TypeError, IndexError, xgb.core.XGBoostError) as error:
++        raise ValueError("invalid native boosting weights") from error
++    model.booster.set_param({"device": "cpu", "nthread": 1})
++    model.fitted = model._loaded = True
++    model.best_round = metadata["best_round"]
++    model.trained_rounds = metadata["trained_rounds"]
++    model.history = deepcopy(metadata["history"])
++    model.training_state = deepcopy(metadata["training_state"])
++    model.validation_report = deepcopy(metadata.get("validation"))
++    model.resolved_config = deepcopy(metadata["resolved_config"])
++    return model
+diff --git a/src/hft/models/base.py b/src/hft/models/base.py
+index 3caaff0..28b9a9c 100644
+--- a/src/hft/models/base.py
++++ b/src/hft/models/base.py
+@@ -12,6 +12,7 @@ from hft.data.datasets import SequenceBatch
+ from hft.utils import FEATURE_COLUMNS
+ 
+ if TYPE_CHECKING:
++    from .boosting import BoostingTrainingConfig
+     from .training import BatchTrainingResult, TrainingConfig
+ 
+ 
+@@ -44,7 +45,7 @@ class BaseModel(ABC):
+         train_data: Iterable[SequenceBatch],
+         *,
+         val_data: Iterable[SequenceBatch] | None = None,
+-        training: "TrainingConfig",
++        training: "TrainingConfig | BoostingTrainingConfig",
+         checkpoint_dir: Path | None = None,
+     ) -> Self: ...
+ 
+diff --git a/src/hft/models/deeplob.py b/src/hft/models/deeplob.py
+index a6a710a..738939a 100644
+--- a/src/hft/models/deeplob.py
++++ b/src/hft/models/deeplob.py
+@@ -1,9 +1,12 @@
+ """Causal DeepLOB adaptation for two instruments and auxiliary features."""
+ 
++import logging
+ import math
+ import re
+ from collections.abc import Iterable, Iterator, Sequence
+ from copy import deepcopy
++from pathlib import Path
++from typing import Self
+ 
+ import numpy as np
+ import torch
+@@ -15,6 +18,8 @@ from hft.utils import FEATURE_COLUMNS
+ from .base import BasePredictor, PredictionBatch, PyTorchModel
+ from .training import BatchTrainingResult, TrainingConfig, fit_recurrent_batch
+ 
++_logger = logging.getLogger(__name__)
++
+ 
+ class _IdentityProjection(nn.Linear):
+     """Learnable basis change that also starts as identity after a model reset."""
+@@ -25,6 +30,15 @@ class _IdentityProjection(nn.Linear):
+             nn.init.zeros_(self.bias)
+ 
+ 
++class _ZeroInitializedLinear(nn.Linear):
++    """Start an additive readout at zero, including after a fresh-fit reset."""
++
++    def reset_parameters(self):
++        nn.init.zeros_(self.weight)
++        if self.bias is not None:
++            nn.init.zeros_(self.bias)
++
++
+ class _CausalConv(nn.Module):
+     def __init__(self, channels, kernel_size, negative_slope, groups=1):
+         super().__init__()
+@@ -265,6 +279,80 @@ class _CausalFeatureBranch(nn.Module):
+         return self.mlp(values), state
+ 
+ 
++def _unsafe_cuda_failure(error: Exception) -> bool:
++    """Recognizes device faults even when wrapped by a compiler backend."""
++    pending, seen = [error], set()
++    while pending:
++        current = pending.pop()
++        if not isinstance(current, BaseException) or id(current) in seen:
++            continue
++        seen.add(id(current))
++        if isinstance(current, torch.OutOfMemoryError) or any(
++            token in str(current).lower()
++            for token in (
++                "cuda error",
++                "device-side assert",
++                "illegal memory access",
++                "cuda out of memory",
++                "cudnn_status",
++                "cublas_status",
++            )
++        ):
++            return True
++        pending.extend(
++            (current.__cause__, current.__context__, getattr(current, "inner_exception", None))
++        )
++    return False
++
++
++class _CompiledFeatureChunk:
++    """Owns a lazy compiled pure feature calculation, outside the network tree."""
++
++    def __init__(self, branch: _CausalFeatureBranch, mode: str, shape: tuple[int, int, int]):
++        self.raw = branch._features_chunk
++        self.mode, self.shape = mode, shape
++        self.compiled = None
++        self.disabled = False
++
++    def __call__(
++        self, values: torch.Tensor, state: torch.Tensor
++    ) -> tuple[torch.Tensor, torch.Tensor]:
++        if self.disabled or tuple(values.shape) != self.shape:
++            return self.raw(values, state)
++        first = self.compiled is None
++        try:
++            if first:
++                mode = "reduce-overhead" if self.mode == "compile_cuda_graphs" else "default"
++                self.compiled = torch.compile(self.raw, mode=mode, fullgraph=True, dynamic=False)
++            if self.mode == "compile_cuda_graphs":
++                torch.compiler.cudagraph_mark_step_begin()
++            features, next_state = self.compiled(values, state)
++            if self.mode == "compile_cuda_graphs":
++                # Keep the MLP input and history alive across later graph replays.
++                features, next_state = features.clone(), next_state.clone()
++        except Exception as error:
++            # Backends can raise arbitrary exceptions. Retry only this pure
++            # calculation, never the network forward, backward or optimizer.
++            if _unsafe_cuda_failure(error):
++                raise
++            self.disabled, self.compiled = True, None
++            _logger.warning(
++                "DeepLOB feature_compile requested=%s effective=off: %s: %s",
++                self.mode,
++                type(error).__name__,
++                error,
++            )
++            return self.raw(values, state)
++        if first:
++            _logger.info(
++                "DeepLOB feature_compile requested=%s effective=%s shape=%s",
++                self.mode,
++                self.mode,
++                self.shape,
++            )
++        return features, next_state
++
++
+ class DeepLOBNetwork(nn.Module):
+     """Configurable instrument encoders, joint temporal Inception and a causal LSTM.
+ 
+@@ -289,6 +377,8 @@ class DeepLOBNetwork(nn.Module):
+         extra_feature_names: Sequence[str] = (),
+         extra_hidden_size: int = 32,
+         extra_output_size: int = 16,
++        use_fast_head: bool = False,
++        fast_head_hidden_size: int = 32,
+     ) -> None:
+         super().__init__()
+         for name, value in (
+@@ -297,6 +387,7 @@ class DeepLOBNetwork(nn.Module):
+             ("auxiliary_channels", auxiliary_channels),
+             ("inception_channels", inception_channels),
+             ("hidden_size", hidden_size),
++            ("fast_head_hidden_size", fast_head_hidden_size),
+         ):
+             if type(value) is not int or value <= 0:
+                 raise ValueError(f"{name} must be a positive integer")
+@@ -304,6 +395,8 @@ class DeepLOBNetwork(nn.Module):
+             raise ValueError("DeepLOB requires 112 canonical input features")
+         if type(use_projection) is not bool:
+             raise ValueError("use_projection must be boolean")
++        if type(use_fast_head) is not bool:
++            raise ValueError("use_fast_head must be boolean")
+         for name, value in (
+             ("early_temporal_layers", early_temporal_layers),
+             ("late_temporal_layers", late_temporal_layers),
+@@ -377,6 +470,15 @@ class DeepLOBNetwork(nn.Module):
+             batch_first=True,
+         )
+         self.head = nn.Linear(hidden_size, 2)
++        self.fast_head = (
++            nn.Sequential(
++                nn.Linear(self.lstm.input_size, fast_head_hidden_size),
++                nn.LeakyReLU(negative_slope),
++                _ZeroInitializedLinear(fast_head_hidden_size, 2),
++            )
++            if use_fast_head
++            else None
++        )
+         self._cache_shapes = [shape for branch in self.encoders for shape in branch.state_shapes]
+         self._cache_shapes += [
+             (inception_channels, 2, 1),
+@@ -438,7 +540,10 @@ class DeepLOBNetwork(nn.Module):
+         )
+         if extra_state is not None:
+             next_state += (extra_state,)
+-        return self.head(output), next_state + (h, c)
++        prediction = self.head(output)
++        if self.fast_head is not None:
++            prediction = prediction + self.fast_head(inception)
++        return prediction, next_state + (h, c)
+ 
+ 
+ class DeepLOBPredictor(BasePredictor):
+@@ -493,6 +598,9 @@ class DeepLOBModel(PyTorchModel):
+         extra_feature_names: Sequence[str] = (),
+         extra_hidden_size: int = 32,
+         extra_output_size: int = 16,
++        feature_compile: str = "compile",
++        use_fast_head: bool = False,
++        fast_head_hidden_size: int = 32,
+     ) -> None:
+         if output_size != 2:
+             raise ValueError("Connectome requires two outputs")
+@@ -515,6 +623,8 @@ class DeepLOBModel(PyTorchModel):
+             extra_feature_names=extra_feature_names,
+             extra_hidden_size=extra_hidden_size,
+             extra_output_size=extra_output_size,
++            use_fast_head=use_fast_head,
++            fast_head_hidden_size=fast_head_hidden_size,
+         )
+         if extra_feature_names:
+             architecture.update(
+@@ -522,8 +632,58 @@ class DeepLOBModel(PyTorchModel):
+                 extra_hidden_size=extra_hidden_size,
+                 extra_output_size=extra_output_size,
+             )
++        if use_fast_head:
++            architecture.update(
++                use_fast_head=use_fast_head,
++                fast_head_hidden_size=fast_head_hidden_size,
++            )
+         super().__init__(network, architecture | {"output_size": output_size})
+         self.feature_columns = tuple(FEATURE_COLUMNS)
++        self.feature_compile = feature_compile
++
++    @property
++    def feature_compile(self) -> str:
++        """Returns the runtime mode, retaining eager behavior for old artifacts."""
++        options = self.resolved_config.get("runtime", {})
++        if not isinstance(options, dict):
++            raise ValueError("invalid DeepLOB runtime configuration")
++        value = options.get("feature_compile", "off")
++        if type(value) is not str or value not in {"off", "compile", "compile_cuda_graphs"}:
++            raise ValueError("feature_compile must be off, compile or compile_cuda_graphs")
++        return value
++
++    @feature_compile.setter
++    def feature_compile(self, value: str) -> None:
++        if type(value) is not str or value not in {"off", "compile", "compile_cuda_graphs"}:
++            raise ValueError("feature_compile must be off, compile or compile_cuda_graphs")
++        options = self.resolved_config.get("runtime", {})
++        if not isinstance(options, dict):
++            raise ValueError("invalid DeepLOB runtime configuration")
++        self.resolved_config = {
++            **self.resolved_config,
++            "runtime": {**options, "feature_compile": value},
++        }
++        self._feature_compiler = None
++        self._feature_compile_failed = False
++        self._feature_compile_reported = False
++
++    def fit(
++        self,
++        train_data: Iterable[SequenceBatch],
++        *,
++        val_data: Iterable[SequenceBatch] | None = None,
++        training: TrainingConfig,
++        checkpoint_dir: Path | None = None,
++    ) -> Self:
++        """Starts a fresh compilation session around the shared training loop."""
++        self._feature_compiler = None
++        self._feature_compile_failed = self._feature_compile_reported = False
++        try:
++            return super().fit(
++                train_data, val_data=val_data, training=training, checkpoint_dir=checkpoint_dir
++            )
++        finally:
++            self._feature_compiler = None
+ 
+     def validate_input_schema(
+         self, input_size: int, feature_columns: Sequence[str] | None = None
+@@ -553,11 +713,53 @@ class DeepLOBModel(PyTorchModel):
+         epoch: int = 0,
+     ) -> BatchTrainingResult:
+         """Trains one group using the common causal recurrent chunk recipe."""
+-        return fit_recurrent_batch(
+-            self.network,
+-            batches,
+-            optimizer=optimizer,
+-            training=training,
+-            collect_predictions=collect_predictions,
+-            epoch=epoch,
++        branch = self.network.extra_branch
++        parameter = next(self.network.parameters())
++        mode = self.feature_compile
++        eligible = (
++            mode != "off"
++            and parameter.device.type == "cuda"
++            and branch is not None
++            and training.chunk_length > 1
++            and not self._feature_compile_failed
+         )
++        if not self._feature_compile_reported:
++            _logger.info(
++                "DeepLOB feature_compile requested=%s effective=%s",
++                mode,
++                "pending full chunk" if eligible else "off",
++            )
++            self._feature_compile_reported = True
++        adapter = None
++        if eligible and len(batches) == training.batch_size:
++            key = (
++                id(branch),
++                parameter.device,
++                parameter.dtype,
++                mode,
++                training.batch_size,
++                training.chunk_length,
++            )
++            if self._feature_compiler is None or self._feature_compiler[0] != key:
++                shape = (training.batch_size, training.chunk_length, self.input_size)
++                self._feature_compiler = (key, _CompiledFeatureChunk(branch, mode, shape))
++            adapter = self._feature_compiler[1]
++        previous = vars(branch).get("_features_chunk") if adapter is not None else None
++        if adapter is not None:
++            branch._features_chunk = adapter
++        try:
++            return fit_recurrent_batch(
++                self.network,
++                batches,
++                optimizer=optimizer,
++                training=training,
++                collect_predictions=collect_predictions,
++                epoch=epoch,
++            )
++        finally:
++            if adapter is not None:
++                self._feature_compile_failed = adapter.disabled
++                if previous is None:
++                    del branch._features_chunk
++                else:
++                    branch._features_chunk = previous
+diff --git a/src/hft/models/training.py b/src/hft/models/training.py
+index 3345131..40affb7 100644
+--- a/src/hft/models/training.py
++++ b/src/hft/models/training.py
+@@ -590,7 +590,12 @@ def fit_recurrent_batch(
+     collect_predictions: bool = True,
+     epoch: int = 0,
+ ) -> BatchTrainingResult:
+-    """Trains causal chunks using the network's state lifecycle methods."""
++    """Trains causal chunks, flushing CUDA reporting at the group boundary.
++
++    Returned predictions and statistics are CPU values. CUDA buffers contain
++    detached observations only; loss, clipping and optimizer updates still run
++    on every selected chunk, including their existing finite-value checks.
++    """
+     from .progress import TrainingStatistics
+ 
+     if not batches:
+@@ -600,18 +605,31 @@ def fit_recurrent_batch(
+         if batch.targets is None:
+             raise ValueError("training requires targets")
+     device = next(network.parameters()).device
++    defer_reporting = device.type == "cuda"
+     predictions = (
+         tuple(np.empty(batch.targets.shape, np.float32) for batch in batches)
+-        if collect_predictions
++        if collect_predictions and not defer_reporting
++        else None
++    )
++    cuda_predictions = (
++        torch.empty(
++            (len(batches), len(batches[0].steps), batches[0].targets.shape[-1]),
++            device=device,
++            dtype=torch.float32,
++        )
++        if collect_predictions and defer_reporting
+         else None
+     )
++    deferred_statistics = []
+     statistics = TrainingStatistics()
+     hidden = network.initial_state(len(batches))
+     for start in range(0, len(batches[0].steps), training.chunk_length):
+         stop = min(start + training.chunk_length, len(batches[0].steps))
+         x = torch.from_numpy(np.stack([batch.features[start:stop] for batch in batches])).to(device)
+         output, hidden = network(x, hidden)
+-        if predictions is not None:
++        if cuda_predictions is not None:
++            cuda_predictions[:, start:stop].copy_(output.detach())
++        elif predictions is not None:
+             values = output.detach().cpu().numpy()
+             for prediction, value in zip(predictions, values, strict=True):
+                 prediction[start:stop] = value
+@@ -639,13 +657,25 @@ def fit_recurrent_batch(
+                     float(gradient_norm),
+                 )
+             optimizer.step()
+-            statistics.add_step(
+-                float(loss.detach()),
+-                int(selected.sum()) * 2,
+-                float(gradient_norm),
+-                training.gradient_clip,
+-            )
++            if defer_reporting:
++                deferred_statistics.append((loss.detach(), selected.sum(), gradient_norm.detach()))
++            else:
++                statistics.add_step(
++                    float(loss.detach()),
++                    int(selected.sum()) * 2,
++                    float(gradient_norm),
++                    training.gradient_clip,
++                )
+         hidden = network.detach_state(hidden)
++    if deferred_statistics:
++        losses = torch.stack([value[0] for value in deferred_statistics]).cpu().tolist()
++        counts = torch.stack([value[1] for value in deferred_statistics]).cpu().tolist()
++        norms = torch.stack([value[2] for value in deferred_statistics]).cpu().tolist()
++        # Preserve the original order and precision of Python accumulation.
++        for loss_value, count, norm in zip(losses, counts, norms, strict=True):
++            statistics.add_step(loss_value, count * 2, norm, training.gradient_clip)
++    if cuda_predictions is not None:
++        predictions = tuple(value.copy() for value in cuda_predictions.cpu().numpy())
+     return BatchTrainingResult(predictions, statistics)
+ 
+ 
+diff --git a/src/hft/scripts/workflows.py b/src/hft/scripts/workflows.py
+index f7dbf42..b7d8cb4 100644
+--- a/src/hft/scripts/workflows.py
++++ b/src/hft/scripts/workflows.py
+@@ -16,7 +16,15 @@ from omegaconf import DictConfig, OmegaConf
+ from hft.configuration import resolve_path
+ from hft.data import SequenceDataset
+ from hft.evaluation import evaluate
+-from hft.models import BaseModel, PyTorchModel, TrainingConfig, load_model
++from hft.models import (
++    BaseModel,
++    BoostingTrainingConfig,
++    DeepLOBModel,
++    PyTorchModel,
++    TrainingConfig,
++    XGBoostModel,
++    load_model,
++)
+ 
+ 
+ def write_report(path: Path, report: dict):
+@@ -60,10 +68,15 @@ def train_from_config(cfg: DictConfig) -> Path:
+         and isinstance(owner, type)
+         and issubclass(owner, BaseModel)
+     )
++    runtime_override = None
+     if target is load_model or is_model_loader:
+         if not model_config.get("path"):
+             raise ValueError("model.path is required for artifact loading")
+         model_config.path = str(resolve_path(root, model_config.path))
++        if "feature_compile" in model_config:
++            runtime_override = model_config.pop("feature_compile")
++            if type(runtime_override) is not str:
++                raise ValueError("model.feature_compile must be a string")
+     elif isinstance(target, type) and issubclass(target, PyTorchModel):
+         width = len(train_data.feature_columns)
+         configured = model_config.get("input_size")
+@@ -71,6 +84,10 @@ def train_from_config(cfg: DictConfig) -> Path:
+             raise ValueError("model input_size does not match data feature columns")
+         model_config.input_size = width
+     model = instantiate(model_config)
++    if runtime_override is not None:
++        if not isinstance(model, DeepLOBModel):
++            raise ValueError("model.feature_compile requires DeepLOB")
++        model.feature_compile = runtime_override
+     model.resolved_config = {**model.resolved_config, **OmegaConf.to_container(cfg, resolve=True)}
+     validation_enabled = cfg.data.get("valid") is not None and cfg.data.get(
+         "validation_during_fit", True
+@@ -79,7 +96,11 @@ def train_from_config(cfg: DictConfig) -> Path:
+     model.fit(
+         train_data,
+         val_data=_dataset(cfg, "valid") if validation_enabled else None,
+-        training=TrainingConfig.from_config(cfg.training),
++        training=(
++            BoostingTrainingConfig.from_config(cfg.training)
++            if isinstance(model, XGBoostModel)
++            else TrainingConfig.from_config(cfg.training)
++        ),
+         checkpoint_dir=resolve_path(root, checkpoint_path) if checkpoint_path else None,
+     )
+     model.save(artifact)
+diff --git a/src/hft/submission/builder.py b/src/hft/submission/builder.py
+index 615fffe..2e4e74b 100644
+--- a/src/hft/submission/builder.py
++++ b/src/hft/submission/builder.py
+@@ -10,9 +10,9 @@ import numpy as np
+ from omegaconf import DictConfig
+ 
+ from hft.configuration import resolve_path
+-from hft.models import DeepLOBModel, GRUModel, load_model
++from hft.models import DeepLOBModel, GRUModel, XGBoostModel, load_model
+ 
+-from .export import export_deeplob, export_gru
++from .export import export_boosting, export_deeplob, export_gru
+ 
+ MAX_SUBMISSION_BYTES = 20_000_000
+ 
+@@ -23,19 +23,45 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
+     if output.exists():
+         raise FileExistsError(f"submission already exists: {output}")
+     model = load_model(artifact)
+-    if not isinstance(model, (GRUModel, DeepLOBModel)):
+-        raise ValueError("submission export supports GRU and DeepLOB")
++    if not isinstance(model, (GRUModel, DeepLOBModel, XGBoostModel)):
++        raise ValueError("submission export supports GRU, DeepLOB and XGBoost")
+     output.parent.mkdir(parents=True, exist_ok=True)
+     with tempfile.TemporaryDirectory(dir=output.parent) as staging:
+         root = Path(staging)
+-        exporter = export_deeplob if isinstance(model, DeepLOBModel) else export_gru
++        exporter = (
++            export_boosting
++            if isinstance(model, XGBoostModel)
++            else export_deeplob
++            if isinstance(model, DeepLOBModel)
++            else export_gru
++        )
+         exporter(model, root / "model.onnx")
+-        (root / "solution.py").write_bytes(Path(__file__).with_name("runtime.py").read_bytes())
++        code = Path(__file__).with_name("runtime.py").read_text()
++        if isinstance(model, XGBoostModel):
++            import inspect
++
++            from hft.models.boosting import A192FeatureState
++
++            code = code.replace(
++                "A192FeatureState = None  # __BOOSTING_FEATURE_STATE__",
++                inspect.getsource(A192FeatureState).rstrip(),
++            )
++        (root / "solution.py").write_text(code)
+         metadata = {
+             "input_size": model.input_size,
+             "feature_columns": model.feature_columns,
+         }
+-        if isinstance(model, DeepLOBModel):
++        if isinstance(model, XGBoostModel):
++            from hft.models.boosting import _schema_hash
++
++            metadata.update(
++                format_version=5,
++                kind="boosting",
++                engine="xgboost_onnx",
++                feature_names=list(model.feature_names),
++                feature_schema_sha256=_schema_hash(model.feature_names),
++            )
++        elif isinstance(model, DeepLOBModel):
+             metadata.update(
+                 format_version=4,
+                 kind="deeplob",
+@@ -69,7 +95,9 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
+                 raise ValueError("unexpected archive members")
+             archive.extractall(extracted)
+         states = (
+-            np.random.default_rng(42).normal(0, 0.2, (128, model.input_size)).astype(np.float32)
++            np.random.default_rng(42)
++            .normal(0, 0.2, (20000 if isinstance(model, XGBoostModel) else 128, model.input_size))
++            .astype(np.float32)
+         )
+         np.save(extracted / "probe.npy", states, allow_pickle=False)
+         (extracted / "check.py").write_bytes(
+diff --git a/src/hft/submission/check_runtime.py b/src/hft/submission/check_runtime.py
+index c8ae38f..166d009 100644
+--- a/src/hft/submission/check_runtime.py
++++ b/src/hft/submission/check_runtime.py
+@@ -39,7 +39,7 @@ def main():
+     np.testing.assert_array_equal(repeats[0], repeats[1])
+     half = len(repeats[0]) // 2
+     np.testing.assert_array_equal(repeats[0][:half], repeats[0][half:])
+-    if "hft" in sys.modules:
++    if any(name in sys.modules for name in ("hft", "xgboost", "torch")):
+         raise ValueError("submission unexpectedly imported hft")
+     np.save(root / "actual.npy", repeats[0], allow_pickle=False)
+     (root / "timing.json").write_text(
+diff --git a/src/hft/submission/export.py b/src/hft/submission/export.py
+index 4ee9803..f26aaa0 100644
+--- a/src/hft/submission/export.py
++++ b/src/hft/submission/export.py
+@@ -57,3 +57,109 @@ def export_gru(model: GRUModel, output: Path) -> Path:
+     )
+     onnx.checker.check_model(onnx.load(output))
+     return output
++
++
++def export_boosting(model, output: Path) -> Path:
++    """Export numerical two-target vector-leaf trees without a converter dependency."""
++    import json
++    import math
++
++    from onnx import TensorProto, helper
++
++    from hft.models.boosting import XGBoostModel
++
++    if not isinstance(model, XGBoostModel) or not model.fitted or model.booster is None:
++        raise ValueError("fit or load XGBoost before export")
++    output = Path(output)
++    if output.exists():
++        raise FileExistsError(f"ONNX output already exists: {output}")
++    raw = json.loads(model.booster.save_raw(raw_format="json"))["learner"]
++    booster = raw["gradient_booster"]
++    if booster["name"] != "gbtree" or raw["objective"]["name"] != "reg:squarederror":
++        raise ValueError("only numerical squared-error gbtree export is supported")
++    forest = booster["model"]
++    if not 1 <= model.best_round <= model.trained_rounds:
++        raise ValueError("invalid boosting inference prefix")
++    base = [float(x) for x in json.loads(raw["learner_model_param"]["base_score"])]
++    if len(base) != 2 or not all(math.isfinite(x) for x in base):
++        raise ValueError("invalid vector intercept")
++    keys = [
++        "nodes_treeids",
++        "nodes_nodeids",
++        "nodes_featureids",
++        "nodes_values",
++        "nodes_modes",
++        "nodes_truenodeids",
++        "nodes_falsenodeids",
++        "nodes_missing_value_tracks_true",
++        "target_treeids",
++        "target_nodeids",
++        "target_ids",
++        "target_weights",
++    ]
++    attrs = {name: [] for name in keys}
++    stop = int(forest["iteration_indptr"][model.best_round])
++    for tree_id, tree in enumerate(forest["trees"][:stop]):
++        count = int(tree["tree_param"]["num_nodes"])
++        if (
++            int(tree["tree_param"]["size_leaf_vector"]) != 2
++            or any(tree["split_type"])
++            or len(tree["base_weights"]) != count * 2
++        ):
++            raise ValueError("unsupported vector-leaf tree layout")
++        for node in range(count):
++            left, right = tree["left_children"][node], tree["right_children"][node]
++            leaf = left == -1
++            # Vector-leaf JSON reuses right_children on leaves for a leaf index.
++            if not leaf and not (0 <= left < count and 0 <= right < count):
++                raise ValueError("invalid tree child index")
++            feature = int(tree["split_indices"][node])
++            threshold = 0.0 if leaf else float(tree["split_conditions"][node])
++            if not 0 <= feature < 192 or not math.isfinite(threshold):
++                raise ValueError("invalid tree split")
++            for name, value in dict(
++                nodes_treeids=tree_id,
++                nodes_nodeids=node,
++                nodes_featureids=feature,
++                nodes_values=threshold,
++                nodes_modes="LEAF" if leaf else "BRANCH_LT",
++                nodes_truenodeids=0 if leaf else left,
++                nodes_falsenodeids=0 if leaf else right,
++                nodes_missing_value_tracks_true=int(tree["default_left"][node]),
++            ).items():
++                attrs[name].append(value)
++            if leaf:
++                for target in range(2):
++                    weight = float(tree["base_weights"][node * 2 + target])
++                    if not math.isfinite(weight):
++                        raise ValueError("nonfinite leaf weight")
++                    attrs["target_treeids"].append(tree_id)
++                    attrs["target_nodeids"].append(node)
++                    attrs["target_ids"].append(target)
++                    attrs["target_weights"].append(weight)
++    node = helper.make_node(
++        "TreeEnsembleRegressor",
++        ["features"],
++        ["prediction"],
++        domain="ai.onnx.ml",
++        n_targets=2,
++        base_values=base,
++        aggregate_function="SUM",
++        post_transform="NONE",
++        **attrs,
++    )
++    graph = helper.make_graph(
++        [node],
++        "XGBoostA192",
++        [helper.make_tensor_value_info("features", TensorProto.FLOAT, ["N", 192])],
++        [helper.make_tensor_value_info("prediction", TensorProto.FLOAT, ["N", 2])],
++    )
++    graph_model = helper.make_model(
++        graph,
++        opset_imports=[helper.make_opsetid("", 17), helper.make_opsetid("ai.onnx.ml", 3)],
++        ir_version=9,
++    )
++    onnx.checker.check_model(graph_model)
++    output.parent.mkdir(parents=True, exist_ok=True)
++    onnx.save(graph_model, output)
++    return output
+diff --git a/src/hft/submission/runtime.py b/src/hft/submission/runtime.py
+index 1a512c7..2a973a2 100644
+--- a/src/hft/submission/runtime.py
++++ b/src/hft/submission/runtime.py
+@@ -1,23 +1,44 @@
+ """Copied as solution.py; imports only deployment dependencies."""
+ 
++import hashlib
+ import json
+ from pathlib import Path
+ 
+ import numpy as np
+ import onnxruntime as ort
+ 
++A192FeatureState = None  # __BOOSTING_FEATURE_STATE__
++
+ 
+ class PredictionModel:
+     def __init__(self):
+         root = Path(__file__).resolve().parent
+         metadata = json.loads((root / "deployment.json").read_text(encoding="utf-8"))
+         version = metadata.get("format_version")
+-        if type(version) is not int or version not in (2, 3, 4):
++        if type(version) is not int or version not in (2, 3, 4, 5):
+             raise ValueError("unsupported deployment format")
+         self.input_size = metadata.get("input_size")
+         if type(self.input_size) is not int or self.input_size <= 0:
+             raise ValueError("invalid deployment input size")
+-        if version == 2:
++        self.boosting = version == 5
++        if self.boosting:
++            names = metadata.get("feature_names")
++            if (
++                A192FeatureState is None
++                or metadata.get("kind") != "boosting"
++                or metadata.get("engine") != "xgboost_onnx"
++                or self.input_size != 112
++                or metadata.get("feature_columns") != A192FeatureState.canonical_columns()
++                or not isinstance(names, list)
++                or hashlib.sha256(json.dumps(names, separators=(",", ":")).encode()).hexdigest()
++                != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
++                or metadata.get("feature_schema_sha256")
++                != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
++            ):
++                raise ValueError("invalid boosting deployment schema")
++            self.feature_state = A192FeatureState(names)
++            self.state_specs = []
++        elif version == 2:
+             if any(
+                 type(metadata.get(key)) is not int or metadata[key] <= 0
+                 for key in ("num_layers", "hidden_size")
+@@ -75,9 +96,10 @@ class PredictionModel:
+         if (
+             set(inputs) != {"features", *[s["input"] for s in self.state_specs]}
+             or set(outputs) != {"prediction", *[s["output"] for s in self.state_specs]}
+-            or inputs["features"].shape != [1, 1, self.input_size]
++            or inputs["features"].shape
++            != (["N", 192] if self.boosting else [1, 1, self.input_size])
+             or inputs["features"].type != "tensor(float)"
+-            or outputs["prediction"].shape != [1, 1, 2]
++            or outputs["prediction"].shape != (["N", 2] if self.boosting else [1, 1, 2])
+             or outputs["prediction"].type != "tensor(float)"
+         ):
+             raise ValueError("deployment does not match ONNX interface")
+@@ -166,6 +188,21 @@ class PredictionModel:
+         state = np.asarray(data_point.state, np.float32)
+         if state.shape != (self.input_size,) or not np.isfinite(state).all():
+             raise ValueError(f"expected {self.input_size} finite features")
++        if self.boosting:
++            if new_sequence:
++                self.feature_state.reset()
++            features = self.feature_state.update(state)
++            if data_point.need_prediction:
++                value = np.asarray(
++                    self.session.run(["prediction"], {"features": features[None]})[0][0], np.float32
++                )
++                if value.shape != (2,) or not np.isfinite(value).all():
++                    raise ValueError("invalid boosting prediction")
++                value = value.copy()
++            else:
++                value = None
++            self.current_seq_ix, self.previous_step = seq, step
++            return value
+         if self.bound:
+             value = self._predict_bound(state, new_sequence)
+             self.current_seq_ix, self.previous_step = seq, step

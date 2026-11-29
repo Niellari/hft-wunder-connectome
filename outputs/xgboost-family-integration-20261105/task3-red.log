@@ -1,0 +1,430 @@
+FFFFFFF                                                                  [100%]
+=================================== FAILURES ===================================
+_______________ test_boosting_artifact_roundtrip_and_checkpoint ________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71eed413f880>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_roundtr0')
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    def test_boosting_artifact_roundtrip_and_checkpoint(write_sequences,tmp_path):
+        # Arrange
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+        data=SequenceDataset(write_sequences(ids=(11,),change=varying_columns))
+        model=tiny_model()
+        model.fit(data,training=BoostingTrainingConfig(device='cpu',rounds=3,rows_per_batch=64))
+        path=tmp_path/'artifact'
+        # Act
+>       model.save(path)
+
+tests/test_boosting.py:373: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/models/boosting.py:524: in save
+    save_model(self, path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model = <hft.models.boosting.XGBoostModel object at 0x71eed35039b0>
+path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_roundtr0/artifact')
+training_state = None, best_weights = None, resume_payload = None
+validation_report = None, full_validation_report = None
+
+    def save_model(
+        model: PyTorchModel,
+        path: Path,
+        *,
+        training_state: training.TrainingState | None = None,
+        best_weights: Mapping[str, torch.Tensor] | None = None,
+        resume_payload: Mapping | None = None,
+        validation_report: dict | None = None,
+        full_validation_report: dict | None = None,
+    ) -> None:
+        """Publishes current/best tensors and one metadata dictionary atomically.
+    
+        Args:
+            model: Registered PyTorch model holding the current weights.
+            path: New or empty output directory.
+            training_state: Completed-batch position for continuation, if any.
+            best_weights: Previous best epoch-end weights for continuation.
+            resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+            validation_report: Optional mini-validation report.
+            full_validation_report: Optional epoch-end validation report.
+    
+        Raises:
+            FileExistsError: The directory contains an existing artifact.
+            ValueError: The model type, state or best weights are inconsistent.
+        """
+        if PyTorchModel.registry.get(model.model_kind) is not type(model):
+>           raise ValueError("model kind must identify its registered class")
+E           ValueError: model kind must identify its registered class
+
+src/hft/models/artifacts.py:46: ValueError
+_______________ test_boosting_artifact_rejects_corruption[hash] ________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71eea976a340>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects0')
+fault = 'hash'
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    @pytest.mark.parametrize('fault',['hash','targets','width','rounds','engine','nan'])
+    def test_boosting_artifact_rejects_corruption(write_sequences,tmp_path,fault):
+        # Arrange
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+        model=tiny_model()
+        model.fit(SequenceDataset(write_sequences(ids=(11,),change=varying_columns)),
+                  training=BoostingTrainingConfig(device='cpu',rounds=2,rows_per_batch=32))
+        path=tmp_path/'artifact'
+>       model.save(path)
+
+tests/test_boosting.py:395: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/models/boosting.py:524: in save
+    save_model(self, path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model = <hft.models.boosting.XGBoostModel object at 0x71eeb0594fe0>
+path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects0/artifact')
+training_state = None, best_weights = None, resume_payload = None
+validation_report = None, full_validation_report = None
+
+    def save_model(
+        model: PyTorchModel,
+        path: Path,
+        *,
+        training_state: training.TrainingState | None = None,
+        best_weights: Mapping[str, torch.Tensor] | None = None,
+        resume_payload: Mapping | None = None,
+        validation_report: dict | None = None,
+        full_validation_report: dict | None = None,
+    ) -> None:
+        """Publishes current/best tensors and one metadata dictionary atomically.
+    
+        Args:
+            model: Registered PyTorch model holding the current weights.
+            path: New or empty output directory.
+            training_state: Completed-batch position for continuation, if any.
+            best_weights: Previous best epoch-end weights for continuation.
+            resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+            validation_report: Optional mini-validation report.
+            full_validation_report: Optional epoch-end validation report.
+    
+        Raises:
+            FileExistsError: The directory contains an existing artifact.
+            ValueError: The model type, state or best weights are inconsistent.
+        """
+        if PyTorchModel.registry.get(model.model_kind) is not type(model):
+>           raise ValueError("model kind must identify its registered class")
+E           ValueError: model kind must identify its registered class
+
+src/hft/models/artifacts.py:46: ValueError
+______________ test_boosting_artifact_rejects_corruption[targets] ______________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71eeafd71120>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects1')
+fault = 'targets'
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    @pytest.mark.parametrize('fault',['hash','targets','width','rounds','engine','nan'])
+    def test_boosting_artifact_rejects_corruption(write_sequences,tmp_path,fault):
+        # Arrange
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+        model=tiny_model()
+        model.fit(SequenceDataset(write_sequences(ids=(11,),change=varying_columns)),
+                  training=BoostingTrainingConfig(device='cpu',rounds=2,rows_per_batch=32))
+        path=tmp_path/'artifact'
+>       model.save(path)
+
+tests/test_boosting.py:395: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/models/boosting.py:524: in save
+    save_model(self, path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model = <hft.models.boosting.XGBoostModel object at 0x71eeafe18d10>
+path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects1/artifact')
+training_state = None, best_weights = None, resume_payload = None
+validation_report = None, full_validation_report = None
+
+    def save_model(
+        model: PyTorchModel,
+        path: Path,
+        *,
+        training_state: training.TrainingState | None = None,
+        best_weights: Mapping[str, torch.Tensor] | None = None,
+        resume_payload: Mapping | None = None,
+        validation_report: dict | None = None,
+        full_validation_report: dict | None = None,
+    ) -> None:
+        """Publishes current/best tensors and one metadata dictionary atomically.
+    
+        Args:
+            model: Registered PyTorch model holding the current weights.
+            path: New or empty output directory.
+            training_state: Completed-batch position for continuation, if any.
+            best_weights: Previous best epoch-end weights for continuation.
+            resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+            validation_report: Optional mini-validation report.
+            full_validation_report: Optional epoch-end validation report.
+    
+        Raises:
+            FileExistsError: The directory contains an existing artifact.
+            ValueError: The model type, state or best weights are inconsistent.
+        """
+        if PyTorchModel.registry.get(model.model_kind) is not type(model):
+>           raise ValueError("model kind must identify its registered class")
+E           ValueError: model kind must identify its registered class
+
+src/hft/models/artifacts.py:46: ValueError
+_______________ test_boosting_artifact_rejects_corruption[width] _______________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71eea976a3e0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects2')
+fault = 'width'
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    @pytest.mark.parametrize('fault',['hash','targets','width','rounds','engine','nan'])
+    def test_boosting_artifact_rejects_corruption(write_sequences,tmp_path,fault):
+        # Arrange
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+        model=tiny_model()
+        model.fit(SequenceDataset(write_sequences(ids=(11,),change=varying_columns)),
+                  training=BoostingTrainingConfig(device='cpu',rounds=2,rows_per_batch=32))
+        path=tmp_path/'artifact'
+>       model.save(path)
+
+tests/test_boosting.py:395: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/models/boosting.py:524: in save
+    save_model(self, path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model = <hft.models.boosting.XGBoostModel object at 0x71eeafe7d760>
+path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects2/artifact')
+training_state = None, best_weights = None, resume_payload = None
+validation_report = None, full_validation_report = None
+
+    def save_model(
+        model: PyTorchModel,
+        path: Path,
+        *,
+        training_state: training.TrainingState | None = None,
+        best_weights: Mapping[str, torch.Tensor] | None = None,
+        resume_payload: Mapping | None = None,
+        validation_report: dict | None = None,
+        full_validation_report: dict | None = None,
+    ) -> None:
+        """Publishes current/best tensors and one metadata dictionary atomically.
+    
+        Args:
+            model: Registered PyTorch model holding the current weights.
+            path: New or empty output directory.
+            training_state: Completed-batch position for continuation, if any.
+            best_weights: Previous best epoch-end weights for continuation.
+            resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+            validation_report: Optional mini-validation report.
+            full_validation_report: Optional epoch-end validation report.
+    
+        Raises:
+            FileExistsError: The directory contains an existing artifact.
+            ValueError: The model type, state or best weights are inconsistent.
+        """
+        if PyTorchModel.registry.get(model.model_kind) is not type(model):
+>           raise ValueError("model kind must identify its registered class")
+E           ValueError: model kind must identify its registered class
+
+src/hft/models/artifacts.py:46: ValueError
+______________ test_boosting_artifact_rejects_corruption[rounds] _______________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71eea976a160>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects3')
+fault = 'rounds'
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    @pytest.mark.parametrize('fault',['hash','targets','width','rounds','engine','nan'])
+    def test_boosting_artifact_rejects_corruption(write_sequences,tmp_path,fault):
+        # Arrange
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+        model=tiny_model()
+        model.fit(SequenceDataset(write_sequences(ids=(11,),change=varying_columns)),
+                  training=BoostingTrainingConfig(device='cpu',rounds=2,rows_per_batch=32))
+        path=tmp_path/'artifact'
+>       model.save(path)
+
+tests/test_boosting.py:395: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/models/boosting.py:524: in save
+    save_model(self, path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model = <hft.models.boosting.XGBoostModel object at 0x71eea97710a0>
+path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects3/artifact')
+training_state = None, best_weights = None, resume_payload = None
+validation_report = None, full_validation_report = None
+
+    def save_model(
+        model: PyTorchModel,
+        path: Path,
+        *,
+        training_state: training.TrainingState | None = None,
+        best_weights: Mapping[str, torch.Tensor] | None = None,
+        resume_payload: Mapping | None = None,
+        validation_report: dict | None = None,
+        full_validation_report: dict | None = None,
+    ) -> None:
+        """Publishes current/best tensors and one metadata dictionary atomically.
+    
+        Args:
+            model: Registered PyTorch model holding the current weights.
+            path: New or empty output directory.
+            training_state: Completed-batch position for continuation, if any.
+            best_weights: Previous best epoch-end weights for continuation.
+            resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+            validation_report: Optional mini-validation report.
+            full_validation_report: Optional epoch-end validation report.
+    
+        Raises:
+            FileExistsError: The directory contains an existing artifact.
+            ValueError: The model type, state or best weights are inconsistent.
+        """
+        if PyTorchModel.registry.get(model.model_kind) is not type(model):
+>           raise ValueError("model kind must identify its registered class")
+E           ValueError: model kind must identify its registered class
+
+src/hft/models/artifacts.py:46: ValueError
+______________ test_boosting_artifact_rejects_corruption[engine] _______________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71eea976b100>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects4')
+fault = 'engine'
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    @pytest.mark.parametrize('fault',['hash','targets','width','rounds','engine','nan'])
+    def test_boosting_artifact_rejects_corruption(write_sequences,tmp_path,fault):
+        # Arrange
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+        model=tiny_model()
+        model.fit(SequenceDataset(write_sequences(ids=(11,),change=varying_columns)),
+                  training=BoostingTrainingConfig(device='cpu',rounds=2,rows_per_batch=32))
+        path=tmp_path/'artifact'
+>       model.save(path)
+
+tests/test_boosting.py:395: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/models/boosting.py:524: in save
+    save_model(self, path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model = <hft.models.boosting.XGBoostModel object at 0x71eea973d010>
+path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects4/artifact')
+training_state = None, best_weights = None, resume_payload = None
+validation_report = None, full_validation_report = None
+
+    def save_model(
+        model: PyTorchModel,
+        path: Path,
+        *,
+        training_state: training.TrainingState | None = None,
+        best_weights: Mapping[str, torch.Tensor] | None = None,
+        resume_payload: Mapping | None = None,
+        validation_report: dict | None = None,
+        full_validation_report: dict | None = None,
+    ) -> None:
+        """Publishes current/best tensors and one metadata dictionary atomically.
+    
+        Args:
+            model: Registered PyTorch model holding the current weights.
+            path: New or empty output directory.
+            training_state: Completed-batch position for continuation, if any.
+            best_weights: Previous best epoch-end weights for continuation.
+            resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+            validation_report: Optional mini-validation report.
+            full_validation_report: Optional epoch-end validation report.
+    
+        Raises:
+            FileExistsError: The directory contains an existing artifact.
+            ValueError: The model type, state or best weights are inconsistent.
+        """
+        if PyTorchModel.registry.get(model.model_kind) is not type(model):
+>           raise ValueError("model kind must identify its registered class")
+E           ValueError: model kind must identify its registered class
+
+src/hft/models/artifacts.py:46: ValueError
+________________ test_boosting_artifact_rejects_corruption[nan] ________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x71eea976ab60>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects5')
+fault = 'nan'
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    @pytest.mark.parametrize('fault',['hash','targets','width','rounds','engine','nan'])
+    def test_boosting_artifact_rejects_corruption(write_sequences,tmp_path,fault):
+        # Arrange
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+        model=tiny_model()
+        model.fit(SequenceDataset(write_sequences(ids=(11,),change=varying_columns)),
+                  training=BoostingTrainingConfig(device='cpu',rounds=2,rows_per_batch=32))
+        path=tmp_path/'artifact'
+>       model.save(path)
+
+tests/test_boosting.py:395: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/models/boosting.py:524: in save
+    save_model(self, path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+model = <hft.models.boosting.XGBoostModel object at 0x71eeafe521b0>
+path = PosixPath('/tmp/pytest-of-andrey/pytest-4/test_boosting_artifact_rejects5/artifact')
+training_state = None, best_weights = None, resume_payload = None
+validation_report = None, full_validation_report = None
+
+    def save_model(
+        model: PyTorchModel,
+        path: Path,
+        *,
+        training_state: training.TrainingState | None = None,
+        best_weights: Mapping[str, torch.Tensor] | None = None,
+        resume_payload: Mapping | None = None,
+        validation_report: dict | None = None,
+        full_validation_report: dict | None = None,
+    ) -> None:
+        """Publishes current/best tensors and one metadata dictionary atomically.
+    
+        Args:
+            model: Registered PyTorch model holding the current weights.
+            path: New or empty output directory.
+            training_state: Completed-batch position for continuation, if any.
+            best_weights: Previous best epoch-end weights for continuation.
+            resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+            validation_report: Optional mini-validation report.
+            full_validation_report: Optional epoch-end validation report.
+    
+        Raises:
+            FileExistsError: The directory contains an existing artifact.
+            ValueError: The model type, state or best weights are inconsistent.
+        """
+        if PyTorchModel.registry.get(model.model_kind) is not type(model):
+>           raise ValueError("model kind must identify its registered class")
+E           ValueError: model kind must identify its registered class
+
+src/hft/models/artifacts.py:46: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_boosting_artifact_roundtrip_and_checkpoint
+FAILED tests/test_boosting.py::test_boosting_artifact_rejects_corruption[hash]
+FAILED tests/test_boosting.py::test_boosting_artifact_rejects_corruption[targets]
+FAILED tests/test_boosting.py::test_boosting_artifact_rejects_corruption[width]
+FAILED tests/test_boosting.py::test_boosting_artifact_rejects_corruption[rounds]
+FAILED tests/test_boosting.py::test_boosting_artifact_rejects_corruption[engine]
+FAILED tests/test_boosting.py::test_boosting_artifact_rejects_corruption[nan]
+7 failed, 32 deselected in 6.88s

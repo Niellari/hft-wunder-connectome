@@ -1,0 +1,145 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+_____________ test_epoch_resume_matches_uninterrupted_adamw[False] _____________
+
+write_sequences = <function write_sequences.<locals>.write at 0x723a3f2b8e00>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-23/test_epoch_resume_matches_unin0')
+stochastic = False
+
+    @pytest.mark.parametrize("stochastic", [False, True])
+    def test_epoch_resume_matches_uninterrupted_adamw(write_sequences, tmp_path, stochastic):
+        # Arrange
+        from hft.models import TrainingConfig, load_model
+        from hft.utils import FEATURE_COLUMNS
+    
+        columns = FEATURE_COLUMNS if stochastic else FEATURE_COLUMNS[:3]
+        train = datasets.SequenceDataset(write_sequences("train.parquet", ids=(11,)), feature_columns=columns)
+        valid = datasets.SequenceDataset(write_sequences("valid.parquet", ids=(22,)), feature_columns=columns)
+        config = TrainingConfig(epochs=2, chunk_length=5000, batch_size=1, log_every_sequences=0)
+        make_model = random_model_type() if stochastic else lambda: gru.GRUModel(input_size=3, hidden_size=2, num_layers=1)
+        random.seed(381)
+        np.random.seed(714)
+        continuous = make_model().fit(train, val_data=valid, training=config, checkpoint_dir=tmp_path / "continuous")
+        random.seed(381)
+        np.random.seed(714)
+        make_model().fit(train, val_data=valid, training=dataclasses.replace(config, epochs=1), checkpoint_dir=tmp_path / "first")
+    
+        # Act
+        resumed = load_model(tmp_path / "first/batch-0000000001")
+        random.random()
+        np.random.random(13)
+        torch.rand(17)
+        resumed.fit(train, val_data=valid, training=config, checkpoint_dir=tmp_path / "resumed")
+        actual = torch.load(tmp_path / "resumed/batch-0000000002/weights.pt", weights_only=True)
+        expected = torch.load(tmp_path / "continuous/batch-0000000002/weights.pt", weights_only=True)
+    
+        # Assert
+>       assert read_metadata(tmp_path / "first/batch-0000000001")["format_version"] == 4
+E       assert 3 == 4
+
+tests/test_training_resume.py:81: AssertionError
+----------------------------- Captured stderr call -----------------------------
+validation scope=full epoch=1 train_batches=1 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.22s
+validation scope=full epoch=2 train_batches=2 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.21s
+validation scope=full epoch=1 train_batches=1 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.21s
+validation scope=full epoch=2 train_batches=2 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.22s
+_____________ test_epoch_resume_matches_uninterrupted_adamw[True] ______________
+
+write_sequences = <function write_sequences.<locals>.write at 0x723a3a5e36a0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-23/test_epoch_resume_matches_unin1')
+stochastic = True
+
+    @pytest.mark.parametrize("stochastic", [False, True])
+    def test_epoch_resume_matches_uninterrupted_adamw(write_sequences, tmp_path, stochastic):
+        # Arrange
+        from hft.models import TrainingConfig, load_model
+        from hft.utils import FEATURE_COLUMNS
+    
+        columns = FEATURE_COLUMNS if stochastic else FEATURE_COLUMNS[:3]
+        train = datasets.SequenceDataset(write_sequences("train.parquet", ids=(11,)), feature_columns=columns)
+        valid = datasets.SequenceDataset(write_sequences("valid.parquet", ids=(22,)), feature_columns=columns)
+        config = TrainingConfig(epochs=2, chunk_length=5000, batch_size=1, log_every_sequences=0)
+        make_model = random_model_type() if stochastic else lambda: gru.GRUModel(input_size=3, hidden_size=2, num_layers=1)
+        random.seed(381)
+        np.random.seed(714)
+        continuous = make_model().fit(train, val_data=valid, training=config, checkpoint_dir=tmp_path / "continuous")
+        random.seed(381)
+        np.random.seed(714)
+        make_model().fit(train, val_data=valid, training=dataclasses.replace(config, epochs=1), checkpoint_dir=tmp_path / "first")
+    
+        # Act
+        resumed = load_model(tmp_path / "first/batch-0000000001")
+        random.random()
+        np.random.random(13)
+        torch.rand(17)
+        resumed.fit(train, val_data=valid, training=config, checkpoint_dir=tmp_path / "resumed")
+        actual = torch.load(tmp_path / "resumed/batch-0000000002/weights.pt", weights_only=True)
+        expected = torch.load(tmp_path / "continuous/batch-0000000002/weights.pt", weights_only=True)
+    
+        # Assert
+>       assert read_metadata(tmp_path / "first/batch-0000000001")["format_version"] == 4
+E       assert 3 == 4
+
+tests/test_training_resume.py:81: AssertionError
+----------------------------- Captured stderr call -----------------------------
+validation scope=full epoch=1 train_batches=1 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.44s
+validation scope=full epoch=2 train_batches=2 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.44s
+validation scope=full epoch=1 train_batches=1 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.44s
+validation scope=full epoch=2 train_batches=2 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.44s
+_________ test_legacy_epoch_checkpoint_warns_and_keeps_fresh_optimizer _________
+
+write_sequences = <function write_sequences.<locals>.write at 0x723a3a648360>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-23/test_legacy_epoch_checkpoint_w0')
+
+    def test_legacy_epoch_checkpoint_warns_and_keeps_fresh_optimizer(write_sequences, tmp_path):
+        # Arrange
+        from test_checkpoints import checkpoint_parts, completed_state
+        from hft.models import TrainingConfig, artifacts
+    
+        data, model, state = checkpoint_parts(write_sequences)
+        state = completed_state(data, state)
+        artifacts.save_model(model, tmp_path / "legacy", training_state=state, best_weights=model.network.state_dict())
+        loaded = artifacts.load_model(tmp_path / "legacy")
+    
+        # Act
+>       with pytest.warns(RuntimeWarning, match="fresh AdamW"):
+E       Failed: DID NOT WARN. No warnings of type (<class 'RuntimeWarning'>,) were emitted.
+E        Emitted warnings: [].
+
+tests/test_training_resume.py:104: Failed
+----------------------------- Captured stderr call -----------------------------
+epoch=2/2 seq=1 | loss=1.56245 wp_t0=-0.024640 wp_t1=-0.020656 weighted_pearson=-0.022648 | grad_norm_max=2.47347 clipped=100.0% | elapsed=00:00:02
+validation scope=full epoch=2 train_batches=2 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.23s
+epoch=2/2 seq=1 | epoch_end | train_loss=1.56245 train_wp_t0=-0.024640 train_wp_t1=-0.020656 train_weighted_pearson=-0.022648 | grad_norm_max=2.47347 clipped=100.0% | valid_wp_t0=0.000000 valid_wp_t1=0.000000 valid_weighted_pearson=0.000000 | best_epoch=1 | elapsed=00:00:02
+_________________ test_invalid_epoch_payload_prevents_updates __________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x723a3a648180>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-23/test_invalid_epoch_payload_pre0')
+
+    def test_invalid_epoch_payload_prevents_updates(write_sequences, tmp_path):
+        # Arrange
+        from test_checkpoints import epoch_checkpoint_parts
+        from hft.models import TrainingConfig, artifacts
+    
+        model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+        artifacts.save_model(model, tmp_path / "checkpoint", training_state=state, best_weights=model.network.state_dict(), resume_payload=payload)
+        loaded = artifacts.load_model(tmp_path / "checkpoint")
+        loaded._resume_payload["optimizer"]["param_groups"][0]["lr"] = 0.5
+        data = datasets.SequenceDataset(state.train_source["path"])
+        before = {name: value.clone() for name, value in loaded.network.state_dict().items()}
+    
+        # Act / Assert
+>       with pytest.raises(ValueError, match="optimizer"):
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_training_resume.py:125: Failed
+----------------------------- Captured stderr call -----------------------------
+epoch=2/2 seq=1 | loss=1.33689 wp_t0=-0.024633 wp_t1=0.020659 weighted_pearson=-0.001987 | grad_norm_max=4.44755 clipped=100.0% | elapsed=00:00:02
+validation scope=full epoch=2 train_batches=2 wp_t0=0.000000 wp_t1=0.000000 weighted_pearson=0.000000 duration=0.24s
+epoch=2/2 seq=1 | epoch_end | train_loss=1.33689 train_wp_t0=-0.024633 train_wp_t1=0.020659 train_weighted_pearson=-0.001987 | grad_norm_max=4.44755 clipped=100.0% | valid_wp_t0=0.000000 valid_wp_t1=0.000000 valid_weighted_pearson=0.000000 | best_epoch=1 | elapsed=00:00:02
+=========================== short test summary info ============================
+FAILED tests/test_training_resume.py::test_epoch_resume_matches_uninterrupted_adamw[False]
+FAILED tests/test_training_resume.py::test_epoch_resume_matches_uninterrupted_adamw[True]
+FAILED tests/test_training_resume.py::test_legacy_epoch_checkpoint_warns_and_keeps_fresh_optimizer
+FAILED tests/test_training_resume.py::test_invalid_epoch_payload_prevents_updates
+4 failed, 14 deselected in 22.01s

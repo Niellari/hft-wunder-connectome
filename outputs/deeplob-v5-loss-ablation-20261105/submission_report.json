@@ -1,0 +1,13 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-loss-ablation-20261105/weighted_mse/validated-artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-loss-ablation-20261105/best-submission.zip",
+  "size_bytes": 358213,
+  "isolated_check": true,
+  "max_absolute_error": 2.384185791015625e-07,
+  "probe_steps": 512,
+  "probe_steps_per_second": 3181.8669182791587,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false,
+  "variant": "weighted_mse",
+  "local_validation_wp": 0.6617794019162966
+}

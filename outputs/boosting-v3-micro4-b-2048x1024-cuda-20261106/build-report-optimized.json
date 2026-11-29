@@ -1,0 +1,17 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/submission-optimized.zip",
+  "size_bytes": 288620,
+  "isolated_check": true,
+  "max_absolute_error": 1.4901161193847656e-06,
+  "probe_steps": 80000,
+  "probe_steps_per_second": 6360.093185209842,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false,
+  "weights_sha256": "f9bb2e14b3ae8c3aebb0557125231774f8e96067f9464a0c19e0e57e688e5db8",
+  "optimizations": [
+    "constant calibration arrays",
+    "feature scratch buffer",
+    "ONNX I/O binding"
+  ]
+}

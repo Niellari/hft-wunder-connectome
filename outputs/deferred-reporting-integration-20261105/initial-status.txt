@@ -1,0 +1,11 @@
+ M CHANGELOG.md
+ M README.md
+ M docs/model_workflows.md
+ M model_registry/index.html
+ M src/hft/configs/models/deeplob/base.yaml
+ M src/hft/models/deeplob.py
+ M src/hft/scripts/workflows.py
+?? docs/superpowers/plans/2026-11-05-deeplob-feature-compile.md
+?? docs/superpowers/specs/2026-11-05-deeplob-feature-compile-design.md
+?? model_registry/models/deeplob-v4-full-e1-cuda-20261105/
+?? tests/test_deeplob_compile.py

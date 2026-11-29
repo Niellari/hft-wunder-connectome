@@ -1,0 +1,10 @@
+{
+  "pid": 95634,
+  "command": [
+    "python3.11",
+    "-u",
+    "-B",
+    "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-train512-20261105/train.py"
+  ],
+  "cwd": "/home/andrey/Documents/wunder-connectome"
+}

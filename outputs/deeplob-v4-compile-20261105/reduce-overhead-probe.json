@@ -1,0 +1,78 @@
+{
+  "passed": true,
+  "first_call_seconds": 11.467428306001239,
+  "additional_warmup_seconds": 0.020206528999551665,
+  "max_errors": {
+    "features": 2.384185791015625e-07,
+    "state": 1.1920928955078125e-07,
+    "prediction": 2.384185791015625e-07,
+    "gradient": 1.4901161193847656e-08,
+    "parameter": 6.705522537231445e-08,
+    "loss": 0.0
+  },
+  "real_batch_ids": [
+    17032544,
+    69272950,
+    79046070,
+    83537741,
+    98340092,
+    134578136,
+    145962654,
+    154950102,
+    171775870,
+    177921498,
+    188445571,
+    194536256,
+    199342354,
+    201528260,
+    206810145,
+    216686057,
+    255731094,
+    280970196,
+    280982137,
+    287502910,
+    310399649,
+    310680558,
+    339120001,
+    352605177,
+    360022885,
+    401256010,
+    417813885,
+    427054813,
+    439399751,
+    439478712,
+    472839109,
+    495296937
+  ],
+  "feature_seconds": {
+    "eager": 0.0011006040333692605,
+    "reduce-overhead": 0.0006626862998624953
+  },
+  "compiled_calls": 37,
+  "eager_tails": 2,
+  "counters": {
+    "stats": {
+      "calls_captured": 105,
+      "unique_graphs": 1
+    },
+    "aot_autograd": {
+      "total": 1,
+      "autograd_cache_miss": 1,
+      "autograd_cache_saved": 1,
+      "ok": 1
+    },
+    "inductor": {
+      "pattern_matcher_count": 4,
+      "pattern_matcher_nodes": 4,
+      "fxgraph_cache_miss": 1,
+      "async_compile_cache_miss": 14,
+      "triton_bundler_save_kernel": 224,
+      "triton_bundler_save_static_autotuner": 1,
+      "benchmarking.InductorBenchmarker.benchmark": 28,
+      "benchmarking.InductorBenchmarker.benchmark_gpu": 28,
+      "cudagraph_recorded_non_static_inputs": 2
+    },
+    "graph_break": {}
+  },
+  "graph_outputs_cloned": true
+}

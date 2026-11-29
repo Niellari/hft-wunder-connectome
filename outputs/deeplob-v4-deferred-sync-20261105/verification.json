@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "cpu_exact": true,
+  "gpu_exact": true,
+  "core_source_unchanged_since_cpu_and_gpu_probes": true,
+  "training_v5_paused": false,
+  "events_per_variant_per_repeat": 3200000,
+  "repeats": 3,
+  "variants": 4,
+  "training_math": "unchanged; reporting transfers postponed only",
+  "worker_returncode": 0
+}

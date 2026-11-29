@@ -1,0 +1,101 @@
+--- v5/deeplob.py
++++ v6/deeplob.py
+@@ -26,6 +26,15 @@
+ 
+     def reset_parameters(self):
+         nn.init.eye_(self.weight)
++        if self.bias is not None:
++            nn.init.zeros_(self.bias)
++
++
++class _ZeroInitializedLinear(nn.Linear):
++    """Start an additive readout at zero, including after a fresh-fit reset."""
++
++    def reset_parameters(self):
++        nn.init.zeros_(self.weight)
+         if self.bias is not None:
+             nn.init.zeros_(self.bias)
+ 
+@@ -368,6 +377,8 @@
+         extra_feature_names: Sequence[str] = (),
+         extra_hidden_size: int = 32,
+         extra_output_size: int = 16,
++        use_fast_head: bool = False,
++        fast_head_hidden_size: int = 32,
+     ) -> None:
+         super().__init__()
+         for name, value in (
+@@ -376,6 +387,7 @@
+             ("auxiliary_channels", auxiliary_channels),
+             ("inception_channels", inception_channels),
+             ("hidden_size", hidden_size),
++            ("fast_head_hidden_size", fast_head_hidden_size),
+         ):
+             if type(value) is not int or value <= 0:
+                 raise ValueError(f"{name} must be a positive integer")
+@@ -383,6 +395,8 @@
+             raise ValueError("DeepLOB requires 112 canonical input features")
+         if type(use_projection) is not bool:
+             raise ValueError("use_projection must be boolean")
++        if type(use_fast_head) is not bool:
++            raise ValueError("use_fast_head must be boolean")
+         for name, value in (
+             ("early_temporal_layers", early_temporal_layers),
+             ("late_temporal_layers", late_temporal_layers),
+@@ -456,6 +470,15 @@
+             batch_first=True,
+         )
+         self.head = nn.Linear(hidden_size, 2)
++        self.fast_head = (
++            nn.Sequential(
++                nn.Linear(self.lstm.input_size, fast_head_hidden_size),
++                nn.LeakyReLU(negative_slope),
++                _ZeroInitializedLinear(fast_head_hidden_size, 2),
++            )
++            if use_fast_head
++            else None
++        )
+         self._cache_shapes = [shape for branch in self.encoders for shape in branch.state_shapes]
+         self._cache_shapes += [
+             (inception_channels, 2, 1),
+@@ -517,7 +540,10 @@
+         )
+         if extra_state is not None:
+             next_state += (extra_state,)
+-        return self.head(output), next_state + (h, c)
++        prediction = self.head(output)
++        if self.fast_head is not None:
++            prediction = prediction + self.fast_head(inception)
++        return prediction, next_state + (h, c)
+ 
+ 
+ class DeepLOBPredictor(BasePredictor):
+@@ -573,6 +599,8 @@
+         extra_hidden_size: int = 32,
+         extra_output_size: int = 16,
+         feature_compile: str = "compile",
++        use_fast_head: bool = False,
++        fast_head_hidden_size: int = 32,
+     ) -> None:
+         if output_size != 2:
+             raise ValueError("Connectome requires two outputs")
+@@ -595,12 +623,19 @@
+             extra_feature_names=extra_feature_names,
+             extra_hidden_size=extra_hidden_size,
+             extra_output_size=extra_output_size,
++            use_fast_head=use_fast_head,
++            fast_head_hidden_size=fast_head_hidden_size,
+         )
+         if extra_feature_names:
+             architecture.update(
+                 extra_feature_names=list(extra_feature_names),
+                 extra_hidden_size=extra_hidden_size,
+                 extra_output_size=extra_output_size,
++            )
++        if use_fast_head:
++            architecture.update(
++                use_fast_head=use_fast_head,
++                fast_head_hidden_size=fast_head_hidden_size,
+             )
+         super().__init__(network, architecture | {"output_size": output_size})
+         self.feature_columns = tuple(FEATURE_COLUMNS)

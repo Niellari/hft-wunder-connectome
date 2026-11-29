@@ -1,0 +1,3 @@
+PROBE cuda original {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+PROBE cuda integrated {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+SOURCE HASHES VERIFIED

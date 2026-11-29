@@ -1,0 +1,27 @@
+{
+  "pid": 28142,
+  "state": "completed",
+  "phase": "completed",
+  "started_msk": "2026-11-06T16:13:37.433843+03:00",
+  "train_batches": 10607,
+  "valid_batches": 1873,
+  "epochs": 1,
+  "loss": "weighted_mse",
+  "initialization": "best_checkpoint_weights",
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "updated_msk": "2026-11-06T16:27:14.759398+03:00",
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e1-cuda-20261106/artifact",
+  "validation_wp": 0.6680379074104823,
+  "verification_wp": 0.6670403722417682,
+  "elapsed_seconds": 527.243932374,
+  "training_completed": true,
+  "best_checkpoint": {
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e1-cuda-20261106/checkpoints/batch-0000009216",
+    "mini_wp": 0.6974919107340429,
+    "train_batches": 9216
+  },
+  "best_raw_wp": 0.6669470003818339,
+  "best_calibrated_wp": 0.6663680875126667,
+  "initial_raw_wp": 0.6576359035003465,
+  "analysis_seconds": 100.54169889500008
+}

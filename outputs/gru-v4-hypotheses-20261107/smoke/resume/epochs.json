@@ -1,0 +1,19 @@
+{
+  "epochs": [
+    {
+      "epoch": 2,
+      "discovery_wp": 0.36054685661615515,
+      "best_epoch": 2,
+      "cumulative_optimizer_steps": 158,
+      "epoch_optimizer_steps": 79,
+      "epoch_wall_seconds": 0.9704945639969083,
+      "validation_seconds": 0.589929077999841,
+      "group_compute_seconds": 0.28151019100187114,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 67.26953125
+    }
+  ],
+  "best_significant": 0.36054685661615515,
+  "bad_epochs": 0,
+  "stop_reason": "maximum_epochs_reached"
+}

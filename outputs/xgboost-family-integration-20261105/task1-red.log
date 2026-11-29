@@ -1,0 +1,301 @@
+FFFFFFFFFFFFFFFFFFFFF                                                    [100%]
+=================================== FAILURES ===================================
+__________________________ test_a192_schema_is_frozen __________________________
+
+    def test_a192_schema_is_frozen():
+        # Arrange
+>       from hft.models.boosting import A192FeatureState
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:19: ModuleNotFoundError
+_____________________ test_feature_step_chunk_batch_exact ______________________
+
+    def test_feature_step_chunk_batch_exact():
+        # Arrange
+>       from hft.models.boosting import A192FeatureState
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:34: ModuleNotFoundError
+_______________ test_feature_future_changes_do_not_affect_prefix _______________
+
+    def test_feature_future_changes_do_not_affect_prefix():
+        # Arrange
+>       from hft.models.boosting import A192FeatureState
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:54: ModuleNotFoundError
+________________________ test_feature_reset_and_warmup _________________________
+
+    def test_feature_reset_and_warmup():
+        # Arrange
+>       from hft.models.boosting import A192FeatureState
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:67: ModuleNotFoundError
+_____________________ test_invalid_feature_schema[names0] ______________________
+
+names = []
+
+    @pytest.mark.parametrize('names',[[],['wrong'],['i0_p0','i0_p0'],['p_ema_4_i0_v0']])
+    def test_invalid_feature_schema(names):
+        # Arrange
+>       from hft.models.boosting import A192FeatureState
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:91: ModuleNotFoundError
+_____________________ test_invalid_feature_schema[names1] ______________________
+
+names = ['wrong']
+
+    @pytest.mark.parametrize('names',[[],['wrong'],['i0_p0','i0_p0'],['p_ema_4_i0_v0']])
+    def test_invalid_feature_schema(names):
+        # Arrange
+>       from hft.models.boosting import A192FeatureState
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:91: ModuleNotFoundError
+_____________________ test_invalid_feature_schema[names2] ______________________
+
+names = ['i0_p0', 'i0_p0']
+
+    @pytest.mark.parametrize('names',[[],['wrong'],['i0_p0','i0_p0'],['p_ema_4_i0_v0']])
+    def test_invalid_feature_schema(names):
+        # Arrange
+>       from hft.models.boosting import A192FeatureState
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:91: ModuleNotFoundError
+_____________________ test_invalid_feature_schema[names3] ______________________
+
+names = ['p_ema_4_i0_v0']
+
+    @pytest.mark.parametrize('names',[[],['wrong'],['i0_p0','i0_p0'],['p_ema_4_i0_v0']])
+    def test_invalid_feature_schema(names):
+        # Arrange
+>       from hft.models.boosting import A192FeatureState
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:91: ModuleNotFoundError
+_______________ test_invalid_boosting_training_config[rounds-0] ________________
+
+field = 'rounds', value = 0
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+______________ test_invalid_boosting_training_config[rounds-True] ______________
+
+field = 'rounds', value = True
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+______________ test_invalid_boosting_training_config[rounds-1.5] _______________
+
+field = 'rounds', value = 1.5
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+_________ test_invalid_boosting_training_config[rows_per_batch-19902] __________
+
+field = 'rows_per_batch', value = 19902
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+__________ test_invalid_boosting_training_config[rows_per_batch-1024] __________
+
+field = 'rows_per_batch', value = '1024'
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+________ test_invalid_boosting_training_config[max_train_batches-False] ________
+
+field = 'max_train_batches', value = False
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+______________ test_invalid_boosting_training_config[device-auto] ______________
+
+field = 'device', value = 'auto'
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+________________ test_invalid_boosting_training_config[seed--1] ________________
+
+field = 'seed', value = -1
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+___________ test_invalid_boosting_training_config[learning_rate-nan] ___________
+
+field = 'learning_rate', value = nan
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+________ test_invalid_boosting_training_config[early_stopping_rounds-0] ________
+
+field = 'early_stopping_rounds', value = 0
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+_______________ test_invalid_boosting_training_config[threads-0] _______________
+
+field = 'threads', value = 0
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+_______________ test_invalid_boosting_training_config[epochs-1] ________________
+
+field = 'epochs', value = 1
+
+    @pytest.mark.parametrize('field,value',[
+        ('rounds',0),('rounds',True),('rounds',1.5),('rows_per_batch',19902),
+        ('rows_per_batch','1024'),('max_train_batches',False),('device','auto'),
+        ('seed',-1),('learning_rate',float('nan')),('early_stopping_rounds',0),
+        ('threads',0),('epochs',1),
+    ])
+    def test_invalid_boosting_training_config(field,value):
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:105: ModuleNotFoundError
+____________________ test_boosting_training_config_defaults ____________________
+
+    def test_boosting_training_config_defaults():
+        # Arrange
+>       from hft.models.boosting import BoostingTrainingConfig
+E       ModuleNotFoundError: No module named 'hft.models.boosting'
+
+tests/test_boosting.py:113: ModuleNotFoundError
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_a192_schema_is_frozen - ModuleNotFoundErr...
+FAILED tests/test_boosting.py::test_feature_step_chunk_batch_exact - ModuleNo...
+FAILED tests/test_boosting.py::test_feature_future_changes_do_not_affect_prefix
+FAILED tests/test_boosting.py::test_feature_reset_and_warmup - ModuleNotFound...
+FAILED tests/test_boosting.py::test_invalid_feature_schema[names0] - ModuleNo...
+FAILED tests/test_boosting.py::test_invalid_feature_schema[names1] - ModuleNo...
+FAILED tests/test_boosting.py::test_invalid_feature_schema[names2] - ModuleNo...
+FAILED tests/test_boosting.py::test_invalid_feature_schema[names3] - ModuleNo...
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[rounds-0]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[rounds-True]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[rounds-1.5]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[rows_per_batch-19902]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[rows_per_batch-1024]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[max_train_batches-False]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[device-auto]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[seed--1]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[learning_rate-nan]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[early_stopping_rounds-0]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[threads-0]
+FAILED tests/test_boosting.py::test_invalid_boosting_training_config[epochs-1]
+FAILED tests/test_boosting.py::test_boosting_training_config_defaults - Modul...
+21 failed in 1.00s

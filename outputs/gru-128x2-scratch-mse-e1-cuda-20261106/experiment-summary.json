@@ -1,0 +1,30 @@
+{
+  "initialization": "fresh seed42, no pretrained weights",
+  "architecture": "GRU128 -> GRU128 -> Linear2,112 inputs",
+  "parameters": 192258,
+  "training": {
+    "loss": "ordinary MSE",
+    "learning_rate": 0.001,
+    "batch_size": 4,
+    "chunk_length": 256,
+    "epochs": 1,
+    "batches": 10607,
+    "mean_online_training_mse": 0.9333671925071803
+  },
+  "full_validation_wp": 0.6297636276932064,
+  "final_epoch_verification_wp": 0.6286545612679834,
+  "best_mini_selected": {
+    "artifact": "outputs/gru-128x2-scratch-mse-e1-cuda-20261106/checkpoints/batch-0000010240",
+    "mini_wp": 0.6603314246841647,
+    "train_batches": 10240
+  },
+  "best_checkpoint_verification_raw_wp": 0.6304050415011349,
+  "best_checkpoint_verification_calibrated_wp": 0.6311178421217449,
+  "reference_calibrated_wp": 0.6722043599220189,
+  "reference_raw_wp": 0.6166867104167428,
+  "gap_to_reference": 0.04108651780027395,
+  "verification_batches": 937,
+  "verification_note": "Exploratory comparison on previously used validation. Best checkpoint chosen on fixed mini-validation.",
+  "weights_are_uncalibrated": true,
+  "calibration_report": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-mse-e1-cuda-20261106/best-mini-calibration-comparison.json"
+}

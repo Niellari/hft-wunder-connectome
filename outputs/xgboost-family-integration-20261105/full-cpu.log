@@ -1,0 +1,128 @@
+........................ssssssss..sssssssssssssss.Fsssssssss............ [ 15%]
+........................................................................ [ 30%]
+...................................................................sssss [ 46%]
+ssss.................................................................... [ 61%]
+s.s.s................................................................... [ 76%]
+........................................sssssssss.s..................... [ 92%]
+...........sss......................                                     [100%]
+=================================== FAILURES ===================================
+________________ test_generic_selection_keeps_batches_streaming ________________
+
+    def test_generic_selection_keeps_batches_streaming():
+        import weakref
+    
+        from hft.models.boosting import _selected_source
+    
+        class Batch:
+            def __init__(self, seq_ix):
+                self.seq_ix = seq_ix
+    
+        class Source:
+            def __init__(self):
+                self.live = weakref.WeakSet()
+                self.peak = 0
+    
+            def __iter__(self):
+                for seq_ix in range(20):
+                    batch = Batch(seq_ix)
+                    self.live.add(batch)
+                    self.peak = max(self.peak, len(self.live))
+                    yield batch
+    
+        source = Source()
+        selected, ids = _selected_source(source, 12, 42)
+        assert [b.seq_ix for b in selected] == ids
+        assert [b.seq_ix for b in selected] == ids
+>       assert source.peak <= 2
+E       assert 3 <= 2
+E        +  where 3 = <test_boosting.test_generic_selection_keeps_batches_streaming.<locals>.Source object at 0x734765ec9dd0>.peak
+
+tests/test_boosting.py:709: AssertionError
+=============================== warnings summary ===============================
+tests/test_deeplob_compile.py: 3 warnings
+tests/test_deeplob_export.py: 18 warnings
+tests/test_workflows.py: 2 warnings
+  /home/andrey/Documents/wunder-connectome/src/hft/submission/export.py:27: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+    torch.onnx.export(
+
+tests/test_deeplob_compile.py: 3 warnings
+tests/test_deeplob_export.py: 27 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+tests/test_workflows.py: 2 warnings
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/utils.py:218: DeprecationWarning: The feature will be removed. Please remove usage of this function
+    setup_onnx_logging(verbose) as log_ctx,
+
+tests/test_deeplob_compile.py::test_onnx_is_byte_identical_across_runtime_modes
+tests/test_deeplob_export.py::test_augmented_zip_matches_all_states_and_rejects_invalid_events[v4]
+tests/test_deeplob_export.py::test_augmented_zip_matches_all_states_and_rejects_invalid_events[v5]
+  /home/andrey/Documents/wunder-connectome/src/hft/models/deeplob.py:188: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if features.shape[1] > 1:
+
+tests/test_deeplob_compile.py: 1 warning
+tests/test_deeplob_export.py: 27 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+tests/test_workflows.py: 2 warnings
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/nn/modules/rnn.py:328: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if self.input_size != input.size(-1):
+
+tests/test_deeplob_compile.py: 1 warning
+tests/test_deeplob_export.py: 27 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+tests/test_workflows.py: 2 warnings
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/nn/modules/rnn.py:361: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if hx.size() != expected_hidden_size:
+
+tests/test_deeplob_compile.py::test_onnx_is_byte_identical_across_runtime_modes
+tests/test_deeplob_export.py::test_augmented_zip_matches_all_states_and_rejects_invalid_events[v4]
+tests/test_deeplob_export.py::test_augmented_zip_matches_all_states_and_rejects_invalid_events[v5]
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset11.py:955: UserWarning: Exporting aten::index operator of advanced indexing in opset 17 is achieved by combination of multiple ONNX operators, including Reshape, Transpose, Concat, and Gather. If indices include negative values, the exported graph will produce incorrect results.
+    return opset9.index(g, self, index)
+
+tests/test_deeplob_compile.py: 1 warning
+tests/test_deeplob_export.py: 18 warnings
+tests/test_workflows.py: 2 warnings
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset9.py:4496: UserWarning: Exporting a model to ONNX with a batch_size other than 1, with a variable length with LSTM can cause an error when running the ONNX model with a different batch size. Make sure to save the model with a batch size of 1, or define the initial states (h0/c0) as inputs of the model. 
+    return _generic_rnn(
+
+tests/test_deeplob_export.py: 9 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+  /home/andrey/Documents/wunder-connectome/src/hft/submission/export.py:48: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+    torch.onnx.export(
+
+tests/test_deeplob_export.py: 9 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset9.py:4604: UserWarning: Exporting a model to ONNX with a batch_size other than 1, with a variable length with GRU can cause an error when running the ONNX model with a different batch size. Make sure to save the model with a batch size of 1, or define the initial states (h0/c0) as inputs of the model. 
+    return _generic_rnn(
+
+tests/test_deeplob_training.py: 3 warnings
+tests/test_end_to_end.py: 1 warning
+tests/test_training_monitoring.py: 1 warning
+tests/test_training_resume.py: 6 warnings
+  /home/andrey/Documents/wunder-connectome/src/hft/models/base.py:177: RuntimeWarning: Checkpoint has no optimizer/RNG state; continuing with fresh AdamW
+    return fit(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================= slowest 10 durations =============================
+16.46s call     tests/test_training_resume.py::test_resume_zero_mid_and_epoch_end[0]
+16.09s call     tests/test_training_resume.py::test_resume_zero_mid_and_epoch_end[3]
+16.04s call     tests/test_training_resume.py::test_resume_zero_mid_and_epoch_end[2]
+15.59s call     tests/test_training_resume.py::test_resume_preserves_prior_best_epoch
+14.15s call     tests/test_training_progress.py::test_fit_prints_sequence_windows_and_flushes_remaining_sequences
+13.40s call     tests/test_training_monitoring.py::test_cadence_counts_batches_across_epochs
+12.12s call     tests/test_training.py::test_training_improves_loss_and_ignores_warmup_labels
+12.03s call     tests/test_training_resume.py::test_group_checkpoint_resume
+9.35s call     tests/test_training_resume.py::test_resume_keeps_loaded_weights_and_uses_fresh_adamw
+9.33s call     tests/test_workflows.py::test_train_validate_evaluate_commands
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_generic_selection_keeps_batches_streaming
+1 failed, 410 passed, 57 skipped, 201 warnings in 359.23s (0:05:59)

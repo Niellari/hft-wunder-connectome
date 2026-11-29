@@ -1,0 +1,273 @@
+{
+  "config": {
+    "project_root": "/home/andrey/Documents/wunder-connectome",
+    "parent_checkpoint": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-full-e1-cuda-20261105/checkpoints/batch-0000010607",
+    "parent_results": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-full-e1-cuda-20261105/results.json",
+    "train_batches": 1024,
+    "selection_batches": 256,
+    "train_seed": 20261105,
+    "selection_seed": 731,
+    "variants": [
+      "mse",
+      "weighted_mse",
+      "mse_corr_0_1",
+      "mse_corr_0_5"
+    ],
+    "training": {
+      "epochs": 1,
+      "chunk_length": 256,
+      "batch_size": 32,
+      "learning_rate": 0.0003,
+      "weight_decay": 0.0,
+      "gradient_clip": 1.0,
+      "device": "cuda",
+      "seed": 42,
+      "log_every_sequences": 0,
+      "validation_every_batches": 0,
+      "validation_sample_batches": 50,
+      "validation_sample_seed": 42
+    },
+    "runtime": {
+      "threads": 4,
+      "feature_compile": "off",
+      "allow_tf32": false,
+      "deterministic_algorithms": true
+    },
+    "bootstrap_repetitions": 1000,
+    "bootstrap_seed": 1142,
+    "scope": "Matched short fine-tuning from trained v5 epoch1, with identical AdamW and RNG states; not a from-scratch/full-second-epoch comparison."
+  },
+  "variants": {
+    "mse": {
+      "selection": {
+        "t0": 0.6394832897948711,
+        "t1": 0.6517567499756349,
+        "weighted_pearson": 0.6456200198852531,
+        "blocks": 256,
+        "blocks_with_scored_rows": 256,
+        "selected_rows": 444363,
+        "effective_scored_rows": 444363,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+        "split": "valid",
+        "scoring_policy": "official",
+        "max_sequences": null,
+        "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-loss-ablation-20261105/mse/artifact",
+        "elapsed_seconds": 44.071136402002594,
+        "rows_seen": 5120000
+      },
+      "train_seconds": 387.23276093800087,
+      "initial_weights_sha256": "6c72ee8bebdd550713db2b2e1321175cf544b7da626e96f5f67d1e79bebf0205",
+      "initial_optimizer_steps": [
+        26228
+      ],
+      "final_optimizer_steps": [
+        28756
+      ],
+      "training_statistics": {
+        "loss_total": 35399099.13150978,
+        "elements": 40757248,
+        "updates": 2528,
+        "clipped_updates": 147
+      },
+      "full": {
+        "t0": 0.6292821071956378,
+        "t1": 0.654259987684888,
+        "weighted_pearson": 0.6417710474402629,
+        "blocks": 1873,
+        "blocks_with_scored_rows": 1873,
+        "selected_rows": 3528273,
+        "effective_scored_rows": 3528273,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+        "split": "valid",
+        "scoring_policy": "official",
+        "max_sequences": null,
+        "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-loss-ablation-20261105/mse/validated-artifact",
+        "elapsed_seconds": 440.0538609590003,
+        "rows_seen": 37460000
+      },
+      "heldout": {
+        "t0": 0.627737406835241,
+        "t1": 0.6546518159382875,
+        "weighted_pearson": 0.6411946113867643,
+        "blocks": 1617,
+        "blocks_with_scored_rows": 1617,
+        "selected_rows": 3083910,
+        "effective_scored_rows": 3083910,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+      }
+    },
+    "weighted_mse": {
+      "selection": {
+        "t0": 0.6667673221364473,
+        "t1": 0.6649131095778554,
+        "weighted_pearson": 0.6658402158571514,
+        "blocks": 256,
+        "blocks_with_scored_rows": 256,
+        "selected_rows": 444363,
+        "effective_scored_rows": 444363,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+        "split": "valid",
+        "scoring_policy": "official",
+        "max_sequences": null,
+        "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-loss-ablation-20261105/weighted_mse/artifact",
+        "elapsed_seconds": 42.11495020300208,
+        "rows_seen": 5120000
+      },
+      "train_seconds": 381.0919775970033,
+      "initial_weights_sha256": "6c72ee8bebdd550713db2b2e1321175cf544b7da626e96f5f67d1e79bebf0205",
+      "initial_optimizer_steps": [
+        26228
+      ],
+      "final_optimizer_steps": [
+        28756
+      ],
+      "training_statistics": {
+        "loss_total": 77231407.82951355,
+        "elements": 40757248,
+        "updates": 2528,
+        "clipped_updates": 2193
+      },
+      "full": {
+        "t0": 0.6554541927237774,
+        "t1": 0.6681046111088158,
+        "weighted_pearson": 0.6617794019162966,
+        "blocks": 1873,
+        "blocks_with_scored_rows": 1873,
+        "selected_rows": 3528273,
+        "effective_scored_rows": 3528273,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+        "split": "valid",
+        "scoring_policy": "official",
+        "max_sequences": null,
+        "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-loss-ablation-20261105/weighted_mse/validated-artifact",
+        "elapsed_seconds": 210.437204694,
+        "rows_seen": 37460000
+      },
+      "heldout": {
+        "t0": 0.6537342845645925,
+        "t1": 0.6686096116049092,
+        "weighted_pearson": 0.6611719480847509,
+        "blocks": 1617,
+        "blocks_with_scored_rows": 1617,
+        "selected_rows": 3083910,
+        "effective_scored_rows": 3083910,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+      }
+    },
+    "mse_corr_0_1": {
+      "selection": {
+        "t0": 0.6468659170799971,
+        "t1": 0.6563496043157357,
+        "weighted_pearson": 0.6516077606978664,
+        "blocks": 256,
+        "blocks_with_scored_rows": 256,
+        "selected_rows": 444363,
+        "effective_scored_rows": 444363,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+        "split": "valid",
+        "scoring_policy": "official",
+        "max_sequences": null,
+        "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-loss-ablation-20261105/mse_corr_0_1/artifact",
+        "elapsed_seconds": 42.823614919005195,
+        "rows_seen": 5120000
+      },
+      "train_seconds": 446.16320407400053,
+      "initial_weights_sha256": "6c72ee8bebdd550713db2b2e1321175cf544b7da626e96f5f67d1e79bebf0205",
+      "initial_optimizer_steps": [
+        26228
+      ],
+      "final_optimizer_steps": [
+        28756
+      ],
+      "training_statistics": {
+        "loss_total": 37862441.322380066,
+        "elements": 40757248,
+        "updates": 2528,
+        "clipped_updates": 193
+      }
+    },
+    "mse_corr_0_5": {
+      "selection": {
+        "t0": 0.654992333896017,
+        "t1": 0.660672820599185,
+        "weighted_pearson": 0.657832577247601,
+        "blocks": 256,
+        "blocks_with_scored_rows": 256,
+        "selected_rows": 444363,
+        "effective_scored_rows": 444363,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+        "split": "valid",
+        "scoring_policy": "official",
+        "max_sequences": null,
+        "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-loss-ablation-20261105/mse_corr_0_5/artifact",
+        "elapsed_seconds": 51.688249462000385,
+        "rows_seen": 5120000
+      },
+      "train_seconds": 438.9010684640016,
+      "initial_weights_sha256": "6c72ee8bebdd550713db2b2e1321175cf544b7da626e96f5f67d1e79bebf0205",
+      "initial_optimizer_steps": [
+        26228
+      ],
+      "final_optimizer_steps": [
+        28756
+      ],
+      "training_statistics": {
+        "loss_total": 47748574.67146683,
+        "elements": 40757248,
+        "updates": 2528,
+        "clipped_updates": 532
+      }
+    }
+  },
+  "parent_full_wp": 0.6385706222200029,
+  "selected_alternative": "weighted_mse",
+  "paired_heldout_bootstrap": {
+    "repetitions": 1000,
+    "resampling_unit": "complete sequence",
+    "delta": 0.01997733669798807,
+    "ci95": [
+      0.017693498168541832,
+      0.0228822894979946
+    ]
+  }
+}

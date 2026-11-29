@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "model": "deeplob/v5",
+  "loss": {
+    "name": "weighted_mse"
+  },
+  "resume_from": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-weighted-mse-full-e4-cuda-20261106/checkpoints/batch-0000042428",
+  "next_epoch": 5,
+  "total_epochs": 6,
+  "optimizer_steps": [
+    104912
+  ],
+  "adamw_rng_restored": true,
+  "data_and_training_compatible": true,
+  "baseline_epoch": 4,
+  "baseline_wp": 0.6692619314542758,
+  "parent_sha256": {
+    "metadata.yaml": "af56b3205570de7167320028444b866ecac4708cdfa07651bd050b8773dce50f",
+    "weights.pt": "3d40138e021edaf47519f36cc969c59a1ebe13b633241c327f5711c679317d5f"
+  }
+}

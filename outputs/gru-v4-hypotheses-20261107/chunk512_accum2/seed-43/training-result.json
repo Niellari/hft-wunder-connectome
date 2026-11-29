@@ -1,0 +1,123 @@
+{
+  "variant": "chunk512_accum2",
+  "seed": 43,
+  "initial_weights_sha256": "c30432efa1437498e98f266c5f34c60b451247f76d543a7ed3a979c00e79730c",
+  "best_epoch": 8,
+  "best_discovery_wp": 0.6777467964261081,
+  "completed_epochs": 9,
+  "fit_seconds": 3536.1974818040035,
+  "train_batches_per_epoch": 10607,
+  "optimizer_steps_per_epoch": 6640,
+  "total_optimizer_steps": 59760,
+  "stop_reason": "discovery_plateau",
+  "epochs": [
+    {
+      "epoch": 1,
+      "discovery_wp": 0.6633048414499212,
+      "best_epoch": 1,
+      "cumulative_optimizer_steps": 6640,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 387.61987879399385,
+      "validation_seconds": 22.979907102009747,
+      "group_compute_seconds": 221.32771826213866,
+      "lr_last": 0.001,
+      "peak_cuda_allocated_mib": 618.39404296875
+    },
+    {
+      "epoch": 2,
+      "discovery_wp": 0.6737953702107169,
+      "best_epoch": 2,
+      "cumulative_optimizer_steps": 13280,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 387.67361926598824,
+      "validation_seconds": 23.42351199199038,
+      "group_compute_seconds": 219.30850512807956,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 617.39404296875
+    },
+    {
+      "epoch": 3,
+      "discovery_wp": 0.6752466821758696,
+      "best_epoch": 3,
+      "cumulative_optimizer_steps": 19920,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 408.38425683099194,
+      "validation_seconds": 23.728513032998308,
+      "group_compute_seconds": 239.99292515398702,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 617.39404296875
+    },
+    {
+      "epoch": 4,
+      "discovery_wp": 0.6763143714960679,
+      "best_epoch": 4,
+      "cumulative_optimizer_steps": 26560,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 403.40662128799886,
+      "validation_seconds": 23.46995202699327,
+      "group_compute_seconds": 237.25543482109788,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 617.39404296875
+    },
+    {
+      "epoch": 5,
+      "discovery_wp": 0.6770372644583957,
+      "best_epoch": 5,
+      "cumulative_optimizer_steps": 33200,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 376.7541811740084,
+      "validation_seconds": 23.529557228990598,
+      "group_compute_seconds": 211.38676199498877,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 617.39404296875
+    },
+    {
+      "epoch": 6,
+      "discovery_wp": 0.6774713114923803,
+      "best_epoch": 6,
+      "cumulative_optimizer_steps": 39840,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 389.7399792109936,
+      "validation_seconds": 23.284138499002438,
+      "group_compute_seconds": 224.70197379007004,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 617.39404296875
+    },
+    {
+      "epoch": 7,
+      "discovery_wp": 0.6776910278505253,
+      "best_epoch": 7,
+      "cumulative_optimizer_steps": 46480,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 392.9244248019968,
+      "validation_seconds": 23.120302121998975,
+      "group_compute_seconds": 226.70970519703405,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 617.39404296875
+    },
+    {
+      "epoch": 8,
+      "discovery_wp": 0.6777467964261081,
+      "best_epoch": 8,
+      "cumulative_optimizer_steps": 53120,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 387.3159406030027,
+      "validation_seconds": 21.776246153996908,
+      "group_compute_seconds": 221.9444633620733,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 617.39404296875
+    },
+    {
+      "epoch": 9,
+      "discovery_wp": 0.677679462929363,
+      "best_epoch": 8,
+      "cumulative_optimizer_steps": 59760,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 391.39250614600314,
+      "validation_seconds": 22.647495849989355,
+      "group_compute_seconds": 224.07245453116775,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 617.39404296875
+    }
+  ]
+}

@@ -1,0 +1,391 @@
+unformatted: File would be reformatted
+  --> METRIC.md:90:27
+   |
+89 |         raise ValueError("no rows selected by the scoring mask")
+   -     return float(np.mean([
+   -         weighted_pearson(y[mask, k], p[mask, k]) for k in range(2)
+   -     ]))
+90 +     return float(np.mean([weighted_pearson(y[mask, k], p[mask, k]) for k in range(2)]))
+91 | ```
+   |
+
+unformatted: File would be reformatted
+   --> docs/model_workflows.md:187:62
+    |
+186 | model = DeepLOBModel()
+    - model.fit(train_data, val_data=valid_data, training=training,
+    -           checkpoint_dir=checkpoint_dir)
+187 + model.fit(train_data, val_data=valid_data, training=training, checkpoint_dir=checkpoint_dir)
+188 | model.save(artifact_path)
+--------------------------------------------------------------------------------
+450 | model = instantiate(cfg.model)
+    - model.fit(train, val_data=valid, training=settings,
+    -           checkpoint_dir=project_root / "checkpoints/run-1")
+451 + model.fit(
+452 +     train, val_data=valid, training=settings, checkpoint_dir=project_root / "checkpoints/run-1"
+453 + )
+454 |
+    - checkpoint = (project_root / "checkpoints/run-1"
+    -               / f"batch-{len(train.sequence_ids):010d}")
+455 + checkpoint = project_root / "checkpoints/run-1" / f"batch-{len(train.sequence_ids):010d}"
+456 | model = load_model(checkpoint)
+    - model.fit(train, val_data=valid, training=replace(settings, epochs=2),
+    -           checkpoint_dir=project_root / "checkpoints/run-2")
+457 + model.fit(
+458 +     train,
+459 +     val_data=valid,
+460 +     training=replace(settings, epochs=2),
+461 +     checkpoint_dir=project_root / "checkpoints/run-2",
+462 + )
+463 | model.save(project_root / "artifacts/after-two-epochs")
+    |
+
+unformatted: File would be reformatted
+  --> docs/quick_start.md:58:26
+   |
+57 |
+   - dataset = pq.ParquetFile('datasets/train.parquet')
+58 + dataset = pq.ParquetFile("datasets/train.parquet")
+59 | sequence = dataset.read_row_group(0)
+   |
+
+unformatted: File would be reformatted
+  --> participants/nikita/notebooks/analysis_baseline.ipynb:cell 2:4:9
+ ::: cell 2
+  |
+3 | project_root = next(
+  -     path for path in (Path.cwd(), *Path.cwd().parents)
+4 +     path
+5 +     for path in (Path.cwd(), *Path.cwd().parents)
+6 |     if (path / "pyproject.toml").is_file()
+  |
+ ::: cell 3
+  |
+  - project_root = next(path for path in (Path.cwd(), *Path.cwd().parents) if (path / "pyproject.toml").is_file())
+1 + project_root = next(
+2 +     path for path in (Path.cwd(), *Path.cwd().parents) if (path / "pyproject.toml").is_file()
+3 + )
+4 | train_path = project_root / cfg.data_path.train
+  |
+ ::: cell 4
+  |
+  |
+ ::: cell 5
+  |
+  |
+ ::: cell 6
+  |
+  |
+ ::: cell 7
+  |
+  |
+ ::: cell 8
+  |
+  |
+ ::: cell 10
+  |
+  |
+ ::: cell 11
+  |
+3 | features = sequence.select(FEATURE_COLUMNS).to_numpy().astype(np.float32)
+  - targets  = sequence.select("t0", "t1").to_numpy().astype(np.float32)
+4 + targets = sequence.select("t0", "t1").to_numpy().astype(np.float32)
+5 | predictions = np.empty((len(sequence), 2), dtype=np.float32)
+  |
+  ::: cell 12
+   |
+16 | plt.show()
+   -
+   |
+
+unformatted: File would be reformatted
+  --> participants/nikita/notebooks/model_deeplob.ipynb:cell 2:30:31
+  ::: cell 2
+   |
+29 | overrides += json.loads(os.environ.get("DEEPLOB_OVERRIDES", "[]"))
+   - cfg = compose_notebook_config(config_dir, "model_deeplob", project_root=project_root, overrides=overrides)
+30 + cfg = compose_notebook_config(
+31 +     config_dir, "model_deeplob", project_root=project_root, overrides=overrides
+32 + )
+33 | if os.environ.get("HFT_DATA_ROOT"):
+34 |     data_root = Path(os.environ["HFT_DATA_ROOT"]).resolve()
+   -     cfg.data.train, cfg.data.valid = str(data_root / "train.parquet"), str(data_root / "valid.parquet")
+35 +     cfg.data.train, cfg.data.valid = (
+36 +         str(data_root / "train.parquet"),
+37 +         str(data_root / "valid.parquet"),
+38 +     )
+39 | run_name = f"{cfg.experiment.name}-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:8]}"
+   |
+ ::: cell 4
+  |
+  |
+  ::: cell 6
+   |
+   - train_data = SequenceDataset(resolve_path(project_root, cfg.data.train),
+   -                              max_sequences=cfg.data.max_sequences)
+   - valid_data = SequenceDataset(resolve_path(project_root, cfg.data.valid),
+   -                              mask_path=resolve_path(project_root, cfg.data.valid_mask) if cfg.data.valid_mask else None,
+   -                              max_sequences=cfg.data.max_sequences)
+1  + train_data = SequenceDataset(
+2  +     resolve_path(project_root, cfg.data.train), max_sequences=cfg.data.max_sequences
+3  + )
+4  + valid_data = SequenceDataset(
+5  +     resolve_path(project_root, cfg.data.valid),
+6  +     mask_path=resolve_path(project_root, cfg.data.valid_mask) if cfg.data.valid_mask else None,
+7  +     max_sequences=cfg.data.max_sequences,
+8  + )
+9  | if cfg.data.max_sequences == 1 and cfg.training.validation_every_batches:
+10 |     # Use the same single ID for mini-validation and epoch-end validation.
+   -     monitor_id = SequenceDataset(valid_data.path, mask_path=valid_data.mask_path).sample(
+   -         1, cfg.training.validation_sample_seed).sequence_ids
+11 +     monitor_id = (
+12 +         SequenceDataset(valid_data.path, mask_path=valid_data.mask_path)
+13 +         .sample(1, cfg.training.validation_sample_seed)
+14 +         .sequence_ids
+15 +     )
+16 |     valid_data = valid_data.select(monitor_id)
+17 | checkpoint_dir = resolve_path(project_root, cfg.outputs.checkpoints)
+18 | started = perf_counter()
+   - model.fit(train_data, val_data=valid_data, training=TrainingConfig.from_config(cfg.training),
+   -           checkpoint_dir=checkpoint_dir)
+19 + model.fit(
+20 +     train_data,
+21 +     val_data=valid_data,
+22 +     training=TrainingConfig.from_config(cfg.training),
+23 +     checkpoint_dir=checkpoint_dir,
+24 + )
+25 | training_seconds = perf_counter() - started
+   |
+ ::: cell 8
+  |
+  |
+  ::: cell 10
+   |
+   - report = evaluate(loaded, valid_data, split="valid", scoring_policy="official",
+   -                   artifact=str(artifact), max_sequences=cfg.data.max_sequences)
+1  + report = evaluate(
+2  +     loaded,
+3  +     valid_data,
+4  +     split="valid",
+5  +     scoring_policy="official",
+6  +     artifact=str(artifact),
+7  +     max_sequences=cfg.data.max_sequences,
+8  + )
+9  | display(report)
+--------------------------------------------------------------------------------
+13 |     steps = prediction.steps[99:1099]
+   -     ax.plot(steps, prediction.sequence.targets[99:1099, target], label=f"t{target}", alpha=.8)
+   -     ax.plot(steps, prediction.predictions[99:1099, target], label="prediction", alpha=.8)
+14 +     ax.plot(steps, prediction.sequence.targets[99:1099, target], label=f"t{target}", alpha=0.8)
+15 +     ax.plot(steps, prediction.predictions[99:1099, target], label="prediction", alpha=0.8)
+16 |     ax.legend()
+   -     ax.grid(alpha=.2)
+17 +     ax.grid(alpha=0.2)
+18 | axes[-1].set_xlabel("Шаг внутри батча")
+   |
+  ::: cell 12
+   |
+15 | for step, row in enumerate(real_features):
+   -     value = runtime.predict(SimpleNamespace(seq_ix=prediction.seq_ix, step_in_seq=step,
+   -                                           need_prediction=step >= 99, state=row))
+16 +     value = runtime.predict(
+17 +         SimpleNamespace(
+18 +             seq_ix=prediction.seq_ix, step_in_seq=step, need_prediction=step >= 99, state=row
+19 +         )
+20 +     )
+21 |     if value is not None:
+22 |         values.append(value)
+23 | runtime_seconds = perf_counter() - started
+24 | actual = np.stack(values)
+   - expected = prediction.predictions[99:len(real_features)]
+25 + expected = prediction.predictions[99 : len(real_features)]
+26 | np.testing.assert_allclose(actual, expected, rtol=1e-4, atol=1e-5)
+   - smoke_report = dict(run_name=run_name, config=OmegaConf.to_container(cfg, resolve=True),
+   -                     train_ids=list(train_data.sequence_ids), validation_ids=list(valid_data.sequence_ids),
+   -                     training_seconds=training_seconds, validation=report, submission=build_report,
+   -                     real_probe_steps=len(real_features), real_steps_per_second=len(real_features)/runtime_seconds,
+   -                     real_max_absolute_error=float(np.max(np.abs(actual - expected))),
+   -                     full_validation_verified=False, target_linux_verified=False)
+27 + smoke_report = dict(
+28 +     run_name=run_name,
+29 +     config=OmegaConf.to_container(cfg, resolve=True),
+30 +     train_ids=list(train_data.sequence_ids),
+31 +     validation_ids=list(valid_data.sequence_ids),
+32 +     training_seconds=training_seconds,
+33 +     validation=report,
+34 +     submission=build_report,
+35 +     real_probe_steps=len(real_features),
+36 +     real_steps_per_second=len(real_features) / runtime_seconds,
+37 +     real_max_absolute_error=float(np.max(np.abs(actual - expected))),
+38 +     full_validation_verified=False,
+39 +     target_linux_verified=False,
+40 + )
+41 | report_path = resolve_path(project_root, cfg.outputs.report)
+   |
+
+unformatted: File would be reformatted
+ --> src/hft/__init__.py:6:53
+  |
+5 |
+  - from .utils import FEATURE_COLUMNS, weighted_pearson
+6 + from .utils import FEATURE_COLUMNS, weighted_pearson
+  |
+
+unformatted: File would be reformatted
+  --> src/hft/solution.py:2:1
+   |
+1  | """Inference-only stateful ONNX baseline for the public competition kit."""
+2  +
+3  | from pathlib import Path
+--------------------------------------------------------------------------------
+69 |     import sys
+70 +
+71 |     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+   |
+
+unformatted: File would be reformatted
+   --> src/hft/utils.py:2:1
+    |
+1   | """Competition callback and masked, dataset-global Weighted Pearson scorer."""
+2   +
+3   | from __future__ import annotations
+--------------------------------------------------------------------------------
+12  | N_FEATURES = 112
+    - FEATURE_COLUMNS = [f'i{i}_{g}{j}' for i in range(2)
+    -                    for g, n in [('p', 22), ('v', 22), ('dp', 4), ('dv', 4)] for j in range(n)]
+    - FEATURE_COLUMNS += [f'a{i}' for i in range(8)]
+    - TARGET_COLUMNS = ('t0', 't1')
+13  + FEATURE_COLUMNS = [
+14  +     f"i{i}_{g}{j}"
+15  +     for i in range(2)
+16  +     for g, n in [("p", 22), ("v", 22), ("dp", 4), ("dv", 4)]
+17  +     for j in range(n)
+18  + ]
+19  + FEATURE_COLUMNS += [f"a{i}" for i in range(8)]
+20  + TARGET_COLUMNS = ("t0", "t1")
+21  | METRIC_CLIP = 2.0
+    - METRIC_SPECIFICATION = 'global_wp'
+22  + METRIC_SPECIFICATION = "global_wp"
+23  |
+--------------------------------------------------------------------------------
+36  |     if target.shape != prediction.shape or target.ndim != 1:
+    -         raise ValueError('expected equal one-dimensional target and prediction arrays')
+37  +         raise ValueError("expected equal one-dimensional target and prediction arrays")
+38  |     if not np.isfinite(target).all() or not np.isfinite(prediction).all():
+    -         raise ValueError('target/prediction contains nonfinite values')
+39  +         raise ValueError("target/prediction contains nonfinite values")
+40  |     # The metric clips both arrays. Stored targets and submitted predictions
+--------------------------------------------------------------------------------
+81  |         mask = np.asarray(mask, dtype=bool)
+    -         if targets.shape != (SEQUENCE_LENGTH, 2) or predictions.shape != targets.shape or mask.shape != (SEQUENCE_LENGTH,):
+    -             raise ValueError('one accumulator call must contain exactly one complete 20k block')
+82  +         if (
+83  +             targets.shape != (SEQUENCE_LENGTH, 2)
+84  +             or predictions.shape != targets.shape
+85  +             or mask.shape != (SEQUENCE_LENGTH,)
+86  +         ):
+87  +             raise ValueError("one accumulator call must contain exactly one complete 20k block")
+88  |         if np.any(mask[:WARMUP]):
+    -             raise ValueError('warm-up rows cannot be scored')
+89  +             raise ValueError("warm-up rows cannot be scored")
+90  |         if not np.isfinite(targets).all() or not np.isfinite(predictions[WARMUP:]).all():
+    -             raise ValueError('nonfinite labels or required predictions')
+91  +             raise ValueError("nonfinite labels or required predictions")
+92  |         self.blocks_seen += 1
+--------------------------------------------------------------------------------
+119 |         if not self.selected_rows:
+    -             raise ValueError('no rows selected by the scoring mask')
+120 +             raise ValueError("no rows selected by the scoring mask")
+121 |         per_side = np.zeros(2, dtype=np.float64)
+--------------------------------------------------------------------------------
+129 |                 per_side[side] = np.clip(self.cross[side] / total / (sy * sp), -1.0, 1.0)
+    -         return {'t0': float(per_side[0]), 't1': float(per_side[1]),
+    -                 'weighted_pearson': float(per_side.mean()), 'blocks': self.blocks_seen,
+    -                 'blocks_with_scored_rows': self.nonempty_blocks,
+    -                 'selected_rows': self.selected_rows, 'effective_scored_rows': self.selected_rows,
+    -                 'metric_clip': [-METRIC_CLIP, METRIC_CLIP],
+    -                 'metric_specification': METRIC_SPECIFICATION,
+    -                 'aggregation': 'mean of two target-wise global clipped Weighted Pearson correlations over all masked rows'}
+130 +         return {
+131 +             "t0": float(per_side[0]),
+132 +             "t1": float(per_side[1]),
+133 +             "weighted_pearson": float(per_side.mean()),
+134 +             "blocks": self.blocks_seen,
+135 +             "blocks_with_scored_rows": self.nonempty_blocks,
+136 +             "selected_rows": self.selected_rows,
+137 +             "effective_scored_rows": self.selected_rows,
+138 +             "metric_clip": [-METRIC_CLIP, METRIC_CLIP],
+139 +             "metric_specification": METRIC_SPECIFICATION,
+140 +             "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+141 +         }
+142 |
+143 |
+144 | def validate_sequence(table):
+145 |     if table.num_rows != SEQUENCE_LENGTH:
+    -         raise ValueError('each row group must be exactly one 20k sequence')
+    -     ids = table['seq_ix'].to_numpy()
+146 +         raise ValueError("each row group must be exactly one 20k sequence")
+147 +     ids = table["seq_ix"].to_numpy()
+148 |     if not np.all(ids == ids[0]):
+    -         raise ValueError('multiple sequence IDs in one row group')
+    -     if not np.array_equal(table['step_in_seq'].to_numpy(), np.arange(SEQUENCE_LENGTH)):
+    -         raise ValueError('incorrect step order')
+    -     need = table['need_prediction'].to_numpy().astype(bool)
+149 +         raise ValueError("multiple sequence IDs in one row group")
+150 +     if not np.array_equal(table["step_in_seq"].to_numpy(), np.arange(SEQUENCE_LENGTH)):
+151 +         raise ValueError("incorrect step order")
+152 +     need = table["need_prediction"].to_numpy().astype(bool)
+153 |     if not np.array_equal(need, np.arange(SEQUENCE_LENGTH) >= WARMUP):
+    -         raise ValueError('incorrect warm-up contract')
+154 +         raise ValueError("incorrect warm-up contract")
+155 |     return int(ids[0]), need
+--------------------------------------------------------------------------------
+160 |         self.parquet = pq.ParquetFile(dataset_path)
+    -         expected = ['seq_ix', 'step_in_seq', 'need_prediction', 'is_scored', *FEATURE_COLUMNS, *TARGET_COLUMNS]
+161 +         expected = [
+162 +             "seq_ix",
+163 +             "step_in_seq",
+164 +             "need_prediction",
+165 +             "is_scored",
+166 +             *FEATURE_COLUMNS,
+167 +             *TARGET_COLUMNS,
+168 +         ]
+169 |         if self.parquet.schema_arrow.names != expected:
+    -             raise ValueError('local scoring requires the labeled validation schema')
+170 +             raise ValueError("local scoring requires the labeled validation schema")
+171 |
+--------------------------------------------------------------------------------
+178 |             if seq in seen:
+    -                 raise ValueError('duplicate sequence ID')
+179 +                 raise ValueError("duplicate sequence ID")
+180 |             seen.add(seq)
+    -             features = np.column_stack([table[c].to_numpy() for c in FEATURE_COLUMNS]).astype(np.float32)
+    -             targets = np.column_stack([table[c].to_numpy() for c in TARGET_COLUMNS]).astype(np.float32)
+181 +             features = np.column_stack([table[c].to_numpy() for c in FEATURE_COLUMNS]).astype(
+182 +                 np.float32
+183 +             )
+184 +             targets = np.column_stack([table[c].to_numpy() for c in TARGET_COLUMNS]).astype(
+185 +                 np.float32
+186 +             )
+187 |             predictions = np.full((SEQUENCE_LENGTH, 2), np.nan, dtype=np.float32)
+--------------------------------------------------------------------------------
+192 |                     if value is not None:
+    -                         raise ValueError('return None during warm-up AFTER updating state')
+193 +                         raise ValueError("return None during warm-up AFTER updating state")
+194 |                 else:
+195 |                     value = np.asarray(value, dtype=np.float32)
+196 |                     if value.shape != (2,) or not np.isfinite(value).all():
+    -                         raise ValueError('return two finite scores on every required row')
+197 +                         raise ValueError("return two finite scores on every required row")
+198 |                     predictions[step] = value
+    -             accumulator.add(targets, predictions, table['is_scored'].to_numpy().astype(bool) & need)
+199 +             accumulator.add(targets, predictions, table["is_scored"].to_numpy().astype(bool) & need)
+200 |         result = accumulator.result()
+    -         result['rows_seen'] = len(seen)*SEQUENCE_LENGTH
+    -         result['predictions_required'] = len(seen)*(SEQUENCE_LENGTH-WARMUP)
+201 +         result["rows_seen"] = len(seen) * SEQUENCE_LENGTH
+202 +         result["predictions_required"] = len(seen) * (SEQUENCE_LENGTH - WARMUP)
+203 |         return result
+    |
+
+8 files would be reformatted, 105 files already formatted

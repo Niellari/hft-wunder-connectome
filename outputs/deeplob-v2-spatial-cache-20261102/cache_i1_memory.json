@@ -1,0 +1,13 @@
+{
+  "variant": "cache_i1",
+  "mode": "memory",
+  "passed": true,
+  "max_absolute_error": 2.2351741790771484e-08,
+  "full_pass_seconds": 9.033877138994285,
+  "init_seconds": 0.013975608999317046,
+  "rss_before_bytes": 129880064,
+  "rss_after_bytes": 143298560,
+  "session_warm_rss_increment_bytes": 13418496,
+  "peak_rss_bytes": 152039424,
+  "callback_numpy_buffer_bytes": 16308
+}

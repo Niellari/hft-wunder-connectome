@@ -1,0 +1,13 @@
+{
+  "variant": "spatial_cache",
+  "mode": "memory",
+  "passed": true,
+  "max_absolute_error": 2.2351741790771484e-08,
+  "full_pass_seconds": 9.380615923000732,
+  "init_seconds": 0.01368169899797067,
+  "rss_before_bytes": 129777664,
+  "rss_after_bytes": 144031744,
+  "session_warm_rss_increment_bytes": 14254080,
+  "peak_rss_bytes": 152678400,
+  "callback_numpy_buffer_bytes": 16308
+}

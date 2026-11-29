@@ -1,0 +1,13 @@
+{
+  "variant": "step_matmul",
+  "mode": "memory",
+  "passed": true,
+  "max_absolute_error": 2.60770320892334e-08,
+  "full_pass_seconds": 11.368000252005004,
+  "init_seconds": 0.014076993000344373,
+  "rss_before_bytes": 129888256,
+  "rss_after_bytes": 144326656,
+  "session_warm_rss_increment_bytes": 14438400,
+  "peak_rss_bytes": 153276416,
+  "callback_numpy_buffer_bytes": 14280
+}

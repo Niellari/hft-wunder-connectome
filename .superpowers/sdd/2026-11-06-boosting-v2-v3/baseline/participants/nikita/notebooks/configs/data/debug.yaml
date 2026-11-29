@@ -1,0 +1,5 @@
+defaults:
+  - /data/connectome@_here_
+  - _self_
+
+max_sequences: 1

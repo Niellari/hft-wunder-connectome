@@ -1,0 +1,13 @@
+{
+  "variant": "arena_8m",
+  "mode": "memory",
+  "passed": true,
+  "max_absolute_error": 0.0,
+  "full_pass_seconds": 7.660155639001459,
+  "init_seconds": 0.010856362998310942,
+  "rss_before_bytes": 129699840,
+  "rss_after_bytes": 142393344,
+  "session_warm_rss_increment_bytes": 12693504,
+  "peak_rss_bytes": 150953984,
+  "callback_numpy_buffer_bytes": 14280
+}

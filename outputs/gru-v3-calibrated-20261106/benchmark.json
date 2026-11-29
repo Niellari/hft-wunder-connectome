@@ -1,0 +1,38 @@
+{
+  "source_sha256": "321ec67b93f3c5dde2c0901ca4532072dad5f65753c2e6519e93ea3555f6a6fd",
+  "rows": 20000,
+  "seq_ix": 256678,
+  "results": [
+    {
+      "plain": {
+        "elapsed_seconds": 0.8085637550029787,
+        "events_per_second": 24735.217076266694
+      },
+      "bound": {
+        "elapsed_seconds": 0.7724604809991433,
+        "events_per_second": 25891.292165692266
+      }
+    },
+    {
+      "bound": {
+        "elapsed_seconds": 0.7874393029997009,
+        "events_per_second": 25398.783022146912
+      },
+      "plain": {
+        "elapsed_seconds": 0.8112596619976102,
+        "events_per_second": 24653.01917114044
+      }
+    },
+    {
+      "plain": {
+        "elapsed_seconds": 0.7772086719996878,
+        "events_per_second": 25733.114825574197
+      },
+      "bound": {
+        "elapsed_seconds": 0.7705116700017243,
+        "events_per_second": 25956.77752675082
+      }
+    }
+  ],
+  "exact_predictions_and_states": true
+}

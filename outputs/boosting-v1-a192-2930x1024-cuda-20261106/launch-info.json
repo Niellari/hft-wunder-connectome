@@ -1,0 +1,7 @@
+{
+  "queue_pid": 24755,
+  "train_batches": 2930,
+  "rows_per_batch": 1024,
+  "train_rows": 3000320,
+  "wait_for_pid": 23734
+}

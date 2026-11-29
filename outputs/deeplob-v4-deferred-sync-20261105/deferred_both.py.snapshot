@@ -1,0 +1,44 @@
+def fit_deferred_both(network: nn.Module, batches: tuple[SequenceBatch, ...], *, optimizer: torch.optim.Optimizer, training: TrainingConfig, collect_predictions: bool=True, epoch: int=0) -> BatchTrainingResult:
+    """Trains causal chunks using the network's state lifecycle methods."""
+    deferred = []
+    from .progress import TrainingStatistics
+    if not batches:
+        raise ValueError('training requires a nonempty group')
+    for batch in batches:
+        batch.validate()
+        if batch.targets is None:
+            raise ValueError('training requires targets')
+    device = next(network.parameters()).device
+    predictions = torch.empty((len(batches), len(batches[0].steps), 2), device=device, dtype=torch.float32) if collect_predictions else None
+    statistics = TrainingStatistics()
+    hidden = network.initial_state(len(batches))
+    for start in range(0, len(batches[0].steps), training.chunk_length):
+        stop = min(start + training.chunk_length, len(batches[0].steps))
+        x = torch.from_numpy(np.stack([batch.features[start:stop] for batch in batches])).to(device)
+        output, hidden = network(x, hidden)
+        if predictions is not None:
+            predictions[:, start:stop].copy_(output.detach())
+        selected = torch.from_numpy(np.stack([batch.need_prediction[start:stop] for batch in batches])).to(device)
+        if selected.any():
+            target = torch.from_numpy(np.stack([batch.targets[start:stop] for batch in batches])).to(device)
+            loss = (output[selected] - target[selected]).square().mean()
+            if not torch.isfinite(loss):
+                raise ValueError('nonfinite training loss')
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            gradient_norm = _clip_grad_norm_float64_(network.parameters(), training.gradient_clip)
+            if _logger.isEnabledFor(logging.DEBUG):
+                _logger.debug('Recurrent chunk: epoch=%d seq_ix=%s start=%d stop=%d loss=%.6g grad_norm=%.6g', epoch, batches[0].seq_ix if len(batches) == 1 else [batch.seq_ix for batch in batches], start, stop, float(loss.detach()), float(gradient_norm))
+            optimizer.step()
+            deferred.append((loss.detach(), selected.sum(), gradient_norm.detach()))
+        hidden = network.detach_state(hidden)
+    if deferred:
+        losses = torch.stack([value[0] for value in deferred]).cpu().tolist()
+        counts = torch.stack([value[1] for value in deferred]).cpu().tolist()
+        norms = torch.stack([value[2] for value in deferred]).cpu().tolist()
+        for loss_value, count, norm in zip(losses, counts, norms, strict=True):
+            statistics.add_step(loss_value, count * 2, norm, training.gradient_clip)
+    if predictions is not None:
+        host_predictions = predictions.cpu().numpy()
+        predictions = tuple((value.copy() for value in host_predictions))
+    return BatchTrainingResult(predictions, statistics)

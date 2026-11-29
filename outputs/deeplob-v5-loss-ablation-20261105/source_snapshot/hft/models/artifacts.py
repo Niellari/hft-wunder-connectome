@@ -1,0 +1,1070 @@
+"""Atomic two-file artifacts for registered PyTorch models."""
+
+import json
+import pickle
+import tempfile
+from collections.abc import Mapping
+from contextlib import contextmanager
+from copy import deepcopy
+from dataclasses import asdict
+from pathlib import Path
+
+import torch
+from omegaconf import OmegaConf
+
+from hft.models import training
+from hft.models.base import PyTorchModel
+from hft.utils import TARGET_COLUMNS
+
+
+def save_model(
+    model: PyTorchModel,
+    path: Path,
+    *,
+    training_state: training.TrainingState | None = None,
+    best_weights: Mapping[str, torch.Tensor] | None = None,
+    resume_payload: Mapping | None = None,
+    validation_report: dict | None = None,
+    full_validation_report: dict | None = None,
+) -> None:
+    """Publishes current/best tensors and one metadata dictionary atomically.
+
+    Args:
+        model: Registered PyTorch model holding the current weights.
+        path: New or empty output directory.
+        training_state: Completed-batch position for continuation, if any.
+        best_weights: Previous best epoch-end weights for continuation.
+        resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+        validation_report: Optional mini-validation report.
+        full_validation_report: Optional epoch-end validation report.
+
+    Raises:
+        FileExistsError: The directory contains an existing artifact.
+        ValueError: The model type, state or best weights are inconsistent.
+    """
+    if PyTorchModel.registry.get(model.model_kind) is not type(model):
+        raise ValueError("model kind must identify its registered class")
+    if training_state is not None:
+        training_state = training.TrainingState.from_dict(training_state.to_dict())
+        if (training_state.best_epoch is None) != (best_weights is None):
+            raise ValueError("best weights must match best validation state")
+    if best_weights is not None:
+        validate_best_weights(model, best_weights)
+    restoring = (
+        training_state is not None and training_state.continuation_mode == "restore_optimizer"
+    )
+    if restoring:
+        resume_payload = training._validate_resume_payload(resume_payload, model.network)
+    elif resume_payload is not None:
+        raise ValueError("optimizer/RNG payload requires an epoch checkpoint")
+    path = Path(path).resolve()
+    if path.exists() and (not path.is_dir() or any(path.iterdir())):
+        raise FileExistsError(f"artifact already exists: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    metadata = dict(
+        format_version=4 if restoring else 3,
+        kind=model.model_kind,
+        architecture=model.architecture,
+        input_schema=dict(
+            input_size=model.input_size,
+            feature_columns=list(model.feature_columns)
+            if model.feature_columns is not None
+            else None,
+        ),
+        target_columns=list(TARGET_COLUMNS),
+        weights="weights.pt",
+        resolved_config=model.resolved_config,
+        selected_epoch=None if training_state is not None else model.selected_epoch,
+        history=training_state.history
+        if training_state is not None
+        else [asdict(r) for r in model.history],
+        training_state=training_state.to_dict() if training_state is not None else None,
+        validation=validation_report,
+        full_validation=full_validation_report,
+    )
+    # Validate finiteness before writing either file; YAML otherwise accepts NaN.
+    json.dumps(metadata, allow_nan=False)
+    weights = {"current": {k: v.detach().cpu() for k, v in model.network.state_dict().items()}}
+    if best_weights is not None:
+        weights["best"] = {k: v.detach().cpu().clone() for k, v in best_weights.items()}
+    if restoring:
+        weights["resume"] = resume_payload
+    with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+        temporary = Path(staging) / "artifact"
+        temporary.mkdir()
+        torch.save(weights, temporary / "weights.pt")
+        OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
+        if path.exists():
+            path.rmdir()
+        temporary.rename(path)
+
+
+def load_model(path: Path) -> PyTorchModel:
+    """Loads the current format and its fixed external feature schema."""
+    path = Path(path).resolve()
+    if not (path / "metadata.yaml").exists():
+        raise ValueError("unsupported artifact layout: metadata.yaml is required")
+    metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
+    if (
+        not isinstance(metadata, dict)
+        or type(metadata.get("format_version")) is not int
+        or metadata.get("format_version") not in {3, 4}
+        or metadata.get("target_columns") != list(TARGET_COLUMNS)
+        or metadata.get("weights") != "weights.pt"
+    ):
+        raise ValueError("unsupported or incompatible artifact metadata")
+    schema = metadata.get("input_schema")
+    if not isinstance(schema, dict) or set(schema) != {"input_size", "feature_columns"}:
+        raise ValueError("invalid feature input schema")
+    width, columns = schema["input_size"], schema["feature_columns"]
+    if (
+        type(width) is not int
+        or width <= 0
+        or (
+            columns is not None
+            and (
+                not isinstance(columns, list)
+                or len(columns) != width
+                or any(not isinstance(name, str) or not name for name in columns)
+                or len(set(columns)) != len(columns)
+            )
+        )
+    ):
+        raise ValueError("invalid feature input schema")
+    model_type = PyTorchModel.registry.get(metadata.get("kind"))
+    if model_type is None:
+        raise ValueError("unknown model kind; import its registered model class before loading")
+    if (path / "weights.pt").resolve().parent != path:
+        raise ValueError("weights path escapes artifact directory")
+    try:
+        model = model_type(**metadata["architecture"])
+        model.validate_input_schema(width, columns)
+        model.feature_columns = tuple(columns) if columns is not None else None
+        weights = torch.load(path / "weights.pt", map_location="cpu", weights_only=True)
+        if (
+            not isinstance(weights, Mapping)
+            or "current" not in weights
+            or set(weights)
+            - (
+                {"current", "best", "resume"}
+                if metadata["format_version"] == 4
+                else {"current", "best"}
+            )
+        ):
+            raise ValueError("invalid artifact weight container")
+        model.network.load_state_dict(weights["current"])
+        model.resolved_config = metadata["resolved_config"]
+        if not isinstance(model.resolved_config, dict):
+            raise ValueError("invalid resolved configuration")
+        model.history = [training.EpochRecord(**v) for v in metadata.get("history", [])]
+    except (OSError, EOFError, KeyError, TypeError, RuntimeError, pickle.UnpicklingError) as error:
+        raise ValueError("incompatible model architecture, metadata or weights") from error
+    model.network.eval()
+    model.fitted = True
+    model.selected_epoch = metadata.get("selected_epoch")
+    payload = metadata.get("training_state")
+    if payload is not None:
+        state = training.TrainingState.from_dict(payload)
+        restoring = state.continuation_mode == "restore_optimizer"
+        if restoring != (metadata["format_version"] == 4):
+            raise ValueError("checkpoint format does not match continuation mode")
+        if restoring:
+            model._resume_payload = training._validate_resume_payload(
+                weights.get("resume"), model.network
+            )
+        best = weights.get("best")
+        if (state.best_epoch is None) != (best is None):
+            raise ValueError("best weights must match best validation state")
+        if best is not None:
+            validate_best_weights(model, best)
+        model._resume_state = state
+        model._resume_best_weights = best
+        model._checkpoint_origin = path
+        model._resume_architecture = deepcopy(model.architecture)
+    elif metadata["format_version"] == 4:
+        raise ValueError("epoch checkpoint requires training state")
+    return model
+
+
+def validate_best_weights(model, weights: Mapping[str, torch.Tensor]) -> None:
+    candidate = deepcopy(model.network).cpu()
+    try:
+        candidate.load_state_dict(weights)
+        if not all(torch.isfinite(value).all() for value in candidate.state_dict().values()):
+            raise ValueError("nonfinite best model weights")
+    except (RuntimeError, TypeError, KeyError, AttributeError) as error:
+        raise ValueError("incompatible best model weights") from error
+
+
+# Registry persistence extends the existing artifact format without changing loaders.
+REGISTRY_MAX_BYTES = 100 * 1024 * 1024
+
+
+def _registry_id(value: str) -> str:
+    import re
+
+    if not isinstance(value, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value):
+        raise ValueError("IDs must contain lowercase letters, digits and single hyphens")
+    return value
+
+
+def _registry_text(value, name: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a nonempty string")
+    return value
+
+
+def _registry_now() -> str:
+    from datetime import UTC, datetime
+
+    return datetime.now(UTC).isoformat()
+
+
+def _registry_hash(path: Path) -> str:
+    import hashlib
+
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _registry_core_hash(metadata: dict) -> str:
+    import hashlib
+
+    core = {key: value for key, value in metadata.items() if key != "registry"}
+    return hashlib.sha256(
+        json.dumps(core, sort_keys=True, allow_nan=False, ensure_ascii=False).encode()
+    ).hexdigest()
+
+
+def _registry_file(path: Path) -> Path:
+    if any(parent.is_symlink() for parent in (path, *path.parents)):
+        raise ValueError(f"symlink is not permitted: {path}")
+    if not path.is_file():
+        raise ValueError(f"required file is missing: {path}")
+    if path.stat().st_size >= REGISTRY_MAX_BYTES:
+        raise ValueError(f"file must be smaller than 100 MiB: {path}")
+    return path
+
+
+def _registry_model_dir(root: Path, instance_id: str) -> Path:
+    path = Path(root).absolute() / "models" / _registry_id(instance_id)
+    if any(parent.is_symlink() for parent in (path, *path.parents)):
+        raise ValueError(f"symlink is not permitted: {path}")
+    return path
+
+
+def _registry_preset(model_ref: str, kind: str) -> None:
+    import re
+
+    from hydra import compose, initialize_config_dir
+    from hydra.utils import get_object
+
+    if not isinstance(model_ref, str) or not re.fullmatch(
+        r"models/[a-z0-9_]+/[a-z0-9_-]+", model_ref
+    ):
+        raise ValueError("model_ref must name an existing models/<family>/<version> preset")
+    _, family, version = model_ref.split("/")
+    config_root = Path(__file__).parents[1] / "configs"
+    if not (config_root / f"{model_ref}.yaml").is_file():
+        raise ValueError(f"unknown model preset: {model_ref}")
+    with initialize_config_dir(version_base="1.3", config_dir=str(config_root)):
+        config = compose(
+            config_name="workflow",
+            overrides=[f"models/gru@model={version}"]
+            if family == "gru"
+            else ["~models/gru@model", f"+models/{family}@model={version}"],
+        )
+    model_type = get_object(config.model._target_)
+    if getattr(model_type, "model_kind", None) != kind or family != kind:
+        raise ValueError("artifact family does not match preset family")
+
+
+def _registry_evaluation(value: dict, *, default_author: str | None = None) -> dict:
+    from math import isfinite
+
+    if not isinstance(value, dict):
+        raise ValueError("evaluation must be a mapping")
+    permitted = {
+        "evaluation_id",
+        "source",
+        "score",
+        "t0",
+        "t1",
+        "execution_seconds",
+        "peak_ram_mb",
+        "protocol",
+        "dataset",
+        "environment",
+        "timing_scope",
+        "author",
+        "measured_at",
+        "note",
+        "external_reference",
+        "submission_id",
+        "measurement_origin",
+        "metric_origins",
+        "source_report",
+    }
+    if set(value) - permitted:
+        raise ValueError(f"unknown evaluation fields: {sorted(set(value) - permitted)}")
+    result = dict(value)
+    _registry_id(result.get("evaluation_id"))
+    source = result.get("source")
+    if source not in {"local", "test_system"}:
+        raise ValueError("evaluation source must be local or test_system")
+    metrics = ("score", "t0", "t1", "execution_seconds", "peak_ram_mb")
+    for field in metrics:
+        number = result.get(field)
+        if number is not None:
+            lower, upper = (-1, 1) if field in {"score", "t0", "t1"} else (0, float("inf"))
+            if (
+                type(number) not in (int, float)
+                or not isfinite(number)
+                or not lower <= number <= upper
+            ):
+                raise ValueError(f"invalid {field}")
+        result[field] = number
+    if all(result[field] is None for field in metrics):
+        raise ValueError("evaluation requires at least one measurement")
+    if source == "local":
+        if result["score"] is None:
+            raise ValueError("local evaluation requires score")
+        _registry_text(result.get("protocol"), "protocol")
+        _registry_text(result.get("dataset"), "dataset")
+    else:
+        result.setdefault("protocol", "competition-test")
+    result.setdefault(
+        "timing_scope", "evaluation_total" if source == "local" else "test_system_reported"
+    )
+    if result["timing_scope"] not in {
+        "evaluation_total",
+        "inference_total",
+        "test_system_reported",
+    }:
+        raise ValueError("unknown timing_scope")
+    if source == "test_system" and result["timing_scope"] != "test_system_reported":
+        raise ValueError("test-system results require test_system_reported timing scope")
+    result.setdefault("author", default_author)
+    _registry_text(result["author"], "author")
+    result.setdefault("measurement_origin", "user_reported")
+    if result["measurement_origin"] not in {"user_reported", "imported_report", "mixed"}:
+        raise ValueError("unknown measurement origin")
+    origins = result.get("metric_origins", {})
+    if not isinstance(origins, dict) or set(origins) - set(metrics):
+        raise ValueError("metric_origins must map metric names to their source")
+    default_origin = result["measurement_origin"]
+    normalized_origins = {}
+    for field in metrics:
+        if result[field] is None:
+            continue
+        origin = origins.get(field, default_origin)
+        if origin not in {"user_reported", "imported_report"}:
+            raise ValueError(f"missing or invalid origin for {field}")
+        normalized_origins[field] = origin
+    result["metric_origins"] = normalized_origins
+    unique_origins = set(normalized_origins.values())
+    result["measurement_origin"] = (
+        next(iter(unique_origins)) if len(unique_origins) == 1 else "mixed"
+    )
+    for key in (
+        "protocol",
+        "dataset",
+        "environment",
+        "measured_at",
+        "note",
+        "external_reference",
+        "source_report",
+    ):
+        if key in result and result[key] is not None:
+            _registry_text(result[key], key)
+    if result.get("submission_id") is not None:
+        _registry_id(result["submission_id"])
+    json.dumps(result, allow_nan=False)
+    return result
+
+
+def _registry_write_metadata(path: Path, metadata: dict) -> None:
+    import os
+
+    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".yaml", delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        OmegaConf.save(OmegaConf.create(metadata), temporary)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+@contextmanager
+def registry_lock(root: Path):
+    """Serializes registry mutations; a stale lock is never silently removed."""
+    import os
+
+    root = Path(root).absolute()
+    _registry_model_dir(root, "path-check")
+    root.mkdir(parents=True, exist_ok=True)
+    lock = root / ".registry.lock"
+    try:
+        descriptor = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError as error:
+        raise ValueError(f"registry is locked: {lock}; check for an active writer") from error
+    try:
+        with os.fdopen(descriptor, "w") as stream:
+            stream.write(str(os.getpid()))
+        yield
+    finally:
+        lock.unlink()
+
+
+def _registry_training_summary(value: dict) -> dict:
+    """Validates reported training facts independently of artifact configuration."""
+    allowed = {"batches", "epochs", "rows", "dataset", "note", "author", "recorded_at"}
+    if not isinstance(value, dict) or set(value) - allowed:
+        raise ValueError("invalid training summary fields")
+    for key in ("batches", "epochs", "rows"):
+        count = value.get(key)
+        if count is not None and (type(count) is not int or count < 0):
+            raise ValueError(f"training {key} must be a nonnegative integer")
+    for key in ("dataset", "note", "author", "recorded_at"):
+        if value.get(key) is not None:
+            _registry_text(value[key], f"training {key}")
+    if not any(value.get(key) is not None for key in allowed - {"author", "recorded_at"}):
+        raise ValueError("training summary requires at least one fact")
+    return dict(value)
+
+
+def record_training_summary(root: Path, instance_id: str, summary: dict, *, author: str) -> dict:
+    """Adds or updates known training facts without changing weights or evaluations.
+
+    Args:
+        root: Registry directory.
+        instance_id: Existing trained instance ID.
+        summary: Known batches, completed epochs, rows, dataset or explanatory note.
+        author: Person recording these facts.
+
+    Returns:
+        Updated instance metadata.
+
+    Raises:
+        ValueError: The instance, fields or values are invalid.
+    """
+    _registry_text(author, "author")
+    if set(summary) - {"batches", "epochs", "rows", "dataset", "note"}:
+        raise ValueError("invalid training summary fields")
+    _registry_training_summary(summary)
+    with registry_lock(root):
+        metadata = next(
+            (r for r in read_registry(root) if r["registry"]["instance_id"] == instance_id), None
+        )
+        if metadata is None:
+            raise ValueError(f"unknown model instance: {instance_id}")
+        previous = metadata["registry"].get("training_summary", {})
+        updated = _registry_training_summary(dict(previous, **summary, author=author))
+        if updated != previous:
+            updated["recorded_at"] = _registry_now()
+            metadata["registry"]["training_summary"] = updated
+            _registry_write_metadata(
+                _registry_model_dir(root, instance_id) / "metadata.yaml", metadata
+            )
+        return metadata
+
+
+def read_registry(root: Path) -> list[dict]:
+    """Reads records and validates artifact identity, measurements and submissions.
+
+    Args:
+        root: Registry directory containing models/<instance_id>.
+
+    Returns:
+        Artifact metadata dictionaries, ordered by instance ID.
+
+    Raises:
+        ValueError: A record, checksum, preset or referenced file is invalid.
+    """
+    root = Path(root).absolute()
+    models = _registry_model_dir(root, "path-check").parent
+    if not models.exists():
+        return []
+    records, identities = [], set()
+    for path in sorted(models.iterdir()):
+        _registry_id(path.name)
+        if not path.is_dir() or path.is_symlink():
+            raise ValueError(f"invalid model directory: {path}")
+        metadata_path = _registry_file(path / "metadata.yaml")
+        try:
+            metadata = OmegaConf.to_container(OmegaConf.load(metadata_path), resolve=True)
+            registry = metadata["registry"]
+            artifact_type = registry.get("artifact_type", "pytorch")
+            if artifact_type == "submission_zip":
+                primary = _registry_id(registry["primary_submission_id"])
+                info = _registry_submission_info(path / "submissions" / f"{primary}.zip")
+                weights_hash, weights_bytes = info["weights_sha256"], info["weights_bytes"]
+                if metadata["deployment"] != info["deployment"]:
+                    raise ValueError("deployment does not match stored submission")
+                if metadata["submission_sha256"] != info["archive_sha256"]:
+                    raise ValueError("submission checksum mismatch")
+                if metadata["kind"] != info["kind"]:
+                    raise ValueError("submission family mismatch")
+                if not any(s["submission_id"] == primary for s in registry["submissions"]):
+                    raise ValueError("primary submission is missing from registry")
+            elif artifact_type == "pytorch":
+                weights = _registry_file(path / "weights.pt")
+                weights_hash, weights_bytes = _registry_hash(weights), weights.stat().st_size
+            else:
+                raise ValueError("unsupported registry artifact type")
+            if registry["schema_version"] != 1 or registry["instance_id"] != path.name:
+                raise ValueError("unsupported registry schema or instance ID")
+            _registry_text(registry["label"], "label")
+            _registry_text(registry["author"], "author")
+            if "training_summary" in registry:
+                _registry_training_summary(registry["training_summary"])
+            if registry["weights_sha256"] != weights_hash:
+                raise ValueError(f"weights checksum mismatch: {path.name}")
+            if registry["weights_bytes"] != weights_bytes:
+                raise ValueError(f"weights size mismatch: {path.name}")
+            if registry["artifact_sha256"] != _registry_core_hash(metadata):
+                raise ValueError(f"metadata checksum mismatch: {path.name}")
+            _registry_preset(registry["model_ref"], metadata["kind"])
+            identity = (registry["weights_sha256"], registry["artifact_sha256"])
+            if identity in identities:
+                raise ValueError("artifact already registered under another ID")
+            identities.add(identity)
+            submissions = set()
+            for item in registry["submissions"]:
+                sid = _registry_id(item["submission_id"])
+                if sid in submissions:
+                    raise ValueError("duplicate submission ID")
+                submissions.add(sid)
+                file = _registry_file(path / "submissions" / f"{sid}.zip")
+                if _registry_hash(file) != item["sha256"] or file.stat().st_size != item["bytes"]:
+                    raise ValueError("submission checksum mismatch")
+            evaluations = registry["evaluations"]
+            ids = set()
+            for item in evaluations:
+                eid = _registry_id(item["evaluation_id"])
+                if eid in ids or not item["revisions"]:
+                    raise ValueError("duplicate evaluation ID or empty revisions")
+                ids.add(eid)
+                for revision in item["revisions"]:
+                    value = {
+                        k: v for k, v in revision.items() if k not in {"recorded_at", "reason"}
+                    }
+                    _registry_evaluation(value)
+                    if value["evaluation_id"] != eid:
+                        raise ValueError("evaluation ID mismatch")
+                    if value.get("submission_id") and value["submission_id"] not in submissions:
+                        raise ValueError("unknown submission ID")
+            if not evaluations:
+                raise ValueError("registered models require an evaluation")
+            if artifact_type == "pytorch":
+                loaded = load_model(path)
+                if not all(torch.isfinite(v).all() for v in loaded.network.state_dict().values()):
+                    raise ValueError("nonfinite model weights")
+        except (KeyError, TypeError, AttributeError) as error:
+            raise ValueError(f"invalid registry metadata: {path.name}") from error
+        records.append(metadata)
+    return records
+
+
+def register_model(
+    root: Path,
+    source: Path,
+    *,
+    instance_id: str,
+    model_ref: str,
+    author: str,
+    evaluation: dict,
+    label: str | None = None,
+    training_commit: str | None = None,
+) -> dict:
+    """Copies a PyTorch artifact or complete deployment ZIP with an initial evaluation."""
+    import shutil
+
+    root, source = Path(root).absolute(), Path(source).absolute()
+    if source.is_file():
+        return _register_submission_model(
+            root,
+            source,
+            instance_id=instance_id,
+            model_ref=model_ref,
+            author=author,
+            evaluation=evaluation,
+            label=label,
+            training_commit=training_commit,
+        )
+    target = _registry_model_dir(root, instance_id)
+    _registry_text(author, "author")
+    _registry_text(label or instance_id, "label")
+    for name in ("weights.pt", "metadata.yaml"):
+        _registry_file(source / name)
+    metadata = OmegaConf.to_container(OmegaConf.load(source / "metadata.yaml"), resolve=True)
+    metadata.pop("registry", None)
+    loaded = load_model(source)
+    if not all(torch.isfinite(v).all() for v in loaded.network.state_dict().values()):
+        raise ValueError("nonfinite model weights")
+    _registry_preset(model_ref, metadata["kind"])
+    initial = _registry_evaluation(evaluation, default_author=author)
+    if initial.get("submission_id"):
+        raise ValueError("attach a submission before referring to its ID")
+    registry = dict(
+        schema_version=1,
+        instance_id=instance_id,
+        label=label or instance_id,
+        author=author,
+        model_ref=model_ref,
+        registered_at=_registry_now(),
+        training_commit=training_commit,
+        weights_sha256=_registry_hash(source / "weights.pt"),
+        weights_bytes=(source / "weights.pt").stat().st_size,
+        source_metadata_sha256=_registry_hash(source / "metadata.yaml"),
+        artifact_sha256=_registry_core_hash(metadata),
+        submissions=[],
+        evaluations=[
+            dict(
+                evaluation_id=initial["evaluation_id"],
+                revisions=[
+                    dict(initial, recorded_at=_registry_now(), reason="initial registration")
+                ],
+            )
+        ],
+    )
+    with registry_lock(root):
+        records = read_registry(root)
+        for record in records:
+            other = record["registry"]
+            if other["instance_id"] == instance_id:
+                same = all(
+                    other[key] == registry[key]
+                    for key in (
+                        "model_ref",
+                        "weights_sha256",
+                        "artifact_sha256",
+                        "author",
+                        "label",
+                        "training_commit",
+                    )
+                )
+                first = other["evaluations"][0]["revisions"][0]
+                if same and initial == {
+                    k: v for k, v in first.items() if k not in {"recorded_at", "reason"}
+                }:
+                    return record
+                raise ValueError("instance ID already exists with different content")
+            if (other["weights_sha256"], other["artifact_sha256"]) == (
+                registry["weights_sha256"],
+                registry["artifact_sha256"],
+            ):
+                raise ValueError(f"artifact already registered: {other['instance_id']}")
+        metadata["registry"] = registry
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=root, prefix=".register-") as staging:
+            temporary = Path(staging) / "artifact"
+            temporary.mkdir()
+            shutil.copyfile(source / "weights.pt", temporary / "weights.pt")
+            OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
+            if _registry_hash(temporary / "weights.pt") != registry["weights_sha256"]:
+                raise ValueError("source weights changed while copying")
+            load_model(temporary)
+            temporary.rename(target)
+    return metadata
+
+
+def record_evaluation(
+    root: Path,
+    instance_id: str,
+    evaluation: dict,
+    *,
+    mode: str = "add",
+    reason: str | None = None,
+) -> dict:
+    """Appends a result or a revision; supplements cannot overwrite existing observations."""
+    if mode not in {"add", "supplement", "correct"}:
+        raise ValueError("mode must be add, supplement or correct")
+    path = _registry_model_dir(root, instance_id)
+    with registry_lock(root):
+        records = read_registry(root)
+        metadata = next((r for r in records if r["registry"]["instance_id"] == instance_id), None)
+        if metadata is None:
+            raise ValueError(f"unknown model instance: {instance_id}")
+        registry = metadata["registry"]
+        eid = _registry_id(evaluation.get("evaluation_id"))
+        existing = next((e for e in registry["evaluations"] if e["evaluation_id"] == eid), None)
+        latest = (
+            {}
+            if existing is None
+            else {
+                k: v
+                for k, v in existing["revisions"][-1].items()
+                if k not in {"recorded_at", "reason"}
+            }
+        )
+        if existing is None and mode != "add":
+            raise ValueError("cannot revise an unknown evaluation")
+        if mode == "add":
+            value = _registry_evaluation(evaluation, default_author=registry["author"])
+        else:
+            if set(evaluation) & {"source", "protocol", "dataset", "environment", "timing_scope"}:
+                for key in ("source", "protocol", "dataset", "environment", "timing_scope"):
+                    if (
+                        key in evaluation
+                        and latest.get(key) is not None
+                        and latest.get(key) != evaluation[key]
+                    ):
+                        raise ValueError(
+                            "changed protocol or environment requires a new evaluation ID"
+                        )
+            if mode == "supplement" and any(
+                latest.get(key) is not None and latest.get(key) != value
+                for key, value in evaluation.items()
+                if key not in {"evaluation_id", "author"}
+                and not (
+                    key == "note"
+                    and isinstance(value, str)
+                    and value.startswith(str(latest.get("note", "")) + " ")
+                )
+            ):
+                raise ValueError("supplement cannot overwrite values; use explicit correction")
+            combined = dict(latest, **evaluation)
+            origins = dict(latest.get("metric_origins", {}))
+            for metric in ("score", "t0", "t1", "execution_seconds", "peak_ram_mb"):
+                if metric in evaluation and evaluation[metric] != latest.get(metric):
+                    origins[metric] = evaluation.get("metric_origins", {}).get(
+                        metric, evaluation.get("measurement_origin", "user_reported")
+                    )
+            combined["metric_origins"] = origins
+            value = _registry_evaluation(combined)
+        if existing and value == latest:
+            return metadata
+        if existing and mode == "add":
+            raise ValueError("evaluation exists; use supplement or explicit correction")
+        if existing:
+            _registry_text(reason, "revision reason")
+        if value.get("submission_id") not in {
+            None,
+            *[s["submission_id"] for s in registry["submissions"]],
+        }:
+            raise ValueError("unknown submission ID")
+        if existing is None:
+            existing = dict(evaluation_id=eid, revisions=[])
+            registry["evaluations"].append(existing)
+        existing["revisions"].append(dict(value, recorded_at=_registry_now(), reason=reason))
+        _registry_write_metadata(path / "metadata.yaml", metadata)
+        return metadata
+
+
+def attach_submission(
+    root: Path,
+    instance_id: str,
+    source: Path,
+    *,
+    submission_id: str,
+    author: str,
+) -> dict:
+    """Stores an exact ZIP, attributed to the user asserting its artifact association."""
+    import shutil
+    import zipfile
+
+    path = _registry_model_dir(root, instance_id)
+    _registry_id(submission_id)
+    _registry_text(author, "author")
+    source = _registry_file(Path(source).absolute())
+    if not zipfile.is_zipfile(source):
+        raise ValueError("submission must be a ZIP file")
+    checksum = _registry_hash(source)
+    with registry_lock(root):
+        records = read_registry(root)
+        metadata = next((r for r in records if r["registry"]["instance_id"] == instance_id), None)
+        if metadata is None:
+            raise ValueError(f"unknown model instance: {instance_id}")
+        submissions = metadata["registry"]["submissions"]
+        existing = next((s for s in submissions if s["submission_id"] == submission_id), None)
+        if existing:
+            if existing["sha256"] == checksum:
+                return metadata
+            raise ValueError("submission ID already exists with different content")
+        destination = path / "submissions" / f"{submission_id}.zip"
+        if any(parent.is_symlink() for parent in (destination, *destination.parents)):
+            raise ValueError("symlink is not permitted in submission path")
+        if destination.exists():
+            # Recover a writer interrupted after ZIP publication but before metadata.
+            if _registry_hash(_registry_file(destination)) != checksum:
+                raise ValueError("submission file already exists with different content")
+        destination.parent.mkdir(exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+        try:
+            shutil.copyfile(source, temporary)
+            if _registry_hash(temporary) != checksum:
+                raise ValueError("submission changed while copying")
+            if not destination.exists():
+                temporary.rename(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+        submissions.append(
+            dict(
+                submission_id=submission_id,
+                sha256=checksum,
+                bytes=destination.stat().st_size,
+                author=author,
+                recorded_at=_registry_now(),
+                association="user_reported",
+            )
+        )
+        _registry_write_metadata(path / "metadata.yaml", metadata)
+        return metadata
+
+
+def validate_report_artifact(root: Path, instance_id: str, source: Path) -> None:
+    """Checks an evaluator report's artifact against the registered immutable identity."""
+    source = Path(source).absolute()
+    records = read_registry(root)
+    record = next((r for r in records if r["registry"]["instance_id"] == instance_id), None)
+    if record is None:
+        raise ValueError(f"unknown model instance: {instance_id}")
+    try:
+        weights = _registry_file(source / "weights.pt")
+        metadata_path = _registry_file(source / "metadata.yaml")
+        metadata = OmegaConf.to_container(OmegaConf.load(metadata_path), resolve=True)
+        matches = (
+            _registry_hash(weights) == record["registry"]["weights_sha256"]
+            and _registry_core_hash(metadata) == record["registry"]["artifact_sha256"]
+        )
+    except (OSError, ValueError) as error:
+        raise ValueError(f"report artifact cannot be checked: {source}") from error
+    if not matches:
+        raise ValueError("report artifact does not match registered model weights and metadata")
+
+
+def _registry_submission_info(source: Path) -> dict:
+    """Inspects bounded ZIP contents and ONNX signatures without executing solution.py."""
+    import ast
+    import hashlib
+    import zipfile
+
+    import onnx
+    import onnxruntime as ort
+
+    from hft.utils import FEATURE_COLUMNS
+
+    _registry_file(source)
+    required = {"solution.py", "model.onnx", "deployment.json"}
+    try:
+        with zipfile.ZipFile(source) as archive:
+            members = archive.infolist()
+            if len(members) != 3 or {m.filename for m in members} != required:
+                raise ValueError(
+                    "required submission members: solution.py, model.onnx, deployment.json"
+                )
+            if any(m.file_size >= REGISTRY_MAX_BYTES or m.flag_bits & 1 for m in members):
+                raise ValueError("submission members must be unencrypted and smaller than 100 MiB")
+            deployment_bytes = archive.read("deployment.json")
+            deployment = json.loads(deployment_bytes)
+            code = ast.parse(archive.read("solution.py").decode("utf-8-sig"))
+            model_bytes = archive.read("model.onnx")
+        classes = [
+            n for n in code.body if isinstance(n, ast.ClassDef) and n.name == "PredictionModel"
+        ]
+        if not classes or not any(
+            isinstance(n, ast.FunctionDef) and n.name == "predict" for n in classes[0].body
+        ):
+            raise ValueError("solution.py must define PredictionModel.predict")
+        version = deployment.get("format_version")
+        width = deployment.get("input_size")
+        if type(width) is not int or width <= 0 or type(version) is not int:
+            raise ValueError("invalid deployment schema")
+        if version == 2:
+            kind = "gru"
+            layers, hidden = deployment.get("num_layers"), deployment.get("hidden_size")
+            if any(type(v) is not int or v <= 0 for v in (layers, hidden)):
+                raise ValueError("invalid GRU deployment state")
+            specs = [
+                dict(
+                    input="hidden", output="next_hidden", shape=[layers, 1, hidden], dtype="float32"
+                )
+            ]
+        elif version in {3, 4} and deployment.get("kind") == "deeplob":
+            kind = "deeplob"
+            if width != 112 or deployment.get("feature_columns") != list(FEATURE_COLUMNS):
+                raise ValueError("invalid DeepLOB deployment feature schema")
+            specs = deployment.get("states")
+            if not isinstance(specs, list) or len(specs) < 5 or (version == 3 and len(specs) != 23):
+                raise ValueError("invalid DeepLOB deployment states")
+            for i, spec in enumerate(specs):
+                if spec.get("input") != f"state_{i}" or spec.get("output") != f"next_state_{i}":
+                    raise ValueError("invalid DeepLOB state names")
+        else:
+            raise ValueError("unsupported deployment format")
+        graph = onnx.load_model_from_string(model_bytes)
+        onnx.checker.check_model(graph)
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
+        options.inter_op_num_threads = 1
+        session = ort.InferenceSession(
+            model_bytes, sess_options=options, providers=["CPUExecutionProvider"]
+        )
+        inputs = {v.name: v for v in session.get_inputs()}
+        outputs = {v.name: v for v in session.get_outputs()}
+        if set(inputs) != {"features", *(s["input"] for s in specs)} or set(outputs) != {
+            "prediction",
+            *(s["output"] for s in specs),
+        }:
+            raise ValueError("ONNX input/output names do not match deployment")
+        if inputs["features"].shape != [1, 1, width] or outputs["prediction"].shape != [1, 1, 2]:
+            raise ValueError("ONNX feature or prediction shape does not match deployment")
+        if (
+            inputs["features"].type != "tensor(float)"
+            or outputs["prediction"].type != "tensor(float)"
+        ):
+            raise ValueError("ONNX must use float32 features and predictions")
+        for spec in specs:
+            shape = spec.get("shape")
+            if (
+                not isinstance(shape, list)
+                or not shape
+                or any(type(v) is not int or v <= 0 for v in shape)
+            ):
+                raise ValueError("invalid deployment state shape")
+            if spec.get("dtype") != "float32":
+                raise ValueError("deployment states must use float32")
+            for tensor in (inputs[spec["input"]], outputs[spec["output"]]):
+                if tensor.shape != shape or tensor.type != "tensor(float)":
+                    raise ValueError("ONNX state signature differs from deployment")
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        SyntaxError,
+        UnicodeError,
+        zipfile.BadZipFile,
+        RuntimeError,
+    ) as error:
+        raise ValueError(f"invalid submission: {error}") from error
+    except Exception as error:
+        # ONNX/ORT expose several native exception classes unrelated to ValueError.
+        raise ValueError(f"invalid ONNX submission: {error}") from error
+    return dict(
+        kind=kind,
+        deployment=deployment,
+        weights_sha256=hashlib.sha256(model_bytes).hexdigest(),
+        weights_bytes=len(model_bytes),
+        archive_sha256=_registry_hash(source),
+        deployment_sha256=hashlib.sha256(deployment_bytes).hexdigest(),
+    )
+
+
+def _register_submission_model(
+    root: Path,
+    source: Path,
+    *,
+    instance_id: str,
+    model_ref: str,
+    author: str,
+    evaluation: dict,
+    label: str | None,
+    training_commit: str | None,
+) -> dict:
+    import shutil
+
+    target = _registry_model_dir(root, instance_id)
+    _registry_text(author, "author")
+    _registry_text(label or instance_id, "label")
+    info = _registry_submission_info(source)
+    _registry_preset(model_ref, info["kind"])
+    primary = "submission-001"
+    initial = _registry_evaluation(evaluation, default_author=author)
+    if initial.get("submission_id") not in {None, primary}:
+        raise ValueError("initial result must refer to submission-001")
+    initial["submission_id"] = primary
+    metadata = dict(
+        format_version="submission-1",
+        kind=info["kind"],
+        deployment=info["deployment"],
+        architecture=dict(
+            format="onnx",
+            input_size=info["deployment"]["input_size"],
+            deployment_format=info["deployment"]["format_version"],
+        ),
+        input_schema=dict(
+            input_size=info["deployment"]["input_size"],
+            feature_columns=info["deployment"].get("feature_columns"),
+        ),
+        resolved_config=None,
+        submission_sha256=info["archive_sha256"],
+    )
+    registry = dict(
+        schema_version=1,
+        artifact_type="submission_zip",
+        primary_submission_id=primary,
+        instance_id=instance_id,
+        label=label or instance_id,
+        author=author,
+        model_ref=model_ref,
+        registered_at=_registry_now(),
+        training_commit=training_commit,
+        weights_sha256=info["weights_sha256"],
+        weights_bytes=info["weights_bytes"],
+        source_metadata_sha256=info["deployment_sha256"],
+        artifact_sha256=_registry_core_hash(metadata),
+        submissions=[
+            dict(
+                submission_id=primary,
+                sha256=info["archive_sha256"],
+                bytes=source.stat().st_size,
+                author=author,
+                recorded_at=_registry_now(),
+                association="user_reported",
+            )
+        ],
+        evaluations=[
+            dict(
+                evaluation_id=initial["evaluation_id"],
+                revisions=[
+                    dict(
+                        initial,
+                        recorded_at=_registry_now(),
+                        reason="initial submission registration",
+                    )
+                ],
+            )
+        ],
+    )
+    metadata["registry"] = registry
+    with registry_lock(root):
+        for record in read_registry(root):
+            other = record["registry"]
+            if other["instance_id"] == instance_id:
+                same = all(
+                    other.get(key) == registry[key]
+                    for key in (
+                        "artifact_type",
+                        "model_ref",
+                        "weights_sha256",
+                        "artifact_sha256",
+                        "author",
+                        "label",
+                        "training_commit",
+                    )
+                )
+                first = other["evaluations"][0]["revisions"][0]
+                if same and initial == {
+                    k: v for k, v in first.items() if k not in {"recorded_at", "reason"}
+                }:
+                    return record
+                raise ValueError("instance ID already exists with different content")
+            if (other["weights_sha256"], other["artifact_sha256"]) == (
+                registry["weights_sha256"],
+                registry["artifact_sha256"],
+            ):
+                raise ValueError(f"artifact already registered: {other['instance_id']}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=root, prefix=".register-") as staging:
+            temporary = Path(staging) / "artifact"
+            (temporary / "submissions").mkdir(parents=True)
+            archive_path = temporary / "submissions" / f"{primary}.zip"
+            shutil.copyfile(source, archive_path)
+            if _registry_hash(archive_path) != info["archive_sha256"]:
+                raise ValueError("source submission changed while copying")
+            OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
+            temporary.rename(target)
+    return metadata

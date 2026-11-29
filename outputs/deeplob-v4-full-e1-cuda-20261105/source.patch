@@ -1,0 +1,418 @@
+diff --git a/src/hft/models/artifacts.py b/src/hft/models/artifacts.py
+index faa17d8..a837496 100644
+--- a/src/hft/models/artifacts.py
++++ b/src/hft/models/artifacts.py
+@@ -23,6 +23,7 @@ def save_model(
+     *,
+     training_state: training.TrainingState | None = None,
+     best_weights: Mapping[str, torch.Tensor] | None = None,
++    resume_payload: Mapping | None = None,
+     validation_report: dict | None = None,
+     full_validation_report: dict | None = None,
+ ) -> None:
+@@ -33,6 +34,7 @@ def save_model(
+         path: New or empty output directory.
+         training_state: Completed-batch position for continuation, if any.
+         best_weights: Previous best epoch-end weights for continuation.
++        resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+         validation_report: Optional mini-validation report.
+         full_validation_report: Optional epoch-end validation report.
+ 
+@@ -48,12 +50,19 @@ def save_model(
+             raise ValueError("best weights must match best validation state")
+     if best_weights is not None:
+         validate_best_weights(model, best_weights)
++    restoring = (
++        training_state is not None and training_state.continuation_mode == "restore_optimizer"
++    )
++    if restoring:
++        resume_payload = training._validate_resume_payload(resume_payload, model.network)
++    elif resume_payload is not None:
++        raise ValueError("optimizer/RNG payload requires an epoch checkpoint")
+     path = Path(path).resolve()
+     if path.exists() and (not path.is_dir() or any(path.iterdir())):
+         raise FileExistsError(f"artifact already exists: {path}")
+     path.parent.mkdir(parents=True, exist_ok=True)
+     metadata = dict(
+-        format_version=3,
++        format_version=4 if restoring else 3,
+         kind=model.model_kind,
+         architecture=model.architecture,
+         input_schema=dict(
+@@ -78,6 +87,8 @@ def save_model(
+     weights = {"current": {k: v.detach().cpu() for k, v in model.network.state_dict().items()}}
+     if best_weights is not None:
+         weights["best"] = {k: v.detach().cpu().clone() for k, v in best_weights.items()}
++    if restoring:
++        weights["resume"] = resume_payload
+     with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+         temporary = Path(staging) / "artifact"
+         temporary.mkdir()
+@@ -96,7 +107,8 @@ def load_model(path: Path) -> PyTorchModel:
+     metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
+     if (
+         not isinstance(metadata, dict)
+-        or metadata.get("format_version") != 3
++        or type(metadata.get("format_version")) is not int
++        or metadata.get("format_version") not in {3, 4}
+         or metadata.get("target_columns") != list(TARGET_COLUMNS)
+         or metadata.get("weights") != "weights.pt"
+     ):
+@@ -132,7 +144,12 @@ def load_model(path: Path) -> PyTorchModel:
+         if (
+             not isinstance(weights, Mapping)
+             or "current" not in weights
+-            or set(weights) - {"current", "best"}
++            or set(weights)
++            - (
++                {"current", "best", "resume"}
++                if metadata["format_version"] == 4
++                else {"current", "best"}
++            )
+         ):
+             raise ValueError("invalid artifact weight container")
+         model.network.load_state_dict(weights["current"])
+@@ -148,6 +165,13 @@ def load_model(path: Path) -> PyTorchModel:
+     payload = metadata.get("training_state")
+     if payload is not None:
+         state = training.TrainingState.from_dict(payload)
++        restoring = state.continuation_mode == "restore_optimizer"
++        if restoring != (metadata["format_version"] == 4):
++            raise ValueError("checkpoint format does not match continuation mode")
++        if restoring:
++            model._resume_payload = training._validate_resume_payload(
++                weights.get("resume"), model.network
++            )
+         best = weights.get("best")
+         if (state.best_epoch is None) != (best is None):
+             raise ValueError("best weights must match best validation state")
+@@ -157,6 +181,8 @@ def load_model(path: Path) -> PyTorchModel:
+         model._resume_best_weights = best
+         model._checkpoint_origin = path
+         model._resume_architecture = deepcopy(model.architecture)
++    elif metadata["format_version"] == 4:
++        raise ValueError("epoch checkpoint requires training state")
+     return model
+ 
+ 
+diff --git a/src/hft/models/base.py b/src/hft/models/base.py
+index a70c5f7..919ee2f 100644
+--- a/src/hft/models/base.py
++++ b/src/hft/models/base.py
+@@ -105,6 +105,7 @@ class PyTorchModel(BaseModel):
+         self.resolved_config = {"model": self.architecture}
+         self.validation_history = []
+         self._resume_state = None
++        self._resume_payload = None
+         self._resume_best_weights = None
+         self._checkpoint_origin = None
+         self._resume_architecture = None
+diff --git a/src/hft/models/training.py b/src/hft/models/training.py
+index 563314b..3345131 100644
+--- a/src/hft/models/training.py
++++ b/src/hft/models/training.py
+@@ -1,6 +1,8 @@
+ import hashlib
+ import json
+ import logging
++import random
++import warnings
+ from collections.abc import Iterable, Iterator, Mapping
+ from copy import deepcopy
+ from dataclasses import asdict, dataclass, field, fields
+@@ -115,7 +117,7 @@ def describe_source(data: Iterable[SequenceBatch] | None) -> dict | None:
+ 
+ @dataclass(frozen=True)
+ class TrainingState:
+-    """Records a completed-batch cursor and statistics for fresh-optimizer continuation."""
++    """Records a completed-batch cursor and the supported continuation mode."""
+ 
+     next_epoch: int
+     next_batch_index: int
+@@ -141,10 +143,17 @@ class TrainingState:
+         try:
+             json.dumps(asdict(self), allow_nan=False)
+             config = TrainingConfig.from_config(self.training_config)
+-            if type(self.format_version) is not int or self.format_version != 2:
++            if type(self.format_version) is not int or self.format_version not in {2, 3}:
+                 raise ValueError("unsupported training state version")
+-            if self.continuation_mode != "fresh_optimizer":
++            if (self.format_version, self.continuation_mode) not in {
++                (2, "fresh_optimizer"),
++                (3, "restore_optimizer"),
++            }:
+                 raise ValueError("unsupported continuation mode")
++            if self.continuation_mode == "restore_optimizer" and (
++                self.next_epoch < 2 or self.next_batch_index != 0
++            ):
++                raise ValueError("optimizer restoration requires a completed epoch")
+             for name in (
+                 "next_batch_index",
+                 "train_batches_seen",
+@@ -313,6 +322,209 @@ def check_resume_compatibility(
+         raise ValueError("training/validation source, mask, order or limit changed")
+ 
+ 
++def _snapshot_payload(value):
++    """Copies tensor/container state into a weights_only-compatible CPU snapshot."""
++    if isinstance(value, torch.Tensor):
++        return value.detach().cpu().clone()
++    if isinstance(value, dict):
++        return {key: _snapshot_payload(item) for key, item in value.items()}
++    if isinstance(value, (list, tuple)):
++        return type(value)(_snapshot_payload(item) for item in value)
++    if value is None or type(value) in {str, int, float, bool}:
++        return value
++    raise ValueError("unsupported optimizer/RNG payload value")
++
++
++def _capture_resume_payload(
++    network: nn.Module, optimizer: torch.optim.Optimizer, device: torch.device
++) -> dict:
++    """Captures AdamW and RNG after epoch validation, independently of live tensors."""
++    if type(optimizer) is not torch.optim.AdamW:
++        raise ValueError("epoch continuation requires AdamW")
++    numpy_state = np.random.get_state()
++    cuda = device.type == "cuda"
++    return _snapshot_payload(
++        dict(
++            optimizer=optimizer.state_dict(),
++            parameter_names=[name for name, _ in network.named_parameters()],
++            device=dict(
++                type=device.type,
++                index=(device.index if device.index is not None else torch.cuda.current_device())
++                if cuda
++                else None,
++                cuda_count=torch.cuda.device_count() if cuda else 0,
++            ),
++            rng=dict(
++                python=random.getstate(),
++                numpy=dict(
++                    algorithm=numpy_state[0],
++                    keys=numpy_state[1].tolist(),
++                    position=numpy_state[2],
++                    has_gauss=numpy_state[3],
++                    cached_gaussian=numpy_state[4],
++                ),
++                torch=torch.get_rng_state(),
++                cuda=torch.cuda.get_rng_state_all() if cuda else [],
++            ),
++        )
++    )
++
++
++def _numpy_rng_state(value: dict) -> tuple:
++    """Decodes the primitive NumPy MT19937 state without loading pickled objects."""
++    if set(value) != {"algorithm", "keys", "position", "has_gauss", "cached_gaussian"}:
++        raise ValueError("invalid NumPy RNG fields")
++    keys = value["keys"]
++    if (
++        value["algorithm"] != "MT19937"
++        or not isinstance(keys, list)
++        or len(keys) != 624
++        or any(type(k) is not int or not 0 <= k < 2**32 for k in keys)
++        or type(value["position"]) is not int
++        or not 0 <= value["position"] <= 624
++        or type(value["has_gauss"]) is not int
++        or value["has_gauss"] not in {0, 1}
++        or type(value["cached_gaussian"]) not in {int, float}
++        or not isfinite(value["cached_gaussian"])
++    ):
++        raise ValueError("invalid NumPy RNG state")
++    return (
++        "MT19937",
++        np.array(keys, dtype=np.uint32),
++        value["position"],
++        value["has_gauss"],
++        value["cached_gaussian"],
++    )
++
++
++def _validate_resume_payload(payload: Mapping, network: nn.Module) -> dict:
++    """Validates an epoch payload without changing weights or global generators.
++
++    Returns an independent CPU snapshot. Invalid state raises ValueError before
++    persistence or optimizer updates. Only the shared loop's single-group AdamW
++    contract is accepted; parameters with no gradients may have no accumulators.
++    """
++    try:
++        if not isinstance(payload, Mapping) or set(payload) != {
++            "optimizer",
++            "rng",
++            "parameter_names",
++            "device",
++        }:
++            raise ValueError("missing or unexpected optimizer/RNG payload fields")
++        payload = _snapshot_payload(dict(payload))
++        parameters = list(network.parameters())
++        if payload["parameter_names"] != [name for name, _ in network.named_parameters()]:
++            raise ValueError("optimizer parameter names/order changed")
++        saved = payload["optimizer"]
++        if set(saved) != {"state", "param_groups"} or len(saved["param_groups"]) != 1:
++            raise ValueError("invalid AdamW parameter groups")
++        if not isinstance(saved["state"], dict) or not saved["state"]:
++            raise ValueError("epoch checkpoint has no AdamW accumulators")
++        group = saved["param_groups"][0]
++        for key in ("lr", "weight_decay"):
++            if (
++                type(group[key]) not in {int, float}
++                or not isfinite(group[key])
++                or group[key] < 0
++                or (key == "lr" and group[key] == 0)
++            ):
++                raise ValueError("invalid AdamW hyperparameter")
++        expected = torch.optim.AdamW(
++            parameters, lr=group["lr"], weight_decay=group["weight_decay"]
++        ).state_dict()["param_groups"][0]
++        if group != expected or any(
++            type(k) is not int or not 0 <= k < len(parameters) for k in saved["state"]
++        ):
++            raise ValueError("incompatible AdamW parameter groups")
++        for index, moment in saved["state"].items():
++            if set(moment) != {"step", "exp_avg", "exp_avg_sq"}:
++                raise ValueError("invalid AdamW accumulator fields")
++            step = moment["step"]
++            if (
++                not isinstance(step, torch.Tensor)
++                or step.ndim != 0
++                or not torch.isfinite(step)
++                or step.item() < 0
++                or step.item() != int(step.item())
++            ):
++                raise ValueError("invalid AdamW step")
++            for name in ("exp_avg", "exp_avg_sq"):
++                value = moment[name]
++                if (
++                    not isinstance(value, torch.Tensor)
++                    or value.shape != parameters[index].shape
++                    or value.dtype != parameters[index].dtype
++                    or not torch.isfinite(value).all()
++                ):
++                    raise ValueError("invalid AdamW accumulator")
++            if (moment["exp_avg_sq"] < 0).any():
++                raise ValueError("negative AdamW second moment")
++        origin, rng = payload["device"], payload["rng"]
++        if set(origin) != {"type", "index", "cuda_count"} or origin["type"] not in {"cpu", "cuda"}:
++            raise ValueError("invalid checkpoint device")
++        if type(origin["cuda_count"]) is not int or origin["cuda_count"] < 0:
++            raise ValueError("invalid CUDA generator count")
++        if origin["type"] == "cpu":
++            if origin["index"] is not None or origin["cuda_count"] != 0:
++                raise ValueError("invalid CPU checkpoint device")
++        elif type(origin["index"]) is not int or not 0 <= origin["index"] < origin["cuda_count"]:
++            raise ValueError("invalid CUDA checkpoint device")
++        if set(rng) != {"python", "numpy", "torch", "cuda"}:
++            raise ValueError("invalid RNG fields")
++        random.Random().setstate(rng["python"])
++        np.random.RandomState().set_state(_numpy_rng_state(rng["numpy"]))
++        torch.Generator().set_state(rng["torch"])
++        if not isinstance(rng["cuda"], list) or len(rng["cuda"]) != origin["cuda_count"]:
++            raise ValueError("missing CUDA RNG state")
++        for value in rng["cuda"]:
++            if (
++                not isinstance(value, torch.Tensor)
++                or value.dtype != torch.uint8
++                or value.ndim != 1
++                # CUDA stores an int64 seed and optional int64 Philox offset.
++                or value.numel() not in {8, 16}
++            ):
++                raise ValueError("invalid CUDA RNG state")
++            if torch.cuda.is_initialized():
++                # Parse with a local generator without changing the global RNG.
++                # CPU-only loading must not initialize CUDA for validation.
++                torch.Generator(device="cuda").set_state(value)
++    except (KeyError, TypeError, AttributeError, RuntimeError, OverflowError) as error:
++        raise ValueError("invalid optimizer/RNG payload") from error
++    return payload
++
++
++def _restore_resume_payload(
++    payload: Mapping, network: nn.Module, optimizer: torch.optim.Optimizer, device: torch.device
++) -> None:
++    """Restores AdamW and applicable RNG immediately before resumed training."""
++    payload = _validate_resume_payload(payload, network)
++    configured = optimizer.param_groups[0]
++    saved_group = payload["optimizer"]["param_groups"][0]
++    if any(saved_group[key] != configured[key] for key in ("lr", "weight_decay")):
++        raise ValueError("optimizer hyperparameters differ from training configuration")
++    optimizer.load_state_dict(payload["optimizer"])
++    rng, origin = payload["rng"], payload["device"]
++    if device.type == "cuda":
++        index = device.index if device.index is not None else torch.cuda.current_device()
++        if origin == dict(type="cuda", index=index, cuda_count=torch.cuda.device_count()):
++            torch.cuda.set_rng_state_all(rng["cuda"])
++        else:
++            warnings.warn(
++                "Training device changed; CUDA RNG cannot be fully restored",
++                RuntimeWarning,
++                stacklevel=2,
++            )
++    elif origin["type"] == "cuda":
++        warnings.warn(
++            "Training device changed; CUDA RNG is not restored on CPU", RuntimeWarning, stacklevel=2
++        )
++    random.setstate(rng["python"])
++    np.random.set_state(_numpy_rng_state(rng["numpy"]))
++    torch.set_rng_state(rng["torch"])
++
++
+ @torch.no_grad()
+ def _clip_grad_norm_float64_(parameters: Iterable[nn.Parameter], max_norm: float) -> torch.Tensor:
+     """Clip dense gradients without overflowing a float32 L2 norm."""
+@@ -563,9 +775,20 @@ def fit(
+     optimizer_steps = resume.optimizer_steps if resume is not None else 0
+     first_epoch = resume.next_epoch if resume is not None else 1
+     first_batch = resume.next_batch_index if resume is not None else 0
+-    model._resume_state = model._resume_best_weights = None
++    if resume is not None:
++        if resume.continuation_mode == "restore_optimizer":
++            _restore_resume_payload(model._resume_payload, model.network, optimizer, device)
++        else:
++            warnings.warn(
++                "Checkpoint has no optimizer/RNG state; continuing with fresh AdamW",
++                RuntimeWarning,
++                stacklevel=2,
++            )
++    model._resume_state = model._resume_best_weights = model._resume_payload = None
+ 
+-    def checkpoint(epoch, batch_index, *, mini_report=None, full_report=None):
++    def checkpoint(
++        epoch, batch_index, *, mini_report=None, full_report=None, restore_optimizer=False
++    ):
+         state = TrainingState(
+             next_epoch=epoch,
+             next_batch_index=batch_index,
+@@ -584,6 +807,8 @@ def fit(
+             validation_history=deepcopy(model.validation_history),
+             best_score=best_score if model.selected_epoch is not None else None,
+             best_epoch=model.selected_epoch,
++            format_version=3 if restore_optimizer else 2,
++            continuation_mode="restore_optimizer" if restore_optimizer else "fresh_optimizer",
+         )
+         model._save_checkpoint(
+             root / f"batch-{train_batches_seen:010d}",
+@@ -591,6 +816,9 @@ def fit(
+             validation_report=mini_report,
+             full_validation_report=full_report,
+             best_weights=best_weights if model.selected_epoch is not None else None,
++            resume_payload=_capture_resume_payload(model.network, optimizer, device)
++            if restore_optimizer
++            else None,
+         )
+ 
+     try:
+@@ -697,7 +925,13 @@ def fit(
+             if progress is not None:
+                 progress.finish_epoch(report, model.selected_epoch)
+             if checkpointing:
+-                checkpoint(epoch + 1, 0, mini_report=pending_mini, full_report=report)
++                checkpoint(
++                    epoch + 1,
++                    0,
++                    mini_report=pending_mini,
++                    full_report=report,
++                    restore_optimizer=True,
++                )
+         model.network.cpu().load_state_dict(best_weights)
+         model.network.eval()
+     except Exception:

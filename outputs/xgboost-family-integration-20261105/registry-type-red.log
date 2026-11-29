@@ -1,0 +1,29 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________________ test_registry_rejects_artifact_type_mismatch _________________
+
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-19/test_registry_rejects_artifact0')
+
+    def test_registry_rejects_artifact_type_mismatch(tmp_path):
+        # Arrange
+        from hft.models import GRUModel
+        from hft.models.artifacts import register_model,read_registry
+        model=GRUModel(hidden_size=2,num_layers=1)
+        model.fitted=True
+        model.save(tmp_path/'source')
+        root=tmp_path/'registry'
+        register_model(root,tmp_path/'source',instance_id='gru-test',model_ref='models/gru/v1',author='test',
+                       evaluation=dict(evaluation_id='local-001',source='local',score=.1,
+                                       protocol='fixture',dataset='fixture',environment='CPU'))
+        path=root/'models/gru-test/metadata.yaml'
+        metadata=OmegaConf.load(path)
+        metadata.registry.artifact_type='xgboost'
+        OmegaConf.save(metadata,path)
+        # Act / Assert
+>       with pytest.raises(ValueError,match='artifact type'):
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:667: Failed
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_registry_rejects_artifact_type_mismatch
+1 failed, 46 deselected in 1.20s

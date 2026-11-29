@@ -1,0 +1,11 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-v3-calibrated-20261106/artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/gru-v3-calibrated-20261106/submission.zip",
+  "size_bytes": 720258,
+  "isolated_check": true,
+  "max_absolute_error": 0.0,
+  "probe_steps": 512,
+  "probe_steps_per_second": 7778.822196353748,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false
+}

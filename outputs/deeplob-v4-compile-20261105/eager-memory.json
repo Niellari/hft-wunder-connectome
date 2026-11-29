@@ -1,0 +1,6 @@
+{
+  "baseline_allocated_mib": 17.3291015625,
+  "peak_allocated_mib": 229.82470703125,
+  "peak_reserved_mib": 278.0,
+  "scope": "one model and optimizer; warm graph pools retained; CUDA context excluded"
+}

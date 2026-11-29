@@ -1,0 +1,57 @@
+{
+  "variant": "mse",
+  "initial_weights_sha256": "60515af62ec0a28e72477fc51ac68a573cb310a78391beec8c7d00e781c8fabf",
+  "train_batches": 10607,
+  "optimizer_steps": 26228,
+  "weighted_steps": 0,
+  "train_seconds": 751.0904856000016,
+  "train_batches_per_second": 14.122133355912101,
+  "group_seconds_median": 2.4085505830007605,
+  "peak_cuda_allocated_mib": 182.38818359375,
+  "clipped_update_fraction": 0.49832240353820345,
+  "gradient_norm_max": 9.421664436542585,
+  "raw": {
+    "t0": 0.610077209746109,
+    "t1": 0.6491862094301989,
+    "weighted_pearson": 0.629631709588154,
+    "blocks": 937,
+    "blocks_with_scored_rows": 937,
+    "selected_rows": 1781904,
+    "effective_scored_rows": 1781904,
+    "metric_clip": [
+      -2.0,
+      2.0
+    ],
+    "metric_specification": "global_wp",
+    "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+  },
+  "calibrated": {
+    "t0": 0.6134717324080555,
+    "t1": 0.6508459663719134,
+    "weighted_pearson": 0.6321588493899845,
+    "blocks": 937,
+    "blocks_with_scored_rows": 937,
+    "selected_rows": 1781904,
+    "effective_scored_rows": 1781904,
+    "metric_clip": [
+      -2.0,
+      2.0
+    ],
+    "metric_specification": "global_wp",
+    "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+  },
+  "calibration": {
+    "a": [
+      1.480983018875122,
+      1.3089147806167603
+    ],
+    "b": [
+      0.05783688277006149,
+      -0.1771647334098816
+    ]
+  },
+  "discovery_seconds": 55.379929606002406,
+  "evaluation_seconds": 110.18570897800237,
+  "calibration_fit_batches": 936,
+  "verification_batches": 937
+}

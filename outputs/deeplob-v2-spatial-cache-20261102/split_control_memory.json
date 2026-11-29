@@ -1,0 +1,13 @@
+{
+  "variant": "split_control",
+  "mode": "memory",
+  "passed": true,
+  "max_absolute_error": 0.0,
+  "full_pass_seconds": 7.304470590999699,
+  "init_seconds": 0.012452363000193145,
+  "rss_before_bytes": 129851392,
+  "rss_after_bytes": 142483456,
+  "session_warm_rss_increment_bytes": 12632064,
+  "peak_rss_bytes": 150999040,
+  "callback_numpy_buffer_bytes": 16308
+}

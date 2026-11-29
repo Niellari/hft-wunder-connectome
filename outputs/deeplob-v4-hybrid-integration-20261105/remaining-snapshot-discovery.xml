@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="182" time="120.247" timestamp="2026-11-05T03:54:03.875015+03:00" hostname="andrey-Vivobook-ASUSLaptop-M6500QC-M6500QC"><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_selected_features_match_independent_oracle_across_chunks[v4-48]" time="0.007"><failure message="hydra.errors.MissingConfigException: Primary config directory not found.&#10;Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable">version = 'v4', count = 48
+
+    @pytest.mark.parametrize("version,count", [("v4", 48), ("v5", 94)])
+    def test_selected_features_match_independent_oracle_across_chunks(version, count):
+        # Arrange
+        from hft.models.deeplob import _CausalFeatureBranch
+    
+&gt;       names = list(preset(version).extra_feature_names)
+                     ^^^^^^^^^^^^^^^
+
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:17: in preset
+    return compose(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:243: in _load_configuration_impl
+    self.ensure_main_config_source_available()
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:129: in ensure_main_config_source_available
+    self._missing_config_error(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;hydra._internal.config_loader_impl.ConfigLoaderImpl object at 0x717ee0bc8dd0&gt;
+config_name = None
+msg = "Primary config directory not found.\nCheck that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable"
+with_search_path = False
+
+    def _missing_config_error(
+        self, config_name: Optional[str], msg: str, with_search_path: bool
+    ) -&gt; None:
+        def add_search_path() -&gt; str:
+            descs = []
+            for src in self.repository.get_sources():
+                if src.provider != "schema":
+                    descs.append(f"\t{repr(src)}")
+            lines = "\n".join(descs)
+    
+            if with_search_path:
+                return msg + "\nSearch path:" + f"\n{lines}"
+            else:
+                return msg
+    
+&gt;       raise MissingConfigException(
+            missing_cfg_file=config_name, message=add_search_path()
+        )
+E       hydra.errors.MissingConfigException: Primary config directory not found.
+E       Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:102: MissingConfigException</failure></testcase><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_selected_features_match_independent_oracle_across_chunks[v5-94]" time="0.001"><failure message="hydra.errors.MissingConfigException: Primary config directory not found.&#10;Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable">version = 'v5', count = 94
+
+    @pytest.mark.parametrize("version,count", [("v4", 48), ("v5", 94)])
+    def test_selected_features_match_independent_oracle_across_chunks(version, count):
+        # Arrange
+        from hft.models.deeplob import _CausalFeatureBranch
+    
+&gt;       names = list(preset(version).extra_feature_names)
+                     ^^^^^^^^^^^^^^^
+
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:17: in preset
+    return compose(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:243: in _load_configuration_impl
+    self.ensure_main_config_source_available()
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:129: in ensure_main_config_source_available
+    self._missing_config_error(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;hydra._internal.config_loader_impl.ConfigLoaderImpl object at 0x717ee0bce210&gt;
+config_name = None
+msg = "Primary config directory not found.\nCheck that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable"
+with_search_path = False
+
+    def _missing_config_error(
+        self, config_name: Optional[str], msg: str, with_search_path: bool
+    ) -&gt; None:
+        def add_search_path() -&gt; str:
+            descs = []
+            for src in self.repository.get_sources():
+                if src.provider != "schema":
+                    descs.append(f"\t{repr(src)}")
+            lines = "\n".join(descs)
+    
+            if with_search_path:
+                return msg + "\nSearch path:" + f"\n{lines}"
+            else:
+                return msg
+    
+&gt;       raise MissingConfigException(
+            missing_cfg_file=config_name, message=add_search_path()
+        )
+E       hydra.errors.MissingConfigException: Primary config directory not found.
+E       Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:102: MissingConfigException</failure></testcase><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_schema_rejects_ambiguous_or_invalid_names[names0]" time="0.001" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_schema_rejects_ambiguous_or_invalid_names[names1]" time="0.001" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_schema_rejects_ambiguous_or_invalid_names[names2]" time="0.001" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_schema_rejects_ambiguous_or_invalid_names[names3]" time="0.001" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_schema_rejects_ambiguous_or_invalid_names[names4]" time="0.001" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_schema_rejects_ambiguous_or_invalid_names[names5]" time="0.001" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_schema_rejects_ambiguous_or_invalid_names[names6]" time="0.001" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_schema_rejects_ambiguous_or_invalid_names[names7]" time="0.001" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_schema_rejects_ambiguous_or_invalid_names[vt_ema_16_i0_v4]" time="0.001" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_augmented_presets_preserve_causal_chunked_network[v4-48-92266-570]" time="0.001"><failure message="hydra.errors.MissingConfigException: Primary config directory not found.&#10;Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable">version = 'v4', count = 48, parameters = 92266, state_size = 570
+
+    @pytest.mark.parametrize(
+        "version,count,parameters,state_size", [("v4", 48, 92266, 570), ("v5", 94, 93738, 930)]
+    )
+    def test_augmented_presets_preserve_causal_chunked_network(version, count, parameters, state_size):
+        # Arrange
+&gt;       model = instantiate(preset(version))
+                            ^^^^^^^^^^^^^^^
+
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:99: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:17: in preset
+    return compose(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:243: in _load_configuration_impl
+    self.ensure_main_config_source_available()
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:129: in ensure_main_config_source_available
+    self._missing_config_error(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;hydra._internal.config_loader_impl.ConfigLoaderImpl object at 0x717ede229610&gt;
+config_name = None
+msg = "Primary config directory not found.\nCheck that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable"
+with_search_path = False
+
+    def _missing_config_error(
+        self, config_name: Optional[str], msg: str, with_search_path: bool
+    ) -&gt; None:
+        def add_search_path() -&gt; str:
+            descs = []
+            for src in self.repository.get_sources():
+                if src.provider != "schema":
+                    descs.append(f"\t{repr(src)}")
+            lines = "\n".join(descs)
+    
+            if with_search_path:
+                return msg + "\nSearch path:" + f"\n{lines}"
+            else:
+                return msg
+    
+&gt;       raise MissingConfigException(
+            missing_cfg_file=config_name, message=add_search_path()
+        )
+E       hydra.errors.MissingConfigException: Primary config directory not found.
+E       Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:102: MissingConfigException</failure></testcase><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_augmented_presets_preserve_causal_chunked_network[v5-94-93738-930]" time="0.001"><failure message="hydra.errors.MissingConfigException: Primary config directory not found.&#10;Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable">version = 'v5', count = 94, parameters = 93738, state_size = 930
+
+    @pytest.mark.parametrize(
+        "version,count,parameters,state_size", [("v4", 48, 92266, 570), ("v5", 94, 93738, 930)]
+    )
+    def test_augmented_presets_preserve_causal_chunked_network(version, count, parameters, state_size):
+        # Arrange
+&gt;       model = instantiate(preset(version))
+                            ^^^^^^^^^^^^^^^
+
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:99: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:17: in preset
+    return compose(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:243: in _load_configuration_impl
+    self.ensure_main_config_source_available()
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:129: in ensure_main_config_source_available
+    self._missing_config_error(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;hydra._internal.config_loader_impl.ConfigLoaderImpl object at 0x717efe10b310&gt;
+config_name = None
+msg = "Primary config directory not found.\nCheck that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable"
+with_search_path = False
+
+    def _missing_config_error(
+        self, config_name: Optional[str], msg: str, with_search_path: bool
+    ) -&gt; None:
+        def add_search_path() -&gt; str:
+            descs = []
+            for src in self.repository.get_sources():
+                if src.provider != "schema":
+                    descs.append(f"\t{repr(src)}")
+            lines = "\n".join(descs)
+    
+            if with_search_path:
+                return msg + "\nSearch path:" + f"\n{lines}"
+            else:
+                return msg
+    
+&gt;       raise MissingConfigException(
+            missing_cfg_file=config_name, message=add_search_path()
+        )
+E       hydra.errors.MissingConfigException: Primary config directory not found.
+E       Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:102: MissingConfigException</failure></testcase><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_disabled_branch_retains_legacy_artifact_architecture" time="0.013" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_feature_history_resets_and_never_reads_future" time="0.603" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_extra_branch_rejects_invalid_embedding_dimensions[0]" time="0.006" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_extra_branch_rejects_invalid_embedding_dimensions[-1]" time="0.005" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_extra_branch_rejects_invalid_embedding_dimensions[True]" time="0.006" /><testcase classname="outputs.deeplob-v4-hybrid-integration-20261105.before.tests.test_deeplob_features" name="test_extra_branch_rejects_invalid_embedding_dimensions[1.5]" time="0.005" /><testcase classname="tests.test_artifacts" name="test_feature_schema_artifact_roundtrip" time="4.173" /><testcase classname="tests.test_artifacts" name="test_old_artifact_is_rejected" time="0.024" /><testcase classname="tests.test_artifacts" name="test_save_load_roundtrip_and_failures" time="2.973" /><testcase classname="tests.test_checkpoint_state" name="test_statistics_continue_after_roundtrip" time="0.079" /><testcase classname="tests.test_checkpoint_state" name="test_progress_restores_partial_log_interval" time="0.051" /><testcase classname="tests.test_checkpoint_state" name="test_state_roundtrip" time="0.053" /><testcase classname="tests.test_checkpoint_state" name="test_resume_allows_increased_epochs_and_device_change" time="0.055" /><testcase classname="tests.test_checkpoint_state" name="test_resume_rejects_changed_training_config[config0]" time="0.054" /><testcase classname="tests.test_checkpoint_state" name="test_resume_rejects_changed_training_config[config1]" time="0.055" /><testcase classname="tests.test_checkpoint_state" name="test_resume_rejects_changed_source_limit" time="0.054" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_invalid_fields[format_version-99]" time="0.053" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_invalid_fields[next_epoch-True]" time="0.053" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_invalid_fields[next_batch_index-2]" time="0.053" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_invalid_fields[train_batches_seen--1]" time="0.053" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_invalid_fields[optimizer_steps-inf]" time="0.054" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_invalid_fields[next_seq_ix-999]" time="0.053" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_invalid_fields[validation_seq_ids-value6]" time="0.057" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_invalid_fields[best_score-nan]" time="0.054" /><testcase classname="tests.test_checkpoint_state" name="test_statistics_rejects_nonfinite_or_malformed_moments" time="0.001" /><testcase classname="tests.test_checkpoint_state" name="test_monitoring_config_rejects_invalid_values[changes0]" time="0.001" /><testcase classname="tests.test_checkpoint_state" name="test_monitoring_config_rejects_invalid_values[changes1]" time="0.001" /><testcase classname="tests.test_checkpoint_state" name="test_monitoring_config_rejects_invalid_values[changes2]" time="0.001" /><testcase classname="tests.test_checkpoint_state" name="test_monitoring_config_rejects_invalid_values[changes3]" time="0.001" /><testcase classname="tests.test_checkpoint_state" name="test_monitoring_config_rejects_invalid_values[changes4]" time="0.001" /><testcase classname="tests.test_checkpoint_state" name="test_monitoring_config_rejects_invalid_values[changes5]" time="0.001" /><testcase classname="tests.test_checkpoint_state" name="test_resume_rejects_changed_in_memory_validation[features]" time="0.080" /><testcase classname="tests.test_checkpoint_state" name="test_resume_rejects_changed_in_memory_validation[targets]" time="0.079" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_impossible_partial_counters[elements-total]" time="0.070" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_impossible_partial_counters[elements-window]" time="0.067" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_impossible_partial_counters[updates-total]" time="0.076" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_impossible_partial_counters[updates-window]" time="0.073" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_impossible_partial_counters[selected_rows-total]" time="0.070" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_impossible_partial_counters[selected_rows-window]" time="0.074" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_impossible_partial_counters[nonempty_blocks-total]" time="0.068" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_impossible_partial_counters[nonempty_blocks-window]" time="0.071" /><testcase classname="tests.test_checkpoint_state" name="test_state_rejects_window_inconsistent_with_logging_position" time="0.072" /><testcase classname="tests.test_configuration" name="test_gpu_preset_uses_existing_training_contract" time="0.089" /><testcase classname="tests.test_configuration" name="test_deeplob_presets_are_configurable[v2-2-cnn-64-9]" time="0.086" /><testcase classname="tests.test_configuration" name="test_deeplob_presets_are_configurable[v3-1-mlp-32-6]" time="0.080" /><testcase classname="tests.test_configuration" name="test_deeplob_configuration_from_another_cwd" time="0.158" /><testcase classname="tests.test_configuration" name="test_yaml_validation_seed_inherits_training_seed" time="0.070" /><testcase classname="tests.test_configuration" name="test_repeated_composition_from_another_cwd" time="0.133" /><testcase classname="tests.test_configuration" name="test_training_config_invalid_values[epochs-0]" time="0.001" /><testcase classname="tests.test_configuration" name="test_training_config_invalid_values[epochs-True]" time="0.001" /><testcase classname="tests.test_configuration" name="test_training_config_invalid_values[chunk_length-0]" time="0.001" /><testcase classname="tests.test_configuration" name="test_training_config_invalid_values[learning_rate-nan]" time="0.001" /><testcase classname="tests.test_configuration" name="test_training_config_invalid_values[learning_rate-0]" time="0.001" /><testcase classname="tests.test_configuration" name="test_training_config_invalid_values[weight_decay--1]" time="0.001" /><testcase classname="tests.test_configuration" name="test_training_config_invalid_values[gradient_clip-inf]" time="0.001" /><testcase classname="tests.test_configuration" name="test_training_config_invalid_values[seed-True]" time="0.001" /><testcase classname="tests.test_configuration" name="test_participant_training_defaults_enable_monitoring[default]" time="0.073" /><testcase classname="tests.test_configuration" name="test_participant_training_defaults_enable_monitoring[gru_cpu]" time="0.075" /><testcase classname="tests.test_datasets" name="test_selected_view_preserves_feature_schema" time="0.058" /><testcase classname="tests.test_datasets" name="test_feature_column_order_is_checked" time="0.057" /><testcase classname="tests.test_datasets" name="test_in_memory_schema_error_preserves_weights" time="0.031" /><testcase classname="tests.test_datasets" name="test_named_feature_order_and_reiteration" time="0.096" /><testcase classname="tests.test_datasets" name="test_bad_sequence_fails[missing]" time="0.035" /><testcase classname="tests.test_datasets" name="test_bad_sequence_fails[steps]" time="0.039" /><testcase classname="tests.test_datasets" name="test_bad_sequence_fails[need]" time="0.040" /><testcase classname="tests.test_datasets" name="test_bad_sequence_fails[nan]" time="0.042" /><testcase classname="tests.test_datasets" name="test_bad_sequence_fails[short]" time="0.033" /><testcase classname="tests.test_datasets" name="test_duplicate_ids_fail" time="0.067" /><testcase classname="tests.test_datasets" name="test_external_mask_key_alignment[None]" time="0.058" /><testcase classname="tests.test_datasets" name="test_external_mask_key_alignment[duplicate]" time="0.049" /><testcase classname="tests.test_datasets" name="test_external_mask_key_alignment[missing]" time="0.038" /><testcase classname="tests.test_datasets" name="test_external_mask_key_alignment[extra]" time="0.044" /><testcase classname="tests.test_datasets" name="test_external_mask_key_alignment[warmup]" time="0.047" /><testcase classname="tests.test_datasets" name="test_embedded_mask_mismatch_fails" time="0.090" /><testcase classname="tests.test_end_to_end" name="test_participant_composition_and_model_selection" time="0.176" /><testcase classname="tests.test_end_to_end" name="test_documented_notebook_example_runs" time="4.347" /><testcase classname="tests.test_end_to_end" name="test_train_validate_build_submission_roundtrip" time="3.614" /><testcase classname="tests.test_end_to_end" name="test_checkpoint_resume_validate_and_submission" time="10.997" /><testcase classname="tests.test_evaluation" name="test_global_metric_matches_reference" time="0.076" /><testcase classname="tests.test_evaluation" name="test_evaluation_errors[mask]" time="0.074" /><testcase classname="tests.test_evaluation" name="test_evaluation_errors[empty]" time="0.076" /><testcase classname="tests.test_evaluation" name="test_evaluation_errors[invalid_unscored]" time="0.077" /><testcase classname="tests.test_evaluation" name="test_evaluation_errors[stream]" time="0.075" /><testcase classname="tests.test_export" name="test_submission_with_internal_feature_transform" time="2.976" /><testcase classname="tests.test_export" name="test_onnx_step_and_state_match_pytorch[1]" time="2.894" /><testcase classname="tests.test_export" name="test_onnx_step_and_state_match_pytorch[2]" time="5.609" /><testcase classname="tests.test_gradient_clipping" name="test_fit_handles_large_finite_gradients" time="2.700" /><testcase classname="tests.test_gradient_clipping" name="test_large_finite_gradients_are_clipped_without_changing_dtype" time="0.001" /><testcase classname="tests.test_gradient_clipping" name="test_ordinary_clipping_matches_pytorch" time="0.002" /><testcase classname="tests.test_gradient_clipping" name="test_clipping_near_float32_limit_preserves_small_scale_precision" time="0.001" /><testcase classname="tests.test_gradient_clipping" name="test_nonfinite_gradients_are_rejected_before_any_scaling[nan]" time="0.001" /><testcase classname="tests.test_gradient_clipping" name="test_nonfinite_gradients_are_rejected_before_any_scaling[inf]" time="0.001" /><testcase classname="tests.test_gradient_clipping" name="test_nonfinite_gradients_are_rejected_before_any_scaling[-inf]" time="0.001" /><testcase classname="tests.test_gradient_clipping" name="test_empty_or_small_gradients_are_preserved" time="0.001" /><testcase classname="tests.test_gru" name="test_network_and_step_predictions_match[1]" time="0.023" /><testcase classname="tests.test_gru" name="test_network_and_step_predictions_match[2]" time="0.029" /><testcase classname="tests.test_gru" name="test_unfitted_model_rejects_prediction" time="0.002" /><testcase classname="tests.test_gru" name="test_variable_feature_width[3]" time="0.002" /><testcase classname="tests.test_gru" name="test_variable_feature_width[7]" time="0.002" /><testcase classname="tests.test_gru" name="test_recurrent_state_hooks_keep_values_and_detach" time="0.002" /><testcase classname="tests.test_gru" name="test_suspended_prediction_iterator_preserves_caller_autograd" time="3.007" /><testcase classname="tests.test_model_contract" name="test_shared_predict_checks_named_schema" time="0.042" /><testcase classname="tests.test_model_contract" name="test_sequence_resets_and_warmup_processed" time="0.222" /><testcase classname="tests.test_model_registry" name="test_registration_keeps_loadable_weights_and_original_metadata" time="0.107" /><testcase classname="tests.test_model_registry" name="test_epoch_checkpoint_can_be_registered" time="0.557" /><testcase classname="tests.test_model_registry" name="test_identical_request_is_idempotent" time="0.257" /><testcase classname="tests.test_model_registry" name="test_supplement_and_correction_retain_history" time="0.507" /><testcase classname="tests.test_model_registry" name="test_invalid_measurement_is_not_published[score-nan]" time="0.078" /><testcase classname="tests.test_model_registry" name="test_invalid_measurement_is_not_published[score-1.1]" time="0.080" /><testcase classname="tests.test_model_registry" name="test_invalid_measurement_is_not_published[execution_seconds--1]" time="0.075" /><testcase classname="tests.test_model_registry" name="test_invalid_measurement_is_not_published[peak_ram_mb-inf]" time="0.082" /><testcase classname="tests.test_model_registry" name="test_invalid_measurement_is_not_published[score-True]" time="0.081" /><testcase classname="tests.test_model_registry" name="test_invalid_measurement_is_not_published[protocol-]" time="0.075" /><testcase classname="tests.test_model_registry" name="test_corrupted_weights_block_registry_read" time="0.108" /><testcase classname="tests.test_model_registry" name="test_source_family_must_match_preset" time="0.080" /><testcase classname="tests.test_model_registry" name="test_unknown_preset_and_missing_weights_are_rejected" time="0.014" /><testcase classname="tests.test_model_registry" name="test_registry_paths_cannot_escape[../outside]" time="0.005" /><testcase classname="tests.test_model_registry" name="test_registry_paths_cannot_escape[/tmp/outside]" time="0.004" /><testcase classname="tests.test_model_registry" name="test_registry_paths_cannot_escape[Mixed]" time="0.005" /><testcase classname="tests.test_model_registry" name="test_registry_paths_cannot_escape[a/b]" time="0.004" /><testcase classname="tests.test_model_registry" name="test_duplicate_weights_cannot_be_registered_under_new_id" time="0.250" /><testcase classname="tests.test_model_registry" name="test_conflicting_add_requires_explicit_correction" time="0.257" /><testcase classname="tests.test_model_registry" name="test_symlink_weights_and_changed_metadata_are_rejected" time="0.126" /><testcase classname="tests.test_model_registry" name="test_deeplob_artifact_registration" time="0.180" /><testcase classname="tests.test_model_registry" name="test_metadata_history_tampering_is_detected" time="0.190" /><testcase classname="tests.test_model_registry" name="test_submission_symlink_cannot_write_outside_registry" time="0.186" /><testcase classname="tests.test_model_registry" name="test_supplement_attributes_revision_to_new_author" time="0.456" /><testcase classname="tests.test_model_registry" name="test_oversized_weights_fail_before_loading" time="0.005" /><testcase classname="tests.test_model_registry" name="test_nonfinite_weights_cannot_be_registered" time="0.014" /><testcase classname="tests.test_model_registry" name="test_unknown_environment_and_dataset_can_be_supplemented" time="0.392" /><testcase classname="tests.test_model_registry" name="test_submission_can_recover_after_metadata_write_failure" time="0.275" /><testcase classname="tests.test_model_registry" name="test_user_ram_supplement_retains_imported_score_provenance" time="0.198" /><testcase classname="tests.test_model_registry" name="test_submission_registration_needs_no_checkpoint_or_local_score" time="0.150" /><testcase classname="tests.test_model_registry" name="test_submission_registration_is_idempotent" time="0.225" /><testcase classname="tests.test_model_registry" name="test_zip_model_checksum_and_supplement_are_supported" time="0.190" /><testcase classname="tests.test_model_registry" name="test_zip_missing_deployment_is_not_published" time="0.001" /><testcase classname="tests.test_model_registry" name="test_cli_registers_submission_and_builds_dashboard" time="2.099" /><testcase classname="tests.test_registry_workflow" name="test_training_summary_can_be_added_and_supplemented" time="6.180" /><testcase classname="tests.test_registry_workflow" name="test_training_summary_rejects_invalid_counts[-1]" time="3.803" /><testcase classname="tests.test_registry_workflow" name="test_training_summary_rejects_invalid_counts[1.5]" time="3.693" /><testcase classname="tests.test_registry_workflow" name="test_training_summary_rejects_unknown_instance" time="1.852" /><testcase classname="tests.test_registry_workflow" name="test_command_registers_real_artifact_and_generates_safe_offline_html" time="2.246" /><testcase classname="tests.test_registry_workflow" name="test_partial_test_result_and_ram_units_can_be_supplemented" time="6.515" /><testcase classname="tests.test_registry_workflow" name="test_report_import_preserves_evaluation_timing_scope" time="3.876" /><testcase classname="tests.test_registry_workflow" name="test_corruption_preserves_previous_dashboard" time="3.643" /><testcase classname="tests.test_registry_workflow" name="test_empty_dashboard_build_is_deterministic" time="0.002" /><testcase classname="tests.test_registry_workflow" name="test_submission_bytes_and_reference_are_preserved" time="5.684" /><testcase classname="tests.test_registry_workflow" name="test_report_with_wrong_artifact_is_not_attached" time="3.966" /><testcase classname="tests.test_registry_workflow" name="test_mib_supplement_keeps_existing_note_and_new_author" time="6.020" /><testcase classname="tests.test_registry_workflow" name="test_imported_score_and_user_ram_have_separate_origins" time="3.952" /><testcase classname="tests.test_sequence_selection" name="test_sample_50_is_fixed" time="0.014" /><testcase classname="tests.test_sequence_selection" name="test_selection_reads_only_selected_features" time="0.099" /><testcase classname="tests.test_sequence_selection" name="test_iter_from_skips_feature_reads" time="0.086" /><testcase classname="tests.test_sequence_selection" name="test_index_without_statistics" time="0.003" /><testcase classname="tests.test_sequence_selection" name="test_selection_with_external_mask" time="0.098" /><testcase classname="tests.test_sequence_selection" name="test_selection_rejects_invalid_ids[ids0]" time="0.055" /><testcase classname="tests.test_sequence_selection" name="test_selection_rejects_invalid_ids[ids1]" time="0.058" /><testcase classname="tests.test_sequence_selection" name="test_selection_rejects_invalid_ids[ids2]" time="0.054" /><testcase classname="tests.test_sequence_selection" name="test_sample_rejects_invalid_arguments[0-42]" time="0.013" /><testcase classname="tests.test_sequence_selection" name="test_sample_rejects_invalid_arguments[61-42]" time="0.013" /><testcase classname="tests.test_sequence_selection" name="test_sample_rejects_invalid_arguments[True-42]" time="0.012" /><testcase classname="tests.test_sequence_selection" name="test_sample_rejects_invalid_arguments[1--1]" time="0.015" /><testcase classname="tests.test_sequence_selection" name="test_sample_rejects_invalid_arguments[1-True]" time="0.012" /><testcase classname="tests.test_sequence_selection" name="test_seek_rejects_invalid_position[-1]" time="0.054" /><testcase classname="tests.test_sequence_selection" name="test_seek_rejects_invalid_position[True]" time="0.056" /><testcase classname="tests.test_sequence_selection" name="test_seek_rejects_invalid_position[3]" time="0.058" /><testcase classname="tests.test_sequence_selection" name="test_selection_then_limit_and_source_identity" time="0.085" /><testcase classname="tests.test_submission" name="test_independent_archive_and_state_errors" time="3.071" /><testcase classname="tests.test_submission" name="test_existing_zip_keeps_contents" time="0.001" /><testcase time="0.001" /></testsuite></testsuites>

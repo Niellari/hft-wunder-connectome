@@ -1,0 +1,13 @@
+{
+  "python": "3.11",
+  "onnxruntime": "1.23.2",
+  "real_batch_steps": 20000,
+  "isolated_runtime_check": true,
+  "calibration": false,
+  "timing": {
+    "elapsed_seconds": 4.390320757998779,
+    "processed_steps": 80000
+  },
+  "full_validation_cpu_ort_scored": false,
+  "native_cuda_prediction_parity_checked": false
+}

@@ -1,0 +1,26 @@
+{
+  "split_control": {
+    "passed": true,
+    "patterns": [
+      "all_zero",
+      "both_instruments_constant_aux_changes",
+      "i0_constant",
+      "i1_constant",
+      "all_random"
+    ],
+    "max_absolute_error": 0.0,
+    "all_nine_recurrent_states_compared_every_step": true
+  },
+  "spatial_cache": {
+    "passed": true,
+    "patterns": [
+      "all_zero",
+      "both_instruments_constant_aux_changes",
+      "i0_constant",
+      "i1_constant",
+      "all_random"
+    ],
+    "max_absolute_error": 1.862645149230957e-08,
+    "all_nine_recurrent_states_compared_every_step": true
+  }
+}

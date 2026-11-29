@@ -1,0 +1,14 @@
+{
+  "state": "completed",
+  "phase": "done",
+  "pid": 38852,
+  "started_msk": "2026-11-06T02:15:35.091510+03:00",
+  "updated_msk": "2026-11-06T02:50:05.087912+03:00",
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-weighted-mse-full-e6-cuda-20261106/artifact",
+  "continuation_checkpoint": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-weighted-mse-full-e6-cuda-20261106/checkpoints/batch-0000063642",
+  "weighted_pearson": 0.6692619314542758,
+  "last_epoch_weighted_pearson": 0.66870802059007,
+  "selected_epoch": 4,
+  "fit_workflow_seconds": 2061.4286416060004,
+  "submission": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-weighted-mse-full-e6-cuda-20261106/submission.zip"
+}

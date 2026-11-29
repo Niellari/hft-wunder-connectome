@@ -1,0 +1,12 @@
+{
+  "files": 10962,
+  "bytes": 2536866169,
+  "text_files_scanned": 5665,
+  "findings": [],
+  "large_files": [
+    {
+      "path": "outputs/deeplob-v2-profile-20261102/ort_profile_2026-11-02_04-03-27_903.json",
+      "bytes": 116290421
+    }
+  ]
+}

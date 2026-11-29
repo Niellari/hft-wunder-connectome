@@ -1,0 +1,43 @@
+..............................                                           [100%]
+=============================== warnings summary ===============================
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile_cuda_graphs]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile_cuda_graphs]
+  /home/andrey/Documents/wunder-connectome/src/hft/submission/export.py:27: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+    torch.onnx.export(
+
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile_cuda_graphs]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile_cuda_graphs]
+  /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/utils.py:218: DeprecationWarning: The feature will be removed. Please remove usage of this function
+    setup_onnx_logging(verbose) as log_ctx,
+
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile_cuda_graphs]
+  /home/andrey/Documents/wunder-connectome/src/hft/models/deeplob.py:188: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if features.shape[1] > 1:
+
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile_cuda_graphs]
+  /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/torch/nn/modules/rnn.py:328: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if self.input_size != input.size(-1):
+
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile_cuda_graphs]
+  /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/torch/nn/modules/rnn.py:361: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if hx.size() != expected_hidden_size:
+
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile_cuda_graphs]
+  /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset11.py:955: UserWarning: Exporting aten::index operator of advanced indexing in opset 17 is achieved by combination of multiple ONNX operators, including Reshape, Transpose, Concat, and Gather. If indices include negative values, the exported graph will produce incorrect results.
+    return opset9.index(g, self, index)
+
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile]
+tests/test_deeplob_compile.py::test_cuda_real_fit_saves_checkpoint_and_exports_clean_network[compile_cuda_graphs]
+  /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset9.py:4496: UserWarning: Exporting a model to ONNX with a batch_size other than 1, with a variable length with LSTM can cause an error when running the ONNX model with a different batch size. Make sure to save the model with a batch size of 1, or define the initial states (h0/c0) as inputs of the model. 
+    return _generic_rnn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+30 passed, 67 deselected, 18 warnings in 68.02s (0:01:08)

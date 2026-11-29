@@ -1,0 +1,409 @@
+FFFFFFFFFF                                                               [100%]
+=================================== FAILURES ===================================
+________________ test_generic_selection_keeps_batches_streaming ________________
+
+    def test_generic_selection_keeps_batches_streaming():
+        import weakref
+    
+        from hft.models.boosting import _selected_source
+    
+        class Batch:
+            def __init__(self, seq_ix):
+                self.seq_ix = seq_ix
+    
+        class Source:
+            def __init__(self):
+                self.live = weakref.WeakSet()
+                self.peak = 0
+    
+            def __iter__(self):
+                for seq_ix in range(20):
+                    batch = Batch(seq_ix)
+                    self.live.add(batch)
+                    self.peak = max(self.peak, len(self.live))
+                    yield batch
+    
+        source = Source()
+        selected, ids = _selected_source(source, 12, 42)
+        assert [b.seq_ix for b in selected] == ids
+        assert [b.seq_ix for b in selected] == ids
+>       assert source.peak <= 2
+E       assert 12 <= 2
+E        +  where 12 = <test_boosting.test_generic_selection_keeps_batches_streaming.<locals>.Source object at 0x77a9f63f28a0>.peak
+
+tests/test_boosting.py:709: AssertionError
+___________ test_native_feature_order_must_match_metadata[reordered] ___________
+
+write_sequences = <function write_sequences.<locals>.write at 0x77a9d2adbce0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_native_feature_order_must0')
+fault = 'reordered'
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+    @pytest.mark.parametrize("fault", ["reordered", "missing", "wrong"])
+    def test_native_feature_order_must_match_metadata(write_sequences, tmp_path, fault):
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+    
+        model = tiny_model()
+        model.fit(
+            SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
+            training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=32),
+        )
+        path = tmp_path / "artifact"
+        model.save(path)
+        weights = path / "weights.json"
+        raw = json.loads(weights.read_text())
+        names = raw["learner"]["feature_names"]
+        if fault == "reordered":
+            names[0], names[1] = names[1], names[0]
+        elif fault == "missing":
+            raw["learner"]["feature_names"] = []
+        else:
+            names[0] = "wrong"
+        weights.write_text(json.dumps(raw))
+>       with pytest.raises(ValueError, match="feature.*schema"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:736: Failed
+____________ test_native_feature_order_must_match_metadata[missing] ____________
+
+write_sequences = <function write_sequences.<locals>.write at 0x77a9cb3b2fc0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_native_feature_order_must1')
+fault = 'missing'
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+    @pytest.mark.parametrize("fault", ["reordered", "missing", "wrong"])
+    def test_native_feature_order_must_match_metadata(write_sequences, tmp_path, fault):
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+    
+        model = tiny_model()
+        model.fit(
+            SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
+            training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=32),
+        )
+        path = tmp_path / "artifact"
+        model.save(path)
+        weights = path / "weights.json"
+        raw = json.loads(weights.read_text())
+        names = raw["learner"]["feature_names"]
+        if fault == "reordered":
+            names[0], names[1] = names[1], names[0]
+        elif fault == "missing":
+            raw["learner"]["feature_names"] = []
+        else:
+            names[0] = "wrong"
+        weights.write_text(json.dumps(raw))
+>       with pytest.raises(ValueError, match="feature.*schema"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:736: Failed
+_____________ test_native_feature_order_must_match_metadata[wrong] _____________
+
+write_sequences = <function write_sequences.<locals>.write at 0x77a9d2adb4c0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_native_feature_order_must2')
+fault = 'wrong'
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+    @pytest.mark.parametrize("fault", ["reordered", "missing", "wrong"])
+    def test_native_feature_order_must_match_metadata(write_sequences, tmp_path, fault):
+        from hft.data import SequenceDataset
+        from hft.models import load_model
+        from hft.models.boosting import BoostingTrainingConfig
+    
+        model = tiny_model()
+        model.fit(
+            SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
+            training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=32),
+        )
+        path = tmp_path / "artifact"
+        model.save(path)
+        weights = path / "weights.json"
+        raw = json.loads(weights.read_text())
+        names = raw["learner"]["feature_names"]
+        if fault == "reordered":
+            names[0], names[1] = names[1], names[0]
+        elif fault == "missing":
+            raw["learner"]["feature_names"] = []
+        else:
+            names[0] = "wrong"
+        weights.write_text(json.dumps(raw))
+>       with pytest.raises(ValueError, match="feature.*schema"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:736: Failed
+______ test_registry_rejects_nonfinite_boosting_onnx[nan-target_weights] _______
+
+write_sequences = <function write_sequences.<locals>.write at 0x77a9cb3b3ba0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_registry_rejects_nonfinit0')
+attribute = 'target_weights', value = nan
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+    @pytest.mark.parametrize("attribute", ["target_weights", "base_values", "nodes_values"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf")])
+    def test_registry_rejects_nonfinite_boosting_onnx(write_sequences, tmp_path, attribute, value):
+        import zipfile
+    
+        import onnx
+    
+        from hft.data import SequenceDataset
+        from hft.models.artifacts import _registry_submission_info
+        from hft.models.boosting import BoostingTrainingConfig
+        from hft.submission.export import export_boosting
+        from hft.utils import FEATURE_COLUMNS
+    
+        model = tiny_model()
+        model.fit(
+            SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
+            training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=128),
+        )
+        graph = onnx.load(export_boosting(model, tmp_path / "model.onnx"))
+        found = next(a for a in graph.graph.node[0].attribute if a.name == attribute)
+        found.floats[0] = value
+        deployment = dict(
+            format_version=5, kind="boosting", engine="xgboost_onnx", input_size=112,
+            feature_columns=list(FEATURE_COLUMNS), feature_names=schema(),
+            feature_schema_sha256=SCHEMA_HASH,
+        )
+        path = tmp_path / "corrupt.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("solution.py", "class PredictionModel:\n def predict(self, data): pass\n")
+            archive.writestr("deployment.json", json.dumps(deployment))
+            archive.writestr("model.onnx", graph.SerializeToString())
+>       with pytest.raises(ValueError, match="finite"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:772: Failed
+________ test_registry_rejects_nonfinite_boosting_onnx[nan-base_values] ________
+
+write_sequences = <function write_sequences.<locals>.write at 0x77a9b01f7560>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_registry_rejects_nonfinit1')
+attribute = 'base_values', value = nan
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+    @pytest.mark.parametrize("attribute", ["target_weights", "base_values", "nodes_values"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf")])
+    def test_registry_rejects_nonfinite_boosting_onnx(write_sequences, tmp_path, attribute, value):
+        import zipfile
+    
+        import onnx
+    
+        from hft.data import SequenceDataset
+        from hft.models.artifacts import _registry_submission_info
+        from hft.models.boosting import BoostingTrainingConfig
+        from hft.submission.export import export_boosting
+        from hft.utils import FEATURE_COLUMNS
+    
+        model = tiny_model()
+        model.fit(
+            SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
+            training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=128),
+        )
+        graph = onnx.load(export_boosting(model, tmp_path / "model.onnx"))
+        found = next(a for a in graph.graph.node[0].attribute if a.name == attribute)
+        found.floats[0] = value
+        deployment = dict(
+            format_version=5, kind="boosting", engine="xgboost_onnx", input_size=112,
+            feature_columns=list(FEATURE_COLUMNS), feature_names=schema(),
+            feature_schema_sha256=SCHEMA_HASH,
+        )
+        path = tmp_path / "corrupt.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("solution.py", "class PredictionModel:\n def predict(self, data): pass\n")
+            archive.writestr("deployment.json", json.dumps(deployment))
+            archive.writestr("model.onnx", graph.SerializeToString())
+>       with pytest.raises(ValueError, match="finite"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:772: Failed
+_______ test_registry_rejects_nonfinite_boosting_onnx[nan-nodes_values] ________
+
+write_sequences = <function write_sequences.<locals>.write at 0x77a9cb3b3920>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_registry_rejects_nonfinit2')
+attribute = 'nodes_values', value = nan
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+    @pytest.mark.parametrize("attribute", ["target_weights", "base_values", "nodes_values"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf")])
+    def test_registry_rejects_nonfinite_boosting_onnx(write_sequences, tmp_path, attribute, value):
+        import zipfile
+    
+        import onnx
+    
+        from hft.data import SequenceDataset
+        from hft.models.artifacts import _registry_submission_info
+        from hft.models.boosting import BoostingTrainingConfig
+        from hft.submission.export import export_boosting
+        from hft.utils import FEATURE_COLUMNS
+    
+        model = tiny_model()
+        model.fit(
+            SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
+            training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=128),
+        )
+        graph = onnx.load(export_boosting(model, tmp_path / "model.onnx"))
+        found = next(a for a in graph.graph.node[0].attribute if a.name == attribute)
+        found.floats[0] = value
+        deployment = dict(
+            format_version=5, kind="boosting", engine="xgboost_onnx", input_size=112,
+            feature_columns=list(FEATURE_COLUMNS), feature_names=schema(),
+            feature_schema_sha256=SCHEMA_HASH,
+        )
+        path = tmp_path / "corrupt.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("solution.py", "class PredictionModel:\n def predict(self, data): pass\n")
+            archive.writestr("deployment.json", json.dumps(deployment))
+            archive.writestr("model.onnx", graph.SerializeToString())
+>       with pytest.raises(ValueError, match="finite"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:772: Failed
+______ test_registry_rejects_nonfinite_boosting_onnx[inf-target_weights] _______
+
+write_sequences = <function write_sequences.<locals>.write at 0x77a9cb3b3c40>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_registry_rejects_nonfinit3')
+attribute = 'target_weights', value = inf
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+    @pytest.mark.parametrize("attribute", ["target_weights", "base_values", "nodes_values"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf")])
+    def test_registry_rejects_nonfinite_boosting_onnx(write_sequences, tmp_path, attribute, value):
+        import zipfile
+    
+        import onnx
+    
+        from hft.data import SequenceDataset
+        from hft.models.artifacts import _registry_submission_info
+        from hft.models.boosting import BoostingTrainingConfig
+        from hft.submission.export import export_boosting
+        from hft.utils import FEATURE_COLUMNS
+    
+        model = tiny_model()
+        model.fit(
+            SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
+            training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=128),
+        )
+        graph = onnx.load(export_boosting(model, tmp_path / "model.onnx"))
+        found = next(a for a in graph.graph.node[0].attribute if a.name == attribute)
+        found.floats[0] = value
+        deployment = dict(
+            format_version=5, kind="boosting", engine="xgboost_onnx", input_size=112,
+            feature_columns=list(FEATURE_COLUMNS), feature_names=schema(),
+            feature_schema_sha256=SCHEMA_HASH,
+        )
+        path = tmp_path / "corrupt.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("solution.py", "class PredictionModel:\n def predict(self, data): pass\n")
+            archive.writestr("deployment.json", json.dumps(deployment))
+            archive.writestr("model.onnx", graph.SerializeToString())
+>       with pytest.raises(ValueError, match="finite"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:772: Failed
+________ test_registry_rejects_nonfinite_boosting_onnx[inf-base_values] ________
+
+write_sequences = <function write_sequences.<locals>.write at 0x77a9cb3b3740>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_registry_rejects_nonfinit4')
+attribute = 'base_values', value = inf
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+    @pytest.mark.parametrize("attribute", ["target_weights", "base_values", "nodes_values"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf")])
+    def test_registry_rejects_nonfinite_boosting_onnx(write_sequences, tmp_path, attribute, value):
+        import zipfile
+    
+        import onnx
+    
+        from hft.data import SequenceDataset
+        from hft.models.artifacts import _registry_submission_info
+        from hft.models.boosting import BoostingTrainingConfig
+        from hft.submission.export import export_boosting
+        from hft.utils import FEATURE_COLUMNS
+    
+        model = tiny_model()
+        model.fit(
+            SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
+            training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=128),
+        )
+        graph = onnx.load(export_boosting(model, tmp_path / "model.onnx"))
+        found = next(a for a in graph.graph.node[0].attribute if a.name == attribute)
+        found.floats[0] = value
+        deployment = dict(
+            format_version=5, kind="boosting", engine="xgboost_onnx", input_size=112,
+            feature_columns=list(FEATURE_COLUMNS), feature_names=schema(),
+            feature_schema_sha256=SCHEMA_HASH,
+        )
+        path = tmp_path / "corrupt.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("solution.py", "class PredictionModel:\n def predict(self, data): pass\n")
+            archive.writestr("deployment.json", json.dumps(deployment))
+            archive.writestr("model.onnx", graph.SerializeToString())
+>       with pytest.raises(ValueError, match="finite"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:772: Failed
+_______ test_registry_rejects_nonfinite_boosting_onnx[inf-nodes_values] ________
+
+write_sequences = <function write_sequences.<locals>.write at 0x77a9b01f7560>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-21/test_registry_rejects_nonfinit5')
+attribute = 'nodes_values', value = inf
+
+    @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+    @pytest.mark.parametrize("attribute", ["target_weights", "base_values", "nodes_values"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf")])
+    def test_registry_rejects_nonfinite_boosting_onnx(write_sequences, tmp_path, attribute, value):
+        import zipfile
+    
+        import onnx
+    
+        from hft.data import SequenceDataset
+        from hft.models.artifacts import _registry_submission_info
+        from hft.models.boosting import BoostingTrainingConfig
+        from hft.submission.export import export_boosting
+        from hft.utils import FEATURE_COLUMNS
+    
+        model = tiny_model()
+        model.fit(
+            SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
+            training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=128),
+        )
+        graph = onnx.load(export_boosting(model, tmp_path / "model.onnx"))
+        found = next(a for a in graph.graph.node[0].attribute if a.name == attribute)
+        found.floats[0] = value
+        deployment = dict(
+            format_version=5, kind="boosting", engine="xgboost_onnx", input_size=112,
+            feature_columns=list(FEATURE_COLUMNS), feature_names=schema(),
+            feature_schema_sha256=SCHEMA_HASH,
+        )
+        path = tmp_path / "corrupt.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("solution.py", "class PredictionModel:\n def predict(self, data): pass\n")
+            archive.writestr("deployment.json", json.dumps(deployment))
+            archive.writestr("model.onnx", graph.SerializeToString())
+>       with pytest.raises(ValueError, match="finite"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_boosting.py:772: Failed
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_generic_selection_keeps_batches_streaming
+FAILED tests/test_boosting.py::test_native_feature_order_must_match_metadata[reordered]
+FAILED tests/test_boosting.py::test_native_feature_order_must_match_metadata[missing]
+FAILED tests/test_boosting.py::test_native_feature_order_must_match_metadata[wrong]
+FAILED tests/test_boosting.py::test_registry_rejects_nonfinite_boosting_onnx[nan-target_weights]
+FAILED tests/test_boosting.py::test_registry_rejects_nonfinite_boosting_onnx[nan-base_values]
+FAILED tests/test_boosting.py::test_registry_rejects_nonfinite_boosting_onnx[nan-nodes_values]
+FAILED tests/test_boosting.py::test_registry_rejects_nonfinite_boosting_onnx[inf-target_weights]
+FAILED tests/test_boosting.py::test_registry_rejects_nonfinite_boosting_onnx[inf-base_values]
+FAILED tests/test_boosting.py::test_registry_rejects_nonfinite_boosting_onnx[inf-nodes_values]
+10 failed, 47 deselected in 6.80s

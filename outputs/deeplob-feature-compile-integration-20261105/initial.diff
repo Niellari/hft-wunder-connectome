@@ -1,0 +1,1736 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index fc9f1e2..be8a27e 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,47 @@
+ 
+ ## 2026-11-05
+ 
++- Валидация GRU и DeepLOB сохраняет устройство обучаемой сети: CUDA при
++  обучении на CUDA, CPU при обучении на CPU. Входные чанки и состояния
++  вычисляются на этом устройстве, предсказания для метрики возвращаются в NumPy.
++  Регрессия CPU вместо CUDA воспроизведена для обоих семейств перед правкой.
++  На двух реальных validation-батчах v4 (40000 строк) разница Global WP
++  CPU/CUDA составила 2.01e-8 при отключённом TF32; это частичная проверка.
++  Проверки общего цикла: 75 passed, 1 skipped. После настройки contiguous
++  весов снимка повторно пройдены 11 проверок оценки и 3 CUDA-сценария resume
++  без предупреждений RNN. Ruff и diff check пройдены; независимое ревью
++  устройства валидации не выявило существенных замечаний.
++
++- Расчёт дополнительных признаков DeepLOB v4/v5 использует векторизованные
++  лаги и параллельный EMA scan для чанков; исходный одношаговый путь сохранён.
++  Архитектура, параметры, буферы и упаковка истории прежние. Добавлены проверки
++  роста числа операций, смешанных чанков, pure EMA/delta схем и независимых
++  батчей; округление EMA проверяется с допуском FP32.
++  Проверено 353 CPU-теста и 3 CUDA-сценария; ONNX v4/v5 побитово совпали со
++  снимками до правки. Старый v4 epoch checkpoint продолжился с AdamW 79→158.
++  Независимое ревью без замечаний. Локальное подтверждение:
++  `outputs/deeplob-v4-hybrid-integration-20261105/verification.json`.
++
++- В реестр добавлена необязательная сводка обучения: число уникальных батчей,
++  завершённых эпох, строк и описание выборки. Команда `registry training`
++  дополняет сведения; HTML показывает батчи и эпохи в таблице, подробности —
++  в карточке. Заполнены подтверждённые сведения v3 (1 батч, 1 эпоха) и v4
++  (32 батча, 2 эпохи); неизвестные значения v2 остаются пустыми.
++- Чекпоинты конца эпохи сохраняют AdamW и RNG Python/NumPy/PyTorch CPU/CUDA
++  в двухфайловом формате артефакта 4. Продолжение восстанавливает последние
++  веса и оптимизатор; лучшие валидационные веса хранятся отдельно.
++  Старые и промежуточные чекпоинты продолжаются с предупреждением о fresh AdamW.
++- Проверена точная CPU-непрерывность двух эпох против раздельных запусков,
++  включая dropout и Python/NumPy randomness; 72 проверки общего цикла пройдены.
++  На CUDA пройдены три сценария GPU→GPU, GPU→CPU, CPU→GPU. Реальный v4 smoke:
++  один train/valid батч, AdamW 79→158 шагов; сборка CPU ZIP из epoch checkpoint
++  и финального inference artifact прошла. Локальный отчёт:
++  `outputs/deeplob-v4-epoch-resume-20261105/results.json`.
++- Итоговая проверка после ревью: 343 passed, 3 skipped в CPU-окружении;
++  все 3 CUDA-сценария отдельно passed. Полнота подтверждена collection из
++  346 тестов. Исправлены принятие пустого AdamW state и некорректной длины
++  CUDA RNG; 4 регрессионных сценария прошли RED→GREEN. Ruff/diff check пройдены.
++
+ - Регистрация моделей принимает готовые submission ZIP с ONNX без PyTorch-checkpoint
+   и без обязательной локальной оценки. Сохраняются точный архив, deployment и
+   checksum ONNX; код solution.py при импорте не выполняется.
+diff --git a/docs/model_workflows.md b/docs/model_workflows.md
+index e80d882..4a1a3e9 100644
+--- a/docs/model_workflows.md
++++ b/docs/model_workflows.md
+@@ -68,6 +68,14 @@ span 4/16/64; EMA и разности объёмных/торговых коло
+ вместе с остальными состояниями. Вычисление признаков входит в ONNX и автономный
+ ZIP. Веса v3 не загружаются в v4/v5 напрямую: форма входных весов LSTM отличается.
+ 
++Для чанков длиннее одного события лаги и EMA рассчитываются векторизованно.
++Одиночное событие использует прежний последовательный расчёт, поэтому
++пошаговый ONNX сохраняет исходные вычисления. Параметры, имена буферов и формат
++истории прежние: существующие веса и чекпоинты v4/v5 загружаются без конвертации.
++Параллельное суммирование EMA меняет округление FP32; результаты разных
++разбиений на чанки сравниваются с численным допуском. При обучении это может
++изменять траекторию обновления весов.
++
+ Для запуска обучения через общий workflow:
+ 
+ ```bash
+@@ -95,7 +103,9 @@ uv run --no-project --python "$CUDA_PYTHON" python -m hft.scripts.train.train tr
+ ```
+ 
+ Сеть, чанки и таргеты переносятся на CUDA существующим общим циклом обучения.
+-Валидация в текущем workflow использует CPU-снимок сети. Сохранённый артефакт
++Валидация использует независимый снимок сети на устройстве обучения:
++при `training.device=cuda` — GPU, при `training.device=cpu` — CPU.
++Сохранённый артефакт
+ загружается на CPU и экспортируется в прежний CPU submission. Для проверки
+ ускорения измеряйте весь шаг вместе с вычислением производных признаков:
+ последовательное обновление EMA может ограничивать загрузку GPU.
+@@ -334,10 +344,15 @@ model.fit(
+ ```
+ 
+ Checkpoint с `training_state` в `metadata.yaml` автоматически продолжает следующий fit:
+-веса не инициализируются заново, AdamW создаётся с пустым состоянием.
+-Оптимизатор и RNG не сохраняются, поэтому точного совпадения с непрерывным
+-запуском нет. Обычный inference artifact без состояния обучения сохраняет
+-прежнее поведение: загружается для предсказаний, а fit начинает обучение с нуля.
++веса не инициализируются заново. Чекпоинт конца эпохи восстанавливает AdamW
++и состояния Python, NumPy, PyTorch CPU и CUDA RNG перед обучающим шагом.
++При одинаковом окружении и детерминированных операциях это сохраняет
++непрерывность обучения. При смене устройства восстанавливается применимая
++часть RNG с предупреждением; численные результаты разных устройств могут отличаться.
++
++Прежние чекпоинты и промежуточные сохранения после мини-валидации продолжаются
++с новым AdamW и явным предупреждением. Обычный inference artifact без состояния
++обучения загружается для предсказаний, а его fit начинает обучение с нуля.
+ 
+ Позиция соответствует сохранённым весам. Если последнее сохранение после
+ батча №1000, а сбой на №1347, продолжаем с №1001. Пропущенные признаки
+@@ -361,6 +376,33 @@ mini-validation.
+ Продолжение требует прежнего `batch_size` и начинает новую группу батчей с нулевого
+ состояния. Состояние GRU между чанками не требуется хранить в checkpoint.
+ 
++### Запуски по одной эпохе
++
++Используйте один train/validation набор и одинаковые training-параметры.
++Для продолжения загружайте каталог из `checkpoint_dir`:
++
++```python
++from dataclasses import replace
++from hydra.utils import instantiate
++from hft.models import TrainingConfig, load_model
++
++settings = replace(TrainingConfig.from_config(cfg.training), epochs=1)
++model = instantiate(cfg.model)
++model.fit(train, val_data=valid, training=settings,
++          checkpoint_dir=project_root / "checkpoints/run-1")
++
++checkpoint = (project_root / "checkpoints/run-1"
++              / f"batch-{len(train.sequence_ids):010d}")
++model = load_model(checkpoint)
++model.fit(train, val_data=valid, training=replace(settings, epochs=2),
++          checkpoint_dir=project_root / "checkpoints/run-2")
++model.save(project_root / "artifacts/after-two-epochs")
++```
++
++Второй fit выполняет эпоху №2. Изменение `epochs` на 3 продолжит обучение
++до третьей эпохи включительно. Последние веса и AdamW берутся из checkpoint;
++итоговый `model.save()` сохраняет выбранные лучшие веса для предсказаний.
++
+ Для вызова load через существующий Hydra workflow можно заменить cfg.model:
+ 
+ ```yaml
+@@ -569,9 +611,14 @@ metadata.yaml
+ `weights.pt` содержит CPU-тензоры `current` и, у checkpoint с выбранной лучшей
+ эпохой, `best`. Продолжение использует current; best сохраняется отдельно,
+ чтобы ухудшение дальнейших эпох не потеряло прежний результат.
++Чекпоинт конца эпохи дополнительно содержит `resume` с AdamW и RNG;
++его `metadata.format_version` равен 4, `training_state.format_version` — 3,
++`continuation_mode` — `restore_optimizer`. Загрузчик также читает прежний формат
++артефакта 3 с `fresh_optimizer`. Отсутствующий или повреждённый payload формата 4
++вызывает ошибку до обновления весов.
+ `metadata.yaml` объединяет тип, архитектуру, полный конфиг, историю, схему входа `input_schema`,
+-`training_state`, отчёты `validation` и `full_validation`. Оптимизатор и RNG
+-не сохраняются. Пара файлов публикуется после полной записи во временный каталог.
++`training_state`, отчёты `validation` и `full_validation`.
++Пара файлов публикуется после полной записи во временный каталог.
+ Поддерживается metadata версии 3 и TrainingState версии 2.
+ 
+ ZIP содержит только `solution.py`, `model.onnx` и `deployment.json`. Модель
+diff --git a/docs/superpowers/plans/2026-11-05-model-registry.md b/docs/superpowers/plans/2026-11-05-model-registry.md
+index 6884f37..d105274 100644
+--- a/docs/superpowers/plans/2026-11-05-model-registry.md
++++ b/docs/superpowers/plans/2026-11-05-model-registry.md
+@@ -104,3 +104,24 @@ user-supplied DeepLOB v2 ZIP with score .59974 and execution_seconds=3000.
+ - Follow-up review: no important findings. Minor deferred: ONNX/metadata signatures are checked, but DeepLOB state descriptor rank/exact-key restrictions are less strict than the bundled runtime; supplied archive satisfies runtime restrictions.
+ - Browser confirmed actual registered test score, time and primary ZIP download; default source selects test_system when no local results exist.
+ - Follow-up final suite: 320 passed, 1 skipped, 177 pre-existing ONNX export/tracing warnings in 457.32 seconds. Ruff check/format and skill validator passed; real registry validate reports 1 model. No commit/push performed.
++
++### Follow-up: training data and epochs
++
++- [x] Add failing CLI tests: store/merge a training summary, preserve artifact
++  identity and evaluations; reject invalid counts and unknown instances.
++- [x] Extend existing artifacts.py with validated optional training_summary and
++  a locked mutation; workflows.py with training CLI. No new core modules.
++- [x] Add table columns, detail summary and correct colspan; update README.
++- [x] Record confirmed v3/v4 training facts, leave v2 unknown, rebuild HTML.
++- [x] Run registry tests, ruff, validate and inspect rendered table/details.
++
++Preserve pre-existing optimizer/resume edits and registry entries. No commit,
++push or merge in this follow-up. Counts describe distinct training batches;
++completed epochs must not be inferred from configured maximum epochs.
++
++- Training summary follow-up: regression test observed RED (missing training
++  action), then GREEN; 47 registry/CLI tests passed in 100.82 s. Ruff check
++  and format passed for changed Python files; diff check and registry validate
++  passed (3 models). Browser confirmed v3=1/1, v4=32/2, v2 unknown,
++  v4 selection details and 640000 reported rows. Independent scoped review:
++  no important findings. Original weights and evaluation history preserved.
+diff --git a/docs/superpowers/specs/2026-11-05-epoch-optimizer-resume-design.md b/docs/superpowers/specs/2026-11-05-epoch-optimizer-resume-design.md
+index a4f80d2..70bfaa1 100644
+--- a/docs/superpowers/specs/2026-11-05-epoch-optimizer-resume-design.md
++++ b/docs/superpowers/specs/2026-11-05-epoch-optimizer-resume-design.md
+@@ -1,6 +1,6 @@
+ # Продолжение обучения между эпохами
+ 
+-Дата: 2026-11-05. Статус: дизайн для согласования.
++Дата: 2026-11-05. Статус: согласован пользователем 2026-11-05.
+ 
+ ## Цель и согласованные решения
+ 
+diff --git a/docs/superpowers/specs/2026-11-05-model-registry-design.md b/docs/superpowers/specs/2026-11-05-model-registry-design.md
+index 94d0d91..83c4a32 100644
+--- a/docs/superpowers/specs/2026-11-05-model-registry-design.md
++++ b/docs/superpowers/specs/2026-11-05-model-registry-design.md
+@@ -291,3 +291,20 @@ training config и RAM остаются неизвестными. Код `soluti
+ точный ZIP вместо несуществующего `weights.pt`; навык принимает оба формата.
+ Это уточнение заменяет прежнее обязательное требование checkpoint и локальной
+ оценки при первичной регистрации. Новые core-модули не создаются.
++
++## Согласованное дополнение: объём обучения
++
++Пользователь одобрил колонки «Обучающих батчей» и «Эпох» и описание выборки
++в карточке. Это число уникальных батчей обучающей выборки и завершённых эпох,
++а не число повторных обработок. Неизвестные значения показываются как
++«Нет данных». Число строк сохраняется только при наличии подтверждения.
++
++Варианты: разбирать свободные примечания либо хранить структурированную сводку
++в существующем metadata.yaml. Выбрана структурированная сводка: текст нельзя
++надёжно использовать для числовых колонок. Дополнительные файлы не нужны.
++В registry.training_summary сохраняются batches, epochs, rows, dataset, note,
++автор и время внесения; поля необязательны. Отдельная команда training дополняет
++сводку. Планируемое число эпох в конфиге не выдаётся за завершённое обучение.
++Существующие записи без сводки продолжают работать. Логика проверки и записи
++остаётся в models/artifacts.py, CLI — scripts/workflows.py, отображение —
++существующий HTML-шаблон. Артефактные checksum и веса не меняются.
+diff --git a/model_registry/README.md b/model_registry/README.md
+index f9b6bea..a714618 100644
+--- a/model_registry/README.md
++++ b/model_registry/README.md
+@@ -126,6 +126,27 @@ uv run python -m hft.scripts.workflows registry evaluate \
+ Контрольная сумма ZIP подтверждает его неизменность; соответствие отправки
+ экземпляру модели устанавливается по данным пользователя.
+ 
++## Объём обучения
++
++В таблице показаны «Обучающих батчей» и «Эпох», в карточке — число строк,
++описание выборки и примечание. Сводка хранится в `registry.training_summary`
++того же `metadata.yaml`. Команда добавляет или уточняет известные сведения:
++
++```sh
++uv run python -m hft.scripts.workflows registry training \
++  --id deeplob-v4-train-20261105 --batches 32 --epochs 2 --rows 640000 \
++  --dataset 'data/train.parquet; sample seed 42' \
++  --note 'Выборка повторно используется в каждой эпохе' --author user
++```
++
++`--batches` — число уникальных батчей обучающей выборки, `--epochs` — число
++завершённых эпох для сохранённых весов, `--rows` — число строк этой выборки.
++Неуказанные поля сохраняют прежние значения. Например, 32 батча в двух эпохах
++означают выборку из 32 батчей. Планируемое число эпох из training-конфига
++само по себе не подтверждает завершённое обучение. Используйте историю,
++метаданные и описание фактического запуска; неизвестное оставляйте пустым.
++При регистрации ZIP сводку можно добавить этой же командой после register.
++
+ ## Показатели и сравнение
+ 
+ - `score`, `t0`, `t1`: Global WP и корреляции по целям, от −1 до 1.
+diff --git a/model_registry/dashboard_template.html b/model_registry/dashboard_template.html
+index 26d68a3..57a55da 100644
+--- a/model_registry/dashboard_template.html
++++ b/model_registry/dashboard_template.html
+@@ -30,7 +30,7 @@
+ <label>Среда выполнения<select id="environment"><option value="">Все среды</option></select></label>
+ <label>Область замера<select id="scope"><option value="">Все области замера</option><option value="evaluation_total">Оценка целиком</option><option value="inference_total">Инференс целиком</option><option value="test_system_reported">По данным тестовой системы</option></select></label>
+ </section>
+-<section class="ledger" aria-label="Таблица моделей"><div class="table-scroll"><table><thead><tr><th>Модель / экземпляр</th><th>Локальный WP</th><th>Тестовый WP</th><th>Время, с</th><th>Пиковая RAM, МБ</th><th>Веса, МБ</th><th>Проверки</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
++<section class="ledger" aria-label="Таблица моделей"><div class="table-scroll"><table><thead><tr><th>Модель / экземпляр</th><th>Обучающих батчей</th><th>Эпох</th><th>Локальный WP</th><th>Тестовый WP</th><th>Время, с</th><th>Пиковая RAM, МБ</th><th>Веса, МБ</th><th>Проверки</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="empty" id="empty"><div class="empty-icon">＋</div><h3>Модели ещё не зарегистрированы</h3><p>Добавьте экземпляр с весами и доступной локальной или тестовой оценкой. Новые результаты можно внести позже.</p><code>$register-model-result</code><p class="small"><a href="README.md">Как зарегистрировать модель →</a></p></div></section>
+ <div class="section-head comparison"><h2>Качество и стоимость выполнения</h2><p>Сравнение в одинаковых условиях</p></div>
+ <section class="charts" aria-label="Сравнение моделей"><div class="panel"><h3>Score / время</h3><p class="chart-note">Выше — лучше качество. Левее — быстрее выполнение.</p><div id="scatter" class="chart"></div></div><div class="panel"><h3>Пиковая RAM</h3><p class="chart-note">Потребление во время выполнения, отдельно от размера весов.</p><div id="memory"></div></div></section>
+@@ -61,7 +61,7 @@ function matching(r,source){return latest(r).filter(e=>e.source===source&&(!$('p
+ function cellMetric(row,value,digits=2){const cell=node('td');cell.append(node('span',fmt(value,digits),value==null?'missing':'number'));row.append(cell);return cell;}
+ function link(parent,text,path){const a=node('a',text);a.href=path;a.setAttribute('download','');parent.append(a);}
+ function details(r){const box=node('div',undefined,'detail-grid'),left=node('div'),right=node('div');const reg=r.registry,base='models/'+reg.instance_id+'/';
+-left.append(node('h3','Артефакт и происхождение'));const pre=node('pre',JSON.stringify({instance_id:reg.instance_id,model_ref:reg.model_ref,author:reg.author,training_commit:reg.training_commit,weights_sha256:reg.weights_sha256,source_metadata_sha256:reg.source_metadata_sha256,architecture:r.architecture,deployment:r.deployment||null,resolved_config:r.resolved_config},null,2));left.append(pre);
++const training=reg.training_summary||{};left.append(node('h3','Обучение'));left.append(node('p','Обучающих батчей: '+fmt(training.batches,0)+' · Завершённых эпох: '+fmt(training.epochs,0)+' · Строк: '+fmt(training.rows,0)));left.append(node('p','Выборка: '+(training.dataset||'Нет данных')));if(training.note)left.append(node('p',training.note));if(training.author)left.append(node('p','Сведения внесены: '+training.author));left.append(node('h3','Артефакт и происхождение'));const pre=node('pre',JSON.stringify({instance_id:reg.instance_id,model_ref:reg.model_ref,author:reg.author,training_commit:reg.training_commit,weights_sha256:reg.weights_sha256,source_metadata_sha256:reg.source_metadata_sha256,architecture:r.architecture,deployment:r.deployment||null,resolved_config:r.resolved_config},null,2));left.append(pre);
+ const links=node('div',undefined,'links');if(reg.artifact_type==='submission_zip'){link(links,'Submission с весами ONNX',base+'submissions/'+reg.primary_submission_id+'.zip');}else{link(links,'Скачать веса',base+'weights.pt');}link(links,'Метаданные и конфиг',base+'metadata.yaml');for(const s of reg.submissions)link(links,s.submission_id+'.zip',base+'submissions/'+s.submission_id+'.zip');left.append(links);
+ right.append(node('h3','История проверок'));const checks=node('div',undefined,'checks');for(const check of reg.evaluations){const v=check.revisions[check.revisions.length-1],card=node('div',undefined,'check');card.append(node('strong',check.evaluation_id+' · '+(v.source==='local'?'Локальная':'Тестовая система')));
+ card.append(node('p','WP '+fmt(v.score,6)+' · '+fmt(v.execution_seconds)+' с · RAM '+fmt(v.peak_ram_mb)+' МБ'));
+@@ -88,8 +88,8 @@ if($('protocol').value||$('environment').value||$('scope').value)items=items.fil
+ const sort=$('sort').value;items.sort((a,b)=>{if(sort==='id')return a.r.registry.instance_id.localeCompare(b.r.registry.instance_id);const key={score:'score',time:'execution_seconds',ram:'peak_ram_mb'}[sort],av=a.selected?.[key],bv=b.selected?.[key];if(av==null)return bv==null?0:1;if(bv==null)return -1;return sort==='score'?bv-av:av-bv;});
+ $('rows').replaceChildren();$('empty').hidden=items.length>0;if(!records.length){$('empty').querySelector('h3').textContent='Модели ещё не зарегистрированы';}else if(!items.length){$('empty').querySelector('h3').textContent='По этим фильтрам моделей нет';}
+ $('shown-count').textContent='Показано '+items.length+' из '+records.length;
+-for(const {r,local,test,selected}of items){const reg=r.registry,row=node('tr'),identity=node('td');identity.append(node('span',r.kind.toUpperCase(),'badge '+r.kind),node('span',reg.model_ref.split('/').pop(),'badge'),node('div',reg.label,'model-name'),node('span',reg.instance_id,'sub'));row.append(identity);cellMetric(row,local?.score,6);cellMetric(row,test?.score,6);const time=cellMetric(row,selected?.execution_seconds);time.append(node('span',selected?.timing_scope||'','sub'));cellMetric(row,selected?.peak_ram_mb);cellMetric(row,reg.weights_bytes/1e6,3);row.append(node('td',String(reg.evaluations.length)));
+-const action=node('td'),button=node('button','Подробнее','detail-button');button.type='button';button.setAttribute('aria-expanded','false');action.append(button);row.append(action);const detailRow=node('tr');detailRow.hidden=true;const cell=node('td',undefined,'details-cell');cell.colSpan=8;detailRow.append(cell);button.addEventListener('click',()=>{detailRow.hidden=!detailRow.hidden;button.setAttribute('aria-expanded',String(!detailRow.hidden));button.textContent=detailRow.hidden?'Подробнее':'Свернуть';if(!detailRow.hidden&&!cell.childNodes.length)cell.append(details(r));});$('rows').append(row,detailRow);}charts(items);}
++for(const {r,local,test,selected}of items){const reg=r.registry,row=node('tr'),identity=node('td');identity.append(node('span',r.kind.toUpperCase(),'badge '+r.kind),node('span',reg.model_ref.split('/').pop(),'badge'),node('div',reg.label,'model-name'),node('span',reg.instance_id,'sub'));row.append(identity);cellMetric(row,reg.training_summary?.batches,0);cellMetric(row,reg.training_summary?.epochs,0);cellMetric(row,local?.score,6);cellMetric(row,test?.score,6);const time=cellMetric(row,selected?.execution_seconds);time.append(node('span',selected?.timing_scope||'','sub'));cellMetric(row,selected?.peak_ram_mb);cellMetric(row,reg.weights_bytes/1e6,3);row.append(node('td',String(reg.evaluations.length)));
++const action=node('td'),button=node('button','Подробнее','detail-button');button.type='button';button.setAttribute('aria-expanded','false');action.append(button);row.append(action);const detailRow=node('tr');detailRow.hidden=true;const cell=node('td',undefined,'details-cell');cell.colSpan=10;detailRow.append(cell);button.addEventListener('click',()=>{detailRow.hidden=!detailRow.hidden;button.setAttribute('aria-expanded',String(!detailRow.hidden));button.textContent=detailRow.hidden?'Подробнее':'Свернуть';if(!detailRow.hidden&&!cell.childNodes.length)cell.append(details(r));});$('rows').append(row,detailRow);}charts(items);}
+ for(const id of controls)$(id).addEventListener(id==='search'?'input':'change',render);render();
+ </script>
+ </body>
+diff --git a/model_registry/index.html b/model_registry/index.html
+index 9dbf608..07b411d 100644
+--- a/model_registry/index.html
++++ b/model_registry/index.html
+@@ -30,14 +30,14 @@
+ <label>Среда выполнения<select id="environment"><option value="">Все среды</option></select></label>
+ <label>Область замера<select id="scope"><option value="">Все области замера</option><option value="evaluation_total">Оценка целиком</option><option value="inference_total">Инференс целиком</option><option value="test_system_reported">По данным тестовой системы</option></select></label>
+ </section>
+-<section class="ledger" aria-label="Таблица моделей"><div class="table-scroll"><table><thead><tr><th>Модель / экземпляр</th><th>Локальный WP</th><th>Тестовый WP</th><th>Время, с</th><th>Пиковая RAM, МБ</th><th>Веса, МБ</th><th>Проверки</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
++<section class="ledger" aria-label="Таблица моделей"><div class="table-scroll"><table><thead><tr><th>Модель / экземпляр</th><th>Обучающих батчей</th><th>Эпох</th><th>Локальный WP</th><th>Тестовый WP</th><th>Время, с</th><th>Пиковая RAM, МБ</th><th>Веса, МБ</th><th>Проверки</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="empty" id="empty"><div class="empty-icon">＋</div><h3>Модели ещё не зарегистрированы</h3><p>Добавьте экземпляр с весами и доступной локальной или тестовой оценкой. Новые результаты можно внести позже.</p><code>$register-model-result</code><p class="small"><a href="README.md">Как зарегистрировать модель →</a></p></div></section>
+ <div class="section-head comparison"><h2>Качество и стоимость выполнения</h2><p>Сравнение в одинаковых условиях</p></div>
+ <section class="charts" aria-label="Сравнение моделей"><div class="panel"><h3>Score / время</h3><p class="chart-note">Выше — лучше качество. Левее — быстрее выполнение.</p><div id="scatter" class="chart"></div></div><div class="panel"><h3>Пиковая RAM</h3><p class="chart-note">Потребление во время выполнения, отдельно от размера весов.</p><div id="memory"></div></div></section>
+ <section class="note panel"><div><h3>Каждый результат связан с весами</h3><p>Один экземпляр — один неизменяемый набор весов. Новые проверки и дополнения сохраняются в истории; конфиг и файлы доступны в карточке.</p></div><div><h3>Добавление через навык</h3><p>«Добавь результат этой модели в дашборд: score, время и пиковая RAM».</p><p><a href="../.agents/skills/register-model-result/SKILL.md">register-model-result</a> · <a href="README.md">Команды и формат записи</a></p></div></section>
+ <footer class="footer"><span>Global Weighted Pearson · t0 / t1 · RAM в десятичных МБ</span><span>Неизвестные значения не заменяются нулём. Условия разных проверок могут отличаться.</span></footer>
+ </main>
+-<script type="application/json" id="registry-data">[{"architecture": {"deployment_format": 4, "format": "onnx", "input_size": 112}, "deployment": {"feature_columns": ["i0_p0", "i0_p1", "i0_p2", "i0_p3", "i0_p4", "i0_p5", "i0_p6", "i0_p7", "i0_p8", "i0_p9", "i0_p10", "i0_p11", "i0_p12", "i0_p13", "i0_p14", "i0_p15", "i0_p16", "i0_p17", "i0_p18", "i0_p19", "i0_p20", "i0_p21", "i0_v0", "i0_v1", "i0_v2", "i0_v3", "i0_v4", "i0_v5", "i0_v6", "i0_v7", "i0_v8", "i0_v9", "i0_v10", "i0_v11", "i0_v12", "i0_v13", "i0_v14", "i0_v15", "i0_v16", "i0_v17", "i0_v18", "i0_v19", "i0_v20", "i0_v21", "i0_dp0", "i0_dp1", "i0_dp2", "i0_dp3", "i0_dv0", "i0_dv1", "i0_dv2", "i0_dv3", "i1_p0", "i1_p1", "i1_p2", "i1_p3", "i1_p4", "i1_p5", "i1_p6", "i1_p7", "i1_p8", "i1_p9", "i1_p10", "i1_p11", "i1_p12", "i1_p13", "i1_p14", "i1_p15", "i1_p16", "i1_p17", "i1_p18", "i1_p19", "i1_p20", "i1_p21", "i1_v0", "i1_v1", "i1_v2", "i1_v3", "i1_v4", "i1_v5", "i1_v6", "i1_v7", "i1_v8", "i1_v9", "i1_v10", "i1_v11", "i1_v12", "i1_v13", "i1_v14", "i1_v15", "i1_v16", "i1_v17", "i1_v18", "i1_v19", "i1_v20", "i1_v21", "i1_dp0", "i1_dp1", "i1_dp2", "i1_dp3", "i1_dv0", "i1_dv1", "i1_dv2", "i1_dv3", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"], "format_version": 4, "input_size": 112, "kind": "deeplob", "states": [{"dtype": "float32", "input": "state_0", "output": "next_state_0", "shape": [1, 64, 3, 1]}, {"dtype": "float32", "input": "state_1", "output": "next_state_1", "shape": [1, 64, 3, 1]}, {"dtype": "float32", "input": "state_2", "output": "next_state_2", "shape": [1, 16, 3, 1]}, {"dtype": "float32", "input": "state_3", "output": "next_state_3", "shape": [1, 16, 3, 1]}, {"dtype": "float32", "input": "state_4", "output": "next_state_4", "shape": [1, 64, 2, 1]}, {"dtype": "float32", "input": "state_5", "output": "next_state_5", "shape": [1, 64, 4, 1]}, {"dtype": "float32", "input": "state_6", "output": "next_state_6", "shape": [1, 80, 2, 1]}, {"dtype": "float32", "input": "state_7", "output": "next_state_7", "shape": [1, 1, 64]}, {"dtype": "float32", "input": "state_8", "output": "next_state_8", "shape": [1, 1, 64]}]}, "format_version": "submission-1", "input_schema": {"feature_columns": ["i0_p0", "i0_p1", "i0_p2", "i0_p3", "i0_p4", "i0_p5", "i0_p6", "i0_p7", "i0_p8", "i0_p9", "i0_p10", "i0_p11", "i0_p12", "i0_p13", "i0_p14", "i0_p15", "i0_p16", "i0_p17", "i0_p18", "i0_p19", "i0_p20", "i0_p21", "i0_v0", "i0_v1", "i0_v2", "i0_v3", "i0_v4", "i0_v5", "i0_v6", "i0_v7", "i0_v8", "i0_v9", "i0_v10", "i0_v11", "i0_v12", "i0_v13", "i0_v14", "i0_v15", "i0_v16", "i0_v17", "i0_v18", "i0_v19", "i0_v20", "i0_v21", "i0_dp0", "i0_dp1", "i0_dp2", "i0_dp3", "i0_dv0", "i0_dv1", "i0_dv2", "i0_dv3", "i1_p0", "i1_p1", "i1_p2", "i1_p3", "i1_p4", "i1_p5", "i1_p6", "i1_p7", "i1_p8", "i1_p9", "i1_p10", "i1_p11", "i1_p12", "i1_p13", "i1_p14", "i1_p15", "i1_p16", "i1_p17", "i1_p18", "i1_p19", "i1_p20", "i1_p21", "i1_v0", "i1_v1", "i1_v2", "i1_v3", "i1_v4", "i1_v5", "i1_v6", "i1_v7", "i1_v8", "i1_v9", "i1_v10", "i1_v11", "i1_v12", "i1_v13", "i1_v14", "i1_v15", "i1_v16", "i1_v17", "i1_v18", "i1_v19", "i1_v20", "i1_v21", "i1_dp0", "i1_dp1", "i1_dp2", "i1_dp3", "i1_dv0", "i1_dv1", "i1_dv2", "i1_dv3", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"], "input_size": 112}, "kind": "deeplob", "registry": {"artifact_sha256": "dfab7c6efb27519497576d9bd40bef99f6196fcfedf616456979c9f0475c8c87", "artifact_type": "submission_zip", "author": "user", "evaluations": [{"evaluation_id": "test-001", "revisions": [{"author": "user", "evaluation_id": "test-001", "execution_seconds": 3000.0, "measurement_origin": "user_reported", "metric_origins": {"execution_seconds": "user_reported", "score": "user_reported"}, "note": "Тестовый score и время сообщены пользователем. Пиковая RAM, обучающий конфиг и локальный score не предоставлены. Время указано как 50 минут.", "peak_ram_mb": null, "protocol": "competition-test", "reason": "initial submission registration", "recorded_at": "2026-11-04T22:46:55.585989+00:00", "score": 0.59974, "source": "test_system", "submission_id": "submission-001", "t0": null, "t1": null, "timing_scope": "test_system_reported"}]}], "instance_id": "deeplob-v2-20261025-232903-batch-14000-best-mini-val", "label": "DeepLOB v2 · batch 14000 · best mini validation", "model_ref": "models/deeplob/v2", "primary_submission_id": "submission-001", "registered_at": "2026-11-04T22:46:55.585847+00:00", "schema_version": 1, "source_metadata_sha256": "cf33a769cfce9acf767bf0a762467d517b2db3c8a1612705d44be84695f254c3", "submissions": [{"association": "user_reported", "author": "user", "bytes": 581032, "recorded_at": "2026-11-04T22:46:55.585980+00:00", "sha256": "1db7f675ed0e5c1d0465583e39b63b2bdda3f072df2d725ac3e5e4ac46c80072", "submission_id": "submission-001"}], "training_commit": null, "weights_bytes": 639091, "weights_sha256": "d04443b47f9427014590ba164260cf0bc4ea3869d494e84c996b643248cc2422"}, "resolved_config": null, "submission_sha256": "1db7f675ed0e5c1d0465583e39b63b2bdda3f072df2d725ac3e5e4ac46c80072"}]</script>
++<script type="application/json" id="registry-data">[{"architecture": {"deployment_format": 4, "format": "onnx", "input_size": 112}, "deployment": {"feature_columns": ["i0_p0", "i0_p1", "i0_p2", "i0_p3", "i0_p4", "i0_p5", "i0_p6", "i0_p7", "i0_p8", "i0_p9", "i0_p10", "i0_p11", "i0_p12", "i0_p13", "i0_p14", "i0_p15", "i0_p16", "i0_p17", "i0_p18", "i0_p19", "i0_p20", "i0_p21", "i0_v0", "i0_v1", "i0_v2", "i0_v3", "i0_v4", "i0_v5", "i0_v6", "i0_v7", "i0_v8", "i0_v9", "i0_v10", "i0_v11", "i0_v12", "i0_v13", "i0_v14", "i0_v15", "i0_v16", "i0_v17", "i0_v18", "i0_v19", "i0_v20", "i0_v21", "i0_dp0", "i0_dp1", "i0_dp2", "i0_dp3", "i0_dv0", "i0_dv1", "i0_dv2", "i0_dv3", "i1_p0", "i1_p1", "i1_p2", "i1_p3", "i1_p4", "i1_p5", "i1_p6", "i1_p7", "i1_p8", "i1_p9", "i1_p10", "i1_p11", "i1_p12", "i1_p13", "i1_p14", "i1_p15", "i1_p16", "i1_p17", "i1_p18", "i1_p19", "i1_p20", "i1_p21", "i1_v0", "i1_v1", "i1_v2", "i1_v3", "i1_v4", "i1_v5", "i1_v6", "i1_v7", "i1_v8", "i1_v9", "i1_v10", "i1_v11", "i1_v12", "i1_v13", "i1_v14", "i1_v15", "i1_v16", "i1_v17", "i1_v18", "i1_v19", "i1_v20", "i1_v21", "i1_dp0", "i1_dp1", "i1_dp2", "i1_dp3", "i1_dv0", "i1_dv1", "i1_dv2", "i1_dv3", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"], "format_version": 4, "input_size": 112, "kind": "deeplob", "states": [{"dtype": "float32", "input": "state_0", "output": "next_state_0", "shape": [1, 64, 3, 1]}, {"dtype": "float32", "input": "state_1", "output": "next_state_1", "shape": [1, 64, 3, 1]}, {"dtype": "float32", "input": "state_2", "output": "next_state_2", "shape": [1, 16, 3, 1]}, {"dtype": "float32", "input": "state_3", "output": "next_state_3", "shape": [1, 16, 3, 1]}, {"dtype": "float32", "input": "state_4", "output": "next_state_4", "shape": [1, 64, 2, 1]}, {"dtype": "float32", "input": "state_5", "output": "next_state_5", "shape": [1, 64, 4, 1]}, {"dtype": "float32", "input": "state_6", "output": "next_state_6", "shape": [1, 80, 2, 1]}, {"dtype": "float32", "input": "state_7", "output": "next_state_7", "shape": [1, 1, 64]}, {"dtype": "float32", "input": "state_8", "output": "next_state_8", "shape": [1, 1, 64]}]}, "format_version": "submission-1", "input_schema": {"feature_columns": ["i0_p0", "i0_p1", "i0_p2", "i0_p3", "i0_p4", "i0_p5", "i0_p6", "i0_p7", "i0_p8", "i0_p9", "i0_p10", "i0_p11", "i0_p12", "i0_p13", "i0_p14", "i0_p15", "i0_p16", "i0_p17", "i0_p18", "i0_p19", "i0_p20", "i0_p21", "i0_v0", "i0_v1", "i0_v2", "i0_v3", "i0_v4", "i0_v5", "i0_v6", "i0_v7", "i0_v8", "i0_v9", "i0_v10", "i0_v11", "i0_v12", "i0_v13", "i0_v14", "i0_v15", "i0_v16", "i0_v17", "i0_v18", "i0_v19", "i0_v20", "i0_v21", "i0_dp0", "i0_dp1", "i0_dp2", "i0_dp3", "i0_dv0", "i0_dv1", "i0_dv2", "i0_dv3", "i1_p0", "i1_p1", "i1_p2", "i1_p3", "i1_p4", "i1_p5", "i1_p6", "i1_p7", "i1_p8", "i1_p9", "i1_p10", "i1_p11", "i1_p12", "i1_p13", "i1_p14", "i1_p15", "i1_p16", "i1_p17", "i1_p18", "i1_p19", "i1_p20", "i1_p21", "i1_v0", "i1_v1", "i1_v2", "i1_v3", "i1_v4", "i1_v5", "i1_v6", "i1_v7", "i1_v8", "i1_v9", "i1_v10", "i1_v11", "i1_v12", "i1_v13", "i1_v14", "i1_v15", "i1_v16", "i1_v17", "i1_v18", "i1_v19", "i1_v20", "i1_v21", "i1_dp0", "i1_dp1", "i1_dp2", "i1_dp3", "i1_dv0", "i1_dv1", "i1_dv2", "i1_dv3", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"], "input_size": 112}, "kind": "deeplob", "registry": {"artifact_sha256": "dfab7c6efb27519497576d9bd40bef99f6196fcfedf616456979c9f0475c8c87", "artifact_type": "submission_zip", "author": "user", "evaluations": [{"evaluation_id": "test-001", "revisions": [{"author": "user", "evaluation_id": "test-001", "execution_seconds": 3000.0, "measurement_origin": "user_reported", "metric_origins": {"execution_seconds": "user_reported", "score": "user_reported"}, "note": "Тестовый score и время сообщены пользователем. Пиковая RAM, обучающий конфиг и локальный score не предоставлены. Время указано как 50 минут.", "peak_ram_mb": null, "protocol": "competition-test", "reason": "initial submission registration", "recorded_at": "2026-11-04T22:46:55.585989+00:00", "score": 0.59974, "source": "test_system", "submission_id": "submission-001", "t0": null, "t1": null, "timing_scope": "test_system_reported"}]}], "instance_id": "deeplob-v2-20261025-232903-batch-14000-best-mini-val", "label": "DeepLOB v2 · batch 14000 · best mini validation", "model_ref": "models/deeplob/v2", "primary_submission_id": "submission-001", "registered_at": "2026-11-04T22:46:55.585847+00:00", "schema_version": 1, "source_metadata_sha256": "cf33a769cfce9acf767bf0a762467d517b2db3c8a1612705d44be84695f254c3", "submissions": [{"association": "user_reported", "author": "user", "bytes": 581032, "recorded_at": "2026-11-04T22:46:55.585980+00:00", "sha256": "1db7f675ed0e5c1d0465583e39b63b2bdda3f072df2d725ac3e5e4ac46c80072", "submission_id": "submission-001"}], "training_commit": null, "weights_bytes": 639091, "weights_sha256": "d04443b47f9427014590ba164260cf0bc4ea3869d494e84c996b643248cc2422"}, "resolved_config": null, "submission_sha256": "1db7f675ed0e5c1d0465583e39b63b2bdda3f072df2d725ac3e5e4ac46c80072"}, {"architecture": {"deployment_format": 4, "format": "onnx", "input_size": 112}, "deployment": {"feature_columns": ["i0_p0", "i0_p1", "i0_p2", "i0_p3", "i0_p4", "i0_p5", "i0_p6", "i0_p7", "i0_p8", "i0_p9", "i0_p10", "i0_p11", "i0_p12", "i0_p13", "i0_p14", "i0_p15", "i0_p16", "i0_p17", "i0_p18", "i0_p19", "i0_p20", "i0_p21", "i0_v0", "i0_v1", "i0_v2", "i0_v3", "i0_v4", "i0_v5", "i0_v6", "i0_v7", "i0_v8", "i0_v9", "i0_v10", "i0_v11", "i0_v12", "i0_v13", "i0_v14", "i0_v15", "i0_v16", "i0_v17", "i0_v18", "i0_v19", "i0_v20", "i0_v21", "i0_dp0", "i0_dp1", "i0_dp2", "i0_dp3", "i0_dv0", "i0_dv1", "i0_dv2", "i0_dv3", "i1_p0", "i1_p1", "i1_p2", "i1_p3", "i1_p4", "i1_p5", "i1_p6", "i1_p7", "i1_p8", "i1_p9", "i1_p10", "i1_p11", "i1_p12", "i1_p13", "i1_p14", "i1_p15", "i1_p16", "i1_p17", "i1_p18", "i1_p19", "i1_p20", "i1_p21", "i1_v0", "i1_v1", "i1_v2", "i1_v3", "i1_v4", "i1_v5", "i1_v6", "i1_v7", "i1_v8", "i1_v9", "i1_v10", "i1_v11", "i1_v12", "i1_v13", "i1_v14", "i1_v15", "i1_v16", "i1_v17", "i1_v18", "i1_v19", "i1_v20", "i1_v21", "i1_dp0", "i1_dp1", "i1_dp2", "i1_dp3", "i1_dv0", "i1_dv1", "i1_dv2", "i1_dv3", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"], "format_version": 4, "input_size": 112, "kind": "deeplob", "states": [{"dtype": "float32", "input": "state_0", "output": "next_state_0", "shape": [1, 64, 3, 1]}, {"dtype": "float32", "input": "state_1", "output": "next_state_1", "shape": [1, 32, 2, 1]}, {"dtype": "float32", "input": "state_2", "output": "next_state_2", "shape": [1, 32, 4, 1]}, {"dtype": "float32", "input": "state_3", "output": "next_state_3", "shape": [1, 80, 2, 1]}, {"dtype": "float32", "input": "state_4", "output": "next_state_4", "shape": [1, 1, 64]}, {"dtype": "float32", "input": "state_5", "output": "next_state_5", "shape": [1, 1, 64]}]}, "format_version": "submission-1", "input_schema": {"feature_columns": ["i0_p0", "i0_p1", "i0_p2", "i0_p3", "i0_p4", "i0_p5", "i0_p6", "i0_p7", "i0_p8", "i0_p9", "i0_p10", "i0_p11", "i0_p12", "i0_p13", "i0_p14", "i0_p15", "i0_p16", "i0_p17", "i0_p18", "i0_p19", "i0_p20", "i0_p21", "i0_v0", "i0_v1", "i0_v2", "i0_v3", "i0_v4", "i0_v5", "i0_v6", "i0_v7", "i0_v8", "i0_v9", "i0_v10", "i0_v11", "i0_v12", "i0_v13", "i0_v14", "i0_v15", "i0_v16", "i0_v17", "i0_v18", "i0_v19", "i0_v20", "i0_v21", "i0_dp0", "i0_dp1", "i0_dp2", "i0_dp3", "i0_dv0", "i0_dv1", "i0_dv2", "i0_dv3", "i1_p0", "i1_p1", "i1_p2", "i1_p3", "i1_p4", "i1_p5", "i1_p6", "i1_p7", "i1_p8", "i1_p9", "i1_p10", "i1_p11", "i1_p12", "i1_p13", "i1_p14", "i1_p15", "i1_p16", "i1_p17", "i1_p18", "i1_p19", "i1_p20", "i1_p21", "i1_v0", "i1_v1", "i1_v2", "i1_v3", "i1_v4", "i1_v5", "i1_v6", "i1_v7", "i1_v8", "i1_v9", "i1_v10", "i1_v11", "i1_v12", "i1_v13", "i1_v14", "i1_v15", "i1_v16", "i1_v17", "i1_v18", "i1_v19", "i1_v20", "i1_v21", "i1_dp0", "i1_dp1", "i1_dp2", "i1_dp3", "i1_dv0", "i1_dv1", "i1_dv2", "i1_dv3", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"], "input_size": 112}, "kind": "deeplob", "registry": {"artifact_sha256": "b0331e1dbf55a9a8fe94eecefa5c1c2d66d4c3b79249e86b29a7743917b112b7", "artifact_type": "submission_zip", "author": "user", "evaluations": [{"evaluation_id": "test-001", "revisions": [{"author": "user", "evaluation_id": "test-001", "execution_seconds": 2116.0, "measurement_origin": "user_reported", "metric_origins": {"execution_seconds": "user_reported", "peak_ram_mb": "user_reported", "score": "user_reported"}, "note": "Техническая модель для проверки времени и RAM; полноценное обучение не проводилось. По локальным метаданным и скрипту подготовки: обучение на одном реальном батче, seed 42, 20 шагов оптимизатора, без validation. Метрика -0.01392, время 35m16s и пиковая RAM 624 MB сообщены пользователем для этого ZIP; связь с отправкой подтверждена пользователем.", "peak_ram_mb": 624.0, "protocol": "competition-test", "reason": "initial submission registration", "recorded_at": "2026-11-04T23:09:01.451135+00:00", "score": -0.01392, "source": "test_system", "submission_id": "submission-001", "t0": null, "t1": null, "timing_scope": "test_system_reported"}]}], "instance_id": "deeplob-v3-smoke-20261105", "label": "DeepLOB v3 · техническая модель · 1 батч", "model_ref": "models/deeplob/v3", "primary_submission_id": "submission-001", "registered_at": "2026-11-04T23:09:01.451009+00:00", "schema_version": 1, "source_metadata_sha256": "cdc192b17cc533be634097e25310ae077149eeceef6fdccfe05d57f64034721b", "submissions": [{"association": "user_reported", "author": "user", "bytes": 323516, "recorded_at": "2026-11-04T23:09:01.451128+00:00", "sha256": "8e86c67d0d30c63daa51132d3073322155109e027f228028e71dcd53082ebbaf", "submission_id": "submission-001"}], "training_commit": null, "training_summary": {"author": "user", "batches": 1, "dataset": "data/train.parquet; первый батч, seq_ix 43601", "epochs": 1, "note": "Источник: outputs/deeplob-v4-v5-implementation/prepare.py, results.json и artifacts/v3/metadata.yaml. Техническое обучение на одном реальном батче, seed 42, 20 шагов оптимизатора.", "recorded_at": "2026-11-05T00:09:25.415599+00:00"}, "weights_bytes": 358957, "weights_sha256": "9d17a6b6ae74ae4d8675e6e3767928725d8da2ff896834d20b6b6ba43f8d2ae0"}, "resolved_config": null, "submission_sha256": "8e86c67d0d30c63daa51132d3073322155109e027f228028e71dcd53082ebbaf"}, {"architecture": {"auxiliary_channels": 16, "auxiliary_encoder": "mlp", "conv_channels": 16, "early_temporal_layers": 0, "extra_feature_names": ["vt_ema_16_i0_v4", "vt_ema_4_i0_dv0", "vt_ema_16_i0_v21", "vt_ema_16_i0_v15", "vt_ema_16_i0_v0", "p_ema_4_i1_p9", "vt_ema_16_i0_dv1", "vt_ema_16_i0_v9", "p_ema_4_i1_p12", "vt_ema_4_i0_v4", "vt_ema_16_i0_dv2", "vt_ema_16_i1_dp2", "vt_ema_16_i0_v17", "vt_ema_16_i1_dv1", "vt_ema_4_i0_v14", "p_ema_4_i1_p8", "vt_ema_16_i0_v13", "vt_delta_4_i0_v4", "vt_ema_4_i0_v20", "vt_ema_4_i0_v21", "p_ema_4_i1_p5", "vt_ema_4_i0_v5", "vt_ema_4_i1_dp2", "vt_ema_4_i0_v8", "p_ema_16_i0_p8", "vt_ema_16_i0_v6", "vt_delta_16_i0_v9", "vt_ema_4_i1_dv2", "vt_ema_4_i0_v13", "vt_delta_16_i0_v15", "vt_ema_4_i0_dv2", "vt_ema_16_i0_v19", "vt_ema_4_i1_dv1", "p_ema_4_i0_p9", "vt_delta_16_i0_v17", "vt_ema_16_i0_v5", "p_ema_4_i0_p17", "vt_ema_4_i1_dv3", "p_ema_64_i0_p8", "p_ema_16_i0_p12", "p_ema_16_i0_p4", "p_ema_4_i0_p5", "vt_ema_16_i1_dp0", "p_ema_64_i0_p5", "vt_delta_16_i0_v4", "p_ema_16_i0_p7", "p_ema_16_i0_p17", "vt_delta_4_i0_v5"], "extra_hidden_size": 32, "extra_output_size": 16, "grouped_instruments": true, "hidden_size": 64, "inception_channels": 32, "input_size": 112, "instrument_channels": 32, "late_temporal_layers": 1, "negative_slope": 0.01, "output_size": 2, "use_projection": true}, "format_version": 3, "full_validation": null, "history": [{"epoch": 1, "optimizer_steps": 632, "training_mse": 0.9091234746258104, "validation": {"aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows", "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-train-20261105/checkpoints/batch-0000000032", "blocks": 8, "blocks_with_scored_rows": 8, "duration_seconds": 11.360924626998894, "effective_scored_rows": 14104, "elapsed_seconds": 11.360924626998894, "epoch": 1, "max_sequences": null, "metric_clip": [-2.0, 2.0], "metric_specification": "global_wp", "rows_seen": 160000, "scope": "full", "scoring_policy": "official", "selected_rows": 14104, "split": "valid", "t0": 0.1981222793244056, "t1": 0.29265681277505656, "train_batches_seen": 32, "validation_sample_batches": 8, "validation_seq_ids": [44346154, 76519709, 588396927, 862422078, 1076040639, 1244303139, 1415815547, 1800296747], "weighted_pearson": 0.24538954604973107}}, {"epoch": 2, "optimizer_steps": 1264, "training_mse": 0.8848163253152673, "validation": {"aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows", "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-train-20261105/checkpoints/batch-0000000064", "blocks": 8, "blocks_with_scored_rows": 8, "duration_seconds": 11.565057681000326, "effective_scored_rows": 14104, "elapsed_seconds": 11.565057681000326, "epoch": 2, "max_sequences": null, "metric_clip": [-2.0, 2.0], "metric_specification": "global_wp", "rows_seen": 160000, "scope": "full", "scoring_policy": "official", "selected_rows": 14104, "split": "valid", "t0": 0.32775031678495514, "t1": 0.40623987363847125, "train_batches_seen": 64, "validation_sample_batches": 8, "validation_seq_ids": [44346154, 76519709, 588396927, 862422078, 1076040639, 1244303139, 1415815547, 1800296747], "weighted_pearson": 0.3669950952117132}}], "input_schema": {"feature_columns": ["i0_p0", "i0_p1", "i0_p2", "i0_p3", "i0_p4", "i0_p5", "i0_p6", "i0_p7", "i0_p8", "i0_p9", "i0_p10", "i0_p11", "i0_p12", "i0_p13", "i0_p14", "i0_p15", "i0_p16", "i0_p17", "i0_p18", "i0_p19", "i0_p20", "i0_p21", "i0_v0", "i0_v1", "i0_v2", "i0_v3", "i0_v4", "i0_v5", "i0_v6", "i0_v7", "i0_v8", "i0_v9", "i0_v10", "i0_v11", "i0_v12", "i0_v13", "i0_v14", "i0_v15", "i0_v16", "i0_v17", "i0_v18", "i0_v19", "i0_v20", "i0_v21", "i0_dp0", "i0_dp1", "i0_dp2", "i0_dp3", "i0_dv0", "i0_dv1", "i0_dv2", "i0_dv3", "i1_p0", "i1_p1", "i1_p2", "i1_p3", "i1_p4", "i1_p5", "i1_p6", "i1_p7", "i1_p8", "i1_p9", "i1_p10", "i1_p11", "i1_p12", "i1_p13", "i1_p14", "i1_p15", "i1_p16", "i1_p17", "i1_p18", "i1_p19", "i1_p20", "i1_p21", "i1_v0", "i1_v1", "i1_v2", "i1_v3", "i1_v4", "i1_v5", "i1_v6", "i1_v7", "i1_v8", "i1_v9", "i1_v10", "i1_v11", "i1_v12", "i1_v13", "i1_v14", "i1_v15", "i1_v16", "i1_v17", "i1_v18", "i1_v19", "i1_v20", "i1_v21", "i1_dp0", "i1_dp1", "i1_dp2", "i1_dp3", "i1_dv0", "i1_dv1", "i1_dv2", "i1_dv3", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"], "input_size": 112}, "kind": "deeplob", "registry": {"artifact_sha256": "6506990dc8fdfbe066d27d63022af074011c021f250524265e07b96450ce1916", "author": "user", "evaluations": [{"evaluation_id": "test-001", "revisions": [{"author": "user", "evaluation_id": "test-001", "execution_seconds": 2871.0, "measurement_origin": "user_reported", "metric_origins": {"execution_seconds": "user_reported", "peak_ram_mb": "user_reported", "score": "user_reported"}, "note": "Результат тестовой системы сообщён пользователем для артефакта outputs/deeplob-v4-train-20261105/artifact: score 0.59589, время 47m51s, пиковая RAM 624 MB. Короткое обучение: по метаданным две эпохи, 32 батча на эпоху, 64 обработанных батча суммарно. Точный архив отправки для этой записи не предоставлен.", "peak_ram_mb": 624.0, "protocol": "competition-test", "reason": "initial registration", "recorded_at": "2026-11-05T00:04:20.421958+00:00", "score": 0.59589, "source": "test_system", "t0": null, "t1": null, "timing_scope": "test_system_reported"}]}], "instance_id": "deeplob-v4-train-20261105", "label": "DeepLOB v4 · короткое обучение · 2 эпохи", "model_ref": "models/deeplob/v4", "registered_at": "2026-11-05T00:04:20.421132+00:00", "schema_version": 1, "source_metadata_sha256": "7243902a3dd790e273cf05a1cf64aff9ea6e41e630eb84bb1e5438c9c9ccc219", "submissions": [], "training_commit": null, "training_summary": {"author": "user", "batches": 32, "dataset": "data/train.parquet; выборка 32 батчей, sample seed 42; seq_ix: 189602964, 196063924, 210466326, 285770828, 405907455, 444957920, 500274170, 802685483, 875266469, 936401295, 947163255, 960125189, 976193213, 978263820, 1089584665, 1113777482, 1146013586, 1190834736, 1397344181, 1418230499, 1514088985, 1553561762, 1595558050, 1645548672, 1672315103, 1691480895, 1701540582, 1782905975, 1821485262, 1855837892, 1993728896, 2095237020", "epochs": 2, "note": "Источник: outputs/deeplob-v4-train-20261105/manifest.json, train.py и metadata.yaml. Одна и та же выборка в двух эпохах; 64 обработки батчей суммарно. 640000 строк согласно manifest. Validation: отдельные 8 батчей.", "recorded_at": "2026-11-05T00:09:30.850667+00:00", "rows": 640000}, "weights_bytes": 383336, "weights_sha256": "2f9eb8531c30e344485bfa52207aa8de50ab094ee16c340238bd05252f33e9a6"}, "resolved_config": {"model": {"_target_": "hft.models.deeplob.DeepLOBModel", "auxiliary_channels": 16, "auxiliary_encoder": "mlp", "conv_channels": 16, "early_temporal_layers": 0, "extra_feature_names": ["vt_ema_16_i0_v4", "vt_ema_4_i0_dv0", "vt_ema_16_i0_v21", "vt_ema_16_i0_v15", "vt_ema_16_i0_v0", "p_ema_4_i1_p9", "vt_ema_16_i0_dv1", "vt_ema_16_i0_v9", "p_ema_4_i1_p12", "vt_ema_4_i0_v4", "vt_ema_16_i0_dv2", "vt_ema_16_i1_dp2", "vt_ema_16_i0_v17", "vt_ema_16_i1_dv1", "vt_ema_4_i0_v14", "p_ema_4_i1_p8", "vt_ema_16_i0_v13", "vt_delta_4_i0_v4", "vt_ema_4_i0_v20", "vt_ema_4_i0_v21", "p_ema_4_i1_p5", "vt_ema_4_i0_v5", "vt_ema_4_i1_dp2", "vt_ema_4_i0_v8", "p_ema_16_i0_p8", "vt_ema_16_i0_v6", "vt_delta_16_i0_v9", "vt_ema_4_i1_dv2", "vt_ema_4_i0_v13", "vt_delta_16_i0_v15", "vt_ema_4_i0_dv2", "vt_ema_16_i0_v19", "vt_ema_4_i1_dv1", "p_ema_4_i0_p9", "vt_delta_16_i0_v17", "vt_ema_16_i0_v5", "p_ema_4_i0_p17", "vt_ema_4_i1_dv3", "p_ema_64_i0_p8", "p_ema_16_i0_p12", "p_ema_16_i0_p4", "p_ema_4_i0_p5", "vt_ema_16_i1_dp0", "p_ema_64_i0_p5", "vt_delta_16_i0_v4", "p_ema_16_i0_p7", "p_ema_16_i0_p17", "vt_delta_4_i0_v5"], "extra_hidden_size": 32, "extra_output_size": 16, "grouped_instruments": true, "hidden_size": 64, "inception_channels": 32, "input_size": 112, "instrument_channels": 32, "late_temporal_layers": 1, "negative_slope": 0.01, "output_size": 2, "use_projection": true}, "training": {"batch_size": 4, "chunk_length": 256, "device": "cpu", "epochs": 2, "gradient_clip": 1.0, "learning_rate": 0.0003, "log_every_sequences": 4, "seed": 42, "validation_every_batches": 0, "validation_sample_batches": 8, "validation_sample_seed": 43, "weight_decay": 0.0}}, "selected_epoch": 2, "target_columns": ["t0", "t1"], "training_state": null, "validation": null, "weights": "weights.pt"}]</script>
+ <script>
+ 'use strict';
+ const records=JSON.parse(document.getElementById('registry-data').textContent);
+@@ -61,7 +61,7 @@ function matching(r,source){return latest(r).filter(e=>e.source===source&&(!$('p
+ function cellMetric(row,value,digits=2){const cell=node('td');cell.append(node('span',fmt(value,digits),value==null?'missing':'number'));row.append(cell);return cell;}
+ function link(parent,text,path){const a=node('a',text);a.href=path;a.setAttribute('download','');parent.append(a);}
+ function details(r){const box=node('div',undefined,'detail-grid'),left=node('div'),right=node('div');const reg=r.registry,base='models/'+reg.instance_id+'/';
+-left.append(node('h3','Артефакт и происхождение'));const pre=node('pre',JSON.stringify({instance_id:reg.instance_id,model_ref:reg.model_ref,author:reg.author,training_commit:reg.training_commit,weights_sha256:reg.weights_sha256,source_metadata_sha256:reg.source_metadata_sha256,architecture:r.architecture,deployment:r.deployment||null,resolved_config:r.resolved_config},null,2));left.append(pre);
++const training=reg.training_summary||{};left.append(node('h3','Обучение'));left.append(node('p','Обучающих батчей: '+fmt(training.batches,0)+' · Завершённых эпох: '+fmt(training.epochs,0)+' · Строк: '+fmt(training.rows,0)));left.append(node('p','Выборка: '+(training.dataset||'Нет данных')));if(training.note)left.append(node('p',training.note));if(training.author)left.append(node('p','Сведения внесены: '+training.author));left.append(node('h3','Артефакт и происхождение'));const pre=node('pre',JSON.stringify({instance_id:reg.instance_id,model_ref:reg.model_ref,author:reg.author,training_commit:reg.training_commit,weights_sha256:reg.weights_sha256,source_metadata_sha256:reg.source_metadata_sha256,architecture:r.architecture,deployment:r.deployment||null,resolved_config:r.resolved_config},null,2));left.append(pre);
+ const links=node('div',undefined,'links');if(reg.artifact_type==='submission_zip'){link(links,'Submission с весами ONNX',base+'submissions/'+reg.primary_submission_id+'.zip');}else{link(links,'Скачать веса',base+'weights.pt');}link(links,'Метаданные и конфиг',base+'metadata.yaml');for(const s of reg.submissions)link(links,s.submission_id+'.zip',base+'submissions/'+s.submission_id+'.zip');left.append(links);
+ right.append(node('h3','История проверок'));const checks=node('div',undefined,'checks');for(const check of reg.evaluations){const v=check.revisions[check.revisions.length-1],card=node('div',undefined,'check');card.append(node('strong',check.evaluation_id+' · '+(v.source==='local'?'Локальная':'Тестовая система')));
+ card.append(node('p','WP '+fmt(v.score,6)+' · '+fmt(v.execution_seconds)+' с · RAM '+fmt(v.peak_ram_mb)+' МБ'));
+@@ -88,8 +88,8 @@ if($('protocol').value||$('environment').value||$('scope').value)items=items.fil
+ const sort=$('sort').value;items.sort((a,b)=>{if(sort==='id')return a.r.registry.instance_id.localeCompare(b.r.registry.instance_id);const key={score:'score',time:'execution_seconds',ram:'peak_ram_mb'}[sort],av=a.selected?.[key],bv=b.selected?.[key];if(av==null)return bv==null?0:1;if(bv==null)return -1;return sort==='score'?bv-av:av-bv;});
+ $('rows').replaceChildren();$('empty').hidden=items.length>0;if(!records.length){$('empty').querySelector('h3').textContent='Модели ещё не зарегистрированы';}else if(!items.length){$('empty').querySelector('h3').textContent='По этим фильтрам моделей нет';}
+ $('shown-count').textContent='Показано '+items.length+' из '+records.length;
+-for(const {r,local,test,selected}of items){const reg=r.registry,row=node('tr'),identity=node('td');identity.append(node('span',r.kind.toUpperCase(),'badge '+r.kind),node('span',reg.model_ref.split('/').pop(),'badge'),node('div',reg.label,'model-name'),node('span',reg.instance_id,'sub'));row.append(identity);cellMetric(row,local?.score,6);cellMetric(row,test?.score,6);const time=cellMetric(row,selected?.execution_seconds);time.append(node('span',selected?.timing_scope||'','sub'));cellMetric(row,selected?.peak_ram_mb);cellMetric(row,reg.weights_bytes/1e6,3);row.append(node('td',String(reg.evaluations.length)));
+-const action=node('td'),button=node('button','Подробнее','detail-button');button.type='button';button.setAttribute('aria-expanded','false');action.append(button);row.append(action);const detailRow=node('tr');detailRow.hidden=true;const cell=node('td',undefined,'details-cell');cell.colSpan=8;detailRow.append(cell);button.addEventListener('click',()=>{detailRow.hidden=!detailRow.hidden;button.setAttribute('aria-expanded',String(!detailRow.hidden));button.textContent=detailRow.hidden?'Подробнее':'Свернуть';if(!detailRow.hidden&&!cell.childNodes.length)cell.append(details(r));});$('rows').append(row,detailRow);}charts(items);}
++for(const {r,local,test,selected}of items){const reg=r.registry,row=node('tr'),identity=node('td');identity.append(node('span',r.kind.toUpperCase(),'badge '+r.kind),node('span',reg.model_ref.split('/').pop(),'badge'),node('div',reg.label,'model-name'),node('span',reg.instance_id,'sub'));row.append(identity);cellMetric(row,reg.training_summary?.batches,0);cellMetric(row,reg.training_summary?.epochs,0);cellMetric(row,local?.score,6);cellMetric(row,test?.score,6);const time=cellMetric(row,selected?.execution_seconds);time.append(node('span',selected?.timing_scope||'','sub'));cellMetric(row,selected?.peak_ram_mb);cellMetric(row,reg.weights_bytes/1e6,3);row.append(node('td',String(reg.evaluations.length)));
++const action=node('td'),button=node('button','Подробнее','detail-button');button.type='button';button.setAttribute('aria-expanded','false');action.append(button);row.append(action);const detailRow=node('tr');detailRow.hidden=true;const cell=node('td',undefined,'details-cell');cell.colSpan=10;detailRow.append(cell);button.addEventListener('click',()=>{detailRow.hidden=!detailRow.hidden;button.setAttribute('aria-expanded',String(!detailRow.hidden));button.textContent=detailRow.hidden?'Подробнее':'Свернуть';if(!detailRow.hidden&&!cell.childNodes.length)cell.append(details(r));});$('rows').append(row,detailRow);}charts(items);}
+ for(const id of controls)$(id).addEventListener(id==='search'?'input':'change',render);render();
+ </script>
+ </body>
+diff --git a/src/hft/models/artifacts.py b/src/hft/models/artifacts.py
+index faa17d8..3023a97 100644
+--- a/src/hft/models/artifacts.py
++++ b/src/hft/models/artifacts.py
+@@ -23,6 +23,7 @@ def save_model(
+     *,
+     training_state: training.TrainingState | None = None,
+     best_weights: Mapping[str, torch.Tensor] | None = None,
++    resume_payload: Mapping | None = None,
+     validation_report: dict | None = None,
+     full_validation_report: dict | None = None,
+ ) -> None:
+@@ -33,6 +34,7 @@ def save_model(
+         path: New or empty output directory.
+         training_state: Completed-batch position for continuation, if any.
+         best_weights: Previous best epoch-end weights for continuation.
++        resume_payload: Epoch-end AdamW and RNG snapshot for exact continuation.
+         validation_report: Optional mini-validation report.
+         full_validation_report: Optional epoch-end validation report.
+ 
+@@ -48,12 +50,19 @@ def save_model(
+             raise ValueError("best weights must match best validation state")
+     if best_weights is not None:
+         validate_best_weights(model, best_weights)
++    restoring = (
++        training_state is not None and training_state.continuation_mode == "restore_optimizer"
++    )
++    if restoring:
++        resume_payload = training._validate_resume_payload(resume_payload, model.network)
++    elif resume_payload is not None:
++        raise ValueError("optimizer/RNG payload requires an epoch checkpoint")
+     path = Path(path).resolve()
+     if path.exists() and (not path.is_dir() or any(path.iterdir())):
+         raise FileExistsError(f"artifact already exists: {path}")
+     path.parent.mkdir(parents=True, exist_ok=True)
+     metadata = dict(
+-        format_version=3,
++        format_version=4 if restoring else 3,
+         kind=model.model_kind,
+         architecture=model.architecture,
+         input_schema=dict(
+@@ -78,6 +87,8 @@ def save_model(
+     weights = {"current": {k: v.detach().cpu() for k, v in model.network.state_dict().items()}}
+     if best_weights is not None:
+         weights["best"] = {k: v.detach().cpu().clone() for k, v in best_weights.items()}
++    if restoring:
++        weights["resume"] = resume_payload
+     with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+         temporary = Path(staging) / "artifact"
+         temporary.mkdir()
+@@ -96,7 +107,8 @@ def load_model(path: Path) -> PyTorchModel:
+     metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
+     if (
+         not isinstance(metadata, dict)
+-        or metadata.get("format_version") != 3
++        or type(metadata.get("format_version")) is not int
++        or metadata.get("format_version") not in {3, 4}
+         or metadata.get("target_columns") != list(TARGET_COLUMNS)
+         or metadata.get("weights") != "weights.pt"
+     ):
+@@ -132,7 +144,12 @@ def load_model(path: Path) -> PyTorchModel:
+         if (
+             not isinstance(weights, Mapping)
+             or "current" not in weights
+-            or set(weights) - {"current", "best"}
++            or set(weights)
++            - (
++                {"current", "best", "resume"}
++                if metadata["format_version"] == 4
++                else {"current", "best"}
++            )
+         ):
+             raise ValueError("invalid artifact weight container")
+         model.network.load_state_dict(weights["current"])
+@@ -148,6 +165,13 @@ def load_model(path: Path) -> PyTorchModel:
+     payload = metadata.get("training_state")
+     if payload is not None:
+         state = training.TrainingState.from_dict(payload)
++        restoring = state.continuation_mode == "restore_optimizer"
++        if restoring != (metadata["format_version"] == 4):
++            raise ValueError("checkpoint format does not match continuation mode")
++        if restoring:
++            model._resume_payload = training._validate_resume_payload(
++                weights.get("resume"), model.network
++            )
+         best = weights.get("best")
+         if (state.best_epoch is None) != (best is None):
+             raise ValueError("best weights must match best validation state")
+@@ -157,6 +181,8 @@ def load_model(path: Path) -> PyTorchModel:
+         model._resume_best_weights = best
+         model._checkpoint_origin = path
+         model._resume_architecture = deepcopy(model.architecture)
++    elif metadata["format_version"] == 4:
++        raise ValueError("epoch checkpoint requires training state")
+     return model
+ 
+ 
+@@ -390,6 +416,59 @@ def registry_lock(root: Path):
+         lock.unlink()
+ 
+ 
++def _registry_training_summary(value: dict) -> dict:
++    """Validates reported training facts independently of artifact configuration."""
++    allowed = {"batches", "epochs", "rows", "dataset", "note", "author", "recorded_at"}
++    if not isinstance(value, dict) or set(value) - allowed:
++        raise ValueError("invalid training summary fields")
++    for key in ("batches", "epochs", "rows"):
++        count = value.get(key)
++        if count is not None and (type(count) is not int or count < 0):
++            raise ValueError(f"training {key} must be a nonnegative integer")
++    for key in ("dataset", "note", "author", "recorded_at"):
++        if value.get(key) is not None:
++            _registry_text(value[key], f"training {key}")
++    if not any(value.get(key) is not None for key in allowed - {"author", "recorded_at"}):
++        raise ValueError("training summary requires at least one fact")
++    return dict(value)
++
++
++def record_training_summary(root: Path, instance_id: str, summary: dict, *, author: str) -> dict:
++    """Adds or updates known training facts without changing weights or evaluations.
++
++    Args:
++        root: Registry directory.
++        instance_id: Existing trained instance ID.
++        summary: Known batches, completed epochs, rows, dataset or explanatory note.
++        author: Person recording these facts.
++
++    Returns:
++        Updated instance metadata.
++
++    Raises:
++        ValueError: The instance, fields or values are invalid.
++    """
++    _registry_text(author, "author")
++    if set(summary) - {"batches", "epochs", "rows", "dataset", "note"}:
++        raise ValueError("invalid training summary fields")
++    _registry_training_summary(summary)
++    with registry_lock(root):
++        metadata = next(
++            (r for r in read_registry(root) if r["registry"]["instance_id"] == instance_id), None
++        )
++        if metadata is None:
++            raise ValueError(f"unknown model instance: {instance_id}")
++        previous = metadata["registry"].get("training_summary", {})
++        updated = _registry_training_summary(dict(previous, **summary, author=author))
++        if updated != previous:
++            updated["recorded_at"] = _registry_now()
++            metadata["registry"]["training_summary"] = updated
++            _registry_write_metadata(
++                _registry_model_dir(root, instance_id) / "metadata.yaml", metadata
++            )
++        return metadata
++
++
+ def read_registry(root: Path) -> list[dict]:
+     """Reads records and validates artifact identity, measurements and submissions.
+ 
+@@ -437,6 +516,8 @@ def read_registry(root: Path) -> list[dict]:
+                 raise ValueError("unsupported registry schema or instance ID")
+             _registry_text(registry["label"], "label")
+             _registry_text(registry["author"], "author")
++            if "training_summary" in registry:
++                _registry_training_summary(registry["training_summary"])
+             if registry["weights_sha256"] != weights_hash:
+                 raise ValueError(f"weights checksum mismatch: {path.name}")
+             if registry["weights_bytes"] != weights_bytes:
+diff --git a/src/hft/models/base.py b/src/hft/models/base.py
+index a70c5f7..3caaff0 100644
+--- a/src/hft/models/base.py
++++ b/src/hft/models/base.py
+@@ -105,6 +105,7 @@ class PyTorchModel(BaseModel):
+         self.resolved_config = {"model": self.architecture}
+         self.validation_history = []
+         self._resume_state = None
++        self._resume_payload = None
+         self._resume_best_weights = None
+         self._checkpoint_origin = None
+         self._resume_architecture = None
+@@ -137,10 +138,12 @@ class PyTorchModel(BaseModel):
+     def _predict_recurrent(
+         self, data: Iterable[SequenceBatch], *, chunk_length: int = 512
+     ) -> Iterator[PredictionBatch]:
+-        """Predicts complete batches using a CPU snapshot and opaque network state."""
++        """Predicts complete batches on the network's device using an independent snapshot."""
+         if not self.fitted:
+             raise ValueError("fit or load the model before prediction")
+-        network = deepcopy(self.network).cpu().eval()
++        device = next(self.network.parameters()).device
++        # Reapply placement so copied RNN layers rebuild contiguous CUDA weights.
++        network = deepcopy(self.network).to(device).eval()
+         seen = set()
+         for batch in data:
+             self.validate_batch(batch)
+@@ -153,9 +156,9 @@ class PyTorchModel(BaseModel):
+                 for start in range(0, len(batch.steps), chunk_length):
+                     features = torch.from_numpy(
+                         batch.features[start : start + chunk_length].copy()
+-                    )[None]
++                    )[None].to(device)
+                     output, state = network(features, state)
+-                    predictions[start : start + len(features[0])] = output[0].numpy()
++                    predictions[start : start + len(features[0])] = output[0].cpu().numpy()
+             if not np.isfinite(predictions).all():
+                 raise ValueError("model produced nonfinite predictions")
+             yield PredictionBatch(batch, predictions)
+diff --git a/src/hft/models/deeplob.py b/src/hft/models/deeplob.py
+index 6ce90cf..a6a710a 100644
+--- a/src/hft/models/deeplob.py
++++ b/src/hft/models/deeplob.py
+@@ -178,6 +178,14 @@ class _CausalFeatureBranch(nn.Module):
+ 
+     def features(
+         self, features: torch.Tensor, state: torch.Tensor
++    ) -> tuple[torch.Tensor, torch.Tensor]:
++        """Vectorize chunks while preserving the original one-event arithmetic."""
++        if features.shape[1] > 1:
++            return self._features_chunk(features, state)
++        return self._features_sequential(features, state)
++
++    def _features_sequential(
++        self, features: torch.Tensor, state: torch.Tensor
+     ) -> tuple[torch.Tensor, torch.Tensor]:
+         """Calculate derivatives before inserting each current observation."""
+         with torch.no_grad():
+@@ -206,6 +214,49 @@ class _CausalFeatureBranch(nn.Module):
+             next_state = torch.cat((history.reshape(batch, -1), average, valid), dim=1)
+             return torch.stack(outputs, dim=1), next_state[:, None, None]
+ 
++    def _features_chunk(
++        self, features: torch.Tensor, state: torch.Tensor
++    ) -> tuple[torch.Tensor, torch.Tensor]:
++        """Gather causal lags and scan EMA without an event-by-event Python loop."""
++        with torch.no_grad():
++            batch, length, _ = features.shape
++            history_end = 16 * self.source_count
++            history = state[:, 0, 0, :history_end].reshape(batch, 16, self.source_count)
++            average = state[:, 0, 0, history_end:-16]
++            valid = state[:, 0, 0, -16:]
++            values = features.index_select(-1, self.source_indices)
++            # Packed history is newest first; gathering uses chronological context.
++            context = torch.cat((history.flip(1), values), dim=1)
++            flags = torch.cat((valid.flip(1), valid.new_ones(batch, length)), dim=1)
++            positions = torch.arange(length, device=values.device) + 16
++            change = (values - context[:, 15 : 15 + length]) * flags[:, 15 : 15 + length, None]
++            lag_positions = positions[:, None] - (self.delta_lags[None] + 1)
++            difference = (
++                values.index_select(-1, self.delta_indices)
++                - context[:, lag_positions, self.delta_indices[None]]
++            ) * flags[:, lag_positions]
++            beta = 1 - self.alpha
++            averages = self.alpha * change.index_select(-1, self.ema_indices)
++            # Inclusive scan sums alpha*change[i]*beta**(t-i) in log2(T) stages.
++            # Multiplying by decaying powers avoids unstable inverse powers.
++            offset = 1
++            while offset < length:
++                averages = torch.cat(
++                    (
++                        averages[:, :offset],
++                        averages[:, offset:] + beta.pow(offset) * averages[:, :-offset],
++                    ),
++                    dim=1,
++                )
++                offset *= 2
++            powers = beta[None, :].pow(torch.arange(1, length + 1, device=values.device)[:, None])
++            averages = averages + powers[None] * average[:, None]
++            result = torch.cat((averages, difference), dim=-1).index_select(-1, self.output_indices)
++            next_history = context[:, -16:].flip(1).reshape(batch, -1)
++            next_valid = flags[:, -16:].flip(1)
++            next_state = torch.cat((next_history, averages[:, -1], next_valid), dim=1)
++            return result, next_state[:, None, None]
++
+     def forward(
+         self, features: torch.Tensor, state: torch.Tensor
+     ) -> tuple[torch.Tensor, torch.Tensor]:
+diff --git a/src/hft/models/training.py b/src/hft/models/training.py
+index 563314b..3345131 100644
+--- a/src/hft/models/training.py
++++ b/src/hft/models/training.py
+@@ -1,6 +1,8 @@
+ import hashlib
+ import json
+ import logging
++import random
++import warnings
+ from collections.abc import Iterable, Iterator, Mapping
+ from copy import deepcopy
+ from dataclasses import asdict, dataclass, field, fields
+@@ -115,7 +117,7 @@ def describe_source(data: Iterable[SequenceBatch] | None) -> dict | None:
+ 
+ @dataclass(frozen=True)
+ class TrainingState:
+-    """Records a completed-batch cursor and statistics for fresh-optimizer continuation."""
++    """Records a completed-batch cursor and the supported continuation mode."""
+ 
+     next_epoch: int
+     next_batch_index: int
+@@ -141,10 +143,17 @@ class TrainingState:
+         try:
+             json.dumps(asdict(self), allow_nan=False)
+             config = TrainingConfig.from_config(self.training_config)
+-            if type(self.format_version) is not int or self.format_version != 2:
++            if type(self.format_version) is not int or self.format_version not in {2, 3}:
+                 raise ValueError("unsupported training state version")
+-            if self.continuation_mode != "fresh_optimizer":
++            if (self.format_version, self.continuation_mode) not in {
++                (2, "fresh_optimizer"),
++                (3, "restore_optimizer"),
++            }:
+                 raise ValueError("unsupported continuation mode")
++            if self.continuation_mode == "restore_optimizer" and (
++                self.next_epoch < 2 or self.next_batch_index != 0
++            ):
++                raise ValueError("optimizer restoration requires a completed epoch")
+             for name in (
+                 "next_batch_index",
+                 "train_batches_seen",
+@@ -313,6 +322,209 @@ def check_resume_compatibility(
+         raise ValueError("training/validation source, mask, order or limit changed")
+ 
+ 
++def _snapshot_payload(value):
++    """Copies tensor/container state into a weights_only-compatible CPU snapshot."""
++    if isinstance(value, torch.Tensor):
++        return value.detach().cpu().clone()
++    if isinstance(value, dict):
++        return {key: _snapshot_payload(item) for key, item in value.items()}
++    if isinstance(value, (list, tuple)):
++        return type(value)(_snapshot_payload(item) for item in value)
++    if value is None or type(value) in {str, int, float, bool}:
++        return value
++    raise ValueError("unsupported optimizer/RNG payload value")
++
++
++def _capture_resume_payload(
++    network: nn.Module, optimizer: torch.optim.Optimizer, device: torch.device
++) -> dict:
++    """Captures AdamW and RNG after epoch validation, independently of live tensors."""
++    if type(optimizer) is not torch.optim.AdamW:
++        raise ValueError("epoch continuation requires AdamW")
++    numpy_state = np.random.get_state()
++    cuda = device.type == "cuda"
++    return _snapshot_payload(
++        dict(
++            optimizer=optimizer.state_dict(),
++            parameter_names=[name for name, _ in network.named_parameters()],
++            device=dict(
++                type=device.type,
++                index=(device.index if device.index is not None else torch.cuda.current_device())
++                if cuda
++                else None,
++                cuda_count=torch.cuda.device_count() if cuda else 0,
++            ),
++            rng=dict(
++                python=random.getstate(),
++                numpy=dict(
++                    algorithm=numpy_state[0],
++                    keys=numpy_state[1].tolist(),
++                    position=numpy_state[2],
++                    has_gauss=numpy_state[3],
++                    cached_gaussian=numpy_state[4],
++                ),
++                torch=torch.get_rng_state(),
++                cuda=torch.cuda.get_rng_state_all() if cuda else [],
++            ),
++        )
++    )
++
++
++def _numpy_rng_state(value: dict) -> tuple:
++    """Decodes the primitive NumPy MT19937 state without loading pickled objects."""
++    if set(value) != {"algorithm", "keys", "position", "has_gauss", "cached_gaussian"}:
++        raise ValueError("invalid NumPy RNG fields")
++    keys = value["keys"]
++    if (
++        value["algorithm"] != "MT19937"
++        or not isinstance(keys, list)
++        or len(keys) != 624
++        or any(type(k) is not int or not 0 <= k < 2**32 for k in keys)
++        or type(value["position"]) is not int
++        or not 0 <= value["position"] <= 624
++        or type(value["has_gauss"]) is not int
++        or value["has_gauss"] not in {0, 1}
++        or type(value["cached_gaussian"]) not in {int, float}
++        or not isfinite(value["cached_gaussian"])
++    ):
++        raise ValueError("invalid NumPy RNG state")
++    return (
++        "MT19937",
++        np.array(keys, dtype=np.uint32),
++        value["position"],
++        value["has_gauss"],
++        value["cached_gaussian"],
++    )
++
++
++def _validate_resume_payload(payload: Mapping, network: nn.Module) -> dict:
++    """Validates an epoch payload without changing weights or global generators.
++
++    Returns an independent CPU snapshot. Invalid state raises ValueError before
++    persistence or optimizer updates. Only the shared loop's single-group AdamW
++    contract is accepted; parameters with no gradients may have no accumulators.
++    """
++    try:
++        if not isinstance(payload, Mapping) or set(payload) != {
++            "optimizer",
++            "rng",
++            "parameter_names",
++            "device",
++        }:
++            raise ValueError("missing or unexpected optimizer/RNG payload fields")
++        payload = _snapshot_payload(dict(payload))
++        parameters = list(network.parameters())
++        if payload["parameter_names"] != [name for name, _ in network.named_parameters()]:
++            raise ValueError("optimizer parameter names/order changed")
++        saved = payload["optimizer"]
++        if set(saved) != {"state", "param_groups"} or len(saved["param_groups"]) != 1:
++            raise ValueError("invalid AdamW parameter groups")
++        if not isinstance(saved["state"], dict) or not saved["state"]:
++            raise ValueError("epoch checkpoint has no AdamW accumulators")
++        group = saved["param_groups"][0]
++        for key in ("lr", "weight_decay"):
++            if (
++                type(group[key]) not in {int, float}
++                or not isfinite(group[key])
++                or group[key] < 0
++                or (key == "lr" and group[key] == 0)
++            ):
++                raise ValueError("invalid AdamW hyperparameter")
++        expected = torch.optim.AdamW(
++            parameters, lr=group["lr"], weight_decay=group["weight_decay"]
++        ).state_dict()["param_groups"][0]
++        if group != expected or any(
++            type(k) is not int or not 0 <= k < len(parameters) for k in saved["state"]
++        ):
++            raise ValueError("incompatible AdamW parameter groups")
++        for index, moment in saved["state"].items():
++            if set(moment) != {"step", "exp_avg", "exp_avg_sq"}:
++                raise ValueError("invalid AdamW accumulator fields")
++            step = moment["step"]
++            if (
++                not isinstance(step, torch.Tensor)
++                or step.ndim != 0
++                or not torch.isfinite(step)
++                or step.item() < 0
++                or step.item() != int(step.item())
++            ):
++                raise ValueError("invalid AdamW step")
++            for name in ("exp_avg", "exp_avg_sq"):
++                value = moment[name]
++                if (
++                    not isinstance(value, torch.Tensor)
++                    or value.shape != parameters[index].shape
++                    or value.dtype != parameters[index].dtype
++                    or not torch.isfinite(value).all()
++                ):
++                    raise ValueError("invalid AdamW accumulator")
++            if (moment["exp_avg_sq"] < 0).any():
++                raise ValueError("negative AdamW second moment")
++        origin, rng = payload["device"], payload["rng"]
++        if set(origin) != {"type", "index", "cuda_count"} or origin["type"] not in {"cpu", "cuda"}:
++            raise ValueError("invalid checkpoint device")
++        if type(origin["cuda_count"]) is not int or origin["cuda_count"] < 0:
++            raise ValueError("invalid CUDA generator count")
++        if origin["type"] == "cpu":
++            if origin["index"] is not None or origin["cuda_count"] != 0:
++                raise ValueError("invalid CPU checkpoint device")
++        elif type(origin["index"]) is not int or not 0 <= origin["index"] < origin["cuda_count"]:
++            raise ValueError("invalid CUDA checkpoint device")
++        if set(rng) != {"python", "numpy", "torch", "cuda"}:
++            raise ValueError("invalid RNG fields")
++        random.Random().setstate(rng["python"])
++        np.random.RandomState().set_state(_numpy_rng_state(rng["numpy"]))
++        torch.Generator().set_state(rng["torch"])
++        if not isinstance(rng["cuda"], list) or len(rng["cuda"]) != origin["cuda_count"]:
++            raise ValueError("missing CUDA RNG state")
++        for value in rng["cuda"]:
++            if (
++                not isinstance(value, torch.Tensor)
++                or value.dtype != torch.uint8
++                or value.ndim != 1
++                # CUDA stores an int64 seed and optional int64 Philox offset.
++                or value.numel() not in {8, 16}
++            ):
++                raise ValueError("invalid CUDA RNG state")
++            if torch.cuda.is_initialized():
++                # Parse with a local generator without changing the global RNG.
++                # CPU-only loading must not initialize CUDA for validation.
++                torch.Generator(device="cuda").set_state(value)
++    except (KeyError, TypeError, AttributeError, RuntimeError, OverflowError) as error:
++        raise ValueError("invalid optimizer/RNG payload") from error
++    return payload
++
++
++def _restore_resume_payload(
++    payload: Mapping, network: nn.Module, optimizer: torch.optim.Optimizer, device: torch.device
++) -> None:
++    """Restores AdamW and applicable RNG immediately before resumed training."""
++    payload = _validate_resume_payload(payload, network)
++    configured = optimizer.param_groups[0]
++    saved_group = payload["optimizer"]["param_groups"][0]
++    if any(saved_group[key] != configured[key] for key in ("lr", "weight_decay")):
++        raise ValueError("optimizer hyperparameters differ from training configuration")
++    optimizer.load_state_dict(payload["optimizer"])
++    rng, origin = payload["rng"], payload["device"]
++    if device.type == "cuda":
++        index = device.index if device.index is not None else torch.cuda.current_device()
++        if origin == dict(type="cuda", index=index, cuda_count=torch.cuda.device_count()):
++            torch.cuda.set_rng_state_all(rng["cuda"])
++        else:
++            warnings.warn(
++                "Training device changed; CUDA RNG cannot be fully restored",
++                RuntimeWarning,
++                stacklevel=2,
++            )
++    elif origin["type"] == "cuda":
++        warnings.warn(
++            "Training device changed; CUDA RNG is not restored on CPU", RuntimeWarning, stacklevel=2
++        )
++    random.setstate(rng["python"])
++    np.random.set_state(_numpy_rng_state(rng["numpy"]))
++    torch.set_rng_state(rng["torch"])
++
++
+ @torch.no_grad()
+ def _clip_grad_norm_float64_(parameters: Iterable[nn.Parameter], max_norm: float) -> torch.Tensor:
+     """Clip dense gradients without overflowing a float32 L2 norm."""
+@@ -563,9 +775,20 @@ def fit(
+     optimizer_steps = resume.optimizer_steps if resume is not None else 0
+     first_epoch = resume.next_epoch if resume is not None else 1
+     first_batch = resume.next_batch_index if resume is not None else 0
+-    model._resume_state = model._resume_best_weights = None
++    if resume is not None:
++        if resume.continuation_mode == "restore_optimizer":
++            _restore_resume_payload(model._resume_payload, model.network, optimizer, device)
++        else:
++            warnings.warn(
++                "Checkpoint has no optimizer/RNG state; continuing with fresh AdamW",
++                RuntimeWarning,
++                stacklevel=2,
++            )
++    model._resume_state = model._resume_best_weights = model._resume_payload = None
+ 
+-    def checkpoint(epoch, batch_index, *, mini_report=None, full_report=None):
++    def checkpoint(
++        epoch, batch_index, *, mini_report=None, full_report=None, restore_optimizer=False
++    ):
+         state = TrainingState(
+             next_epoch=epoch,
+             next_batch_index=batch_index,
+@@ -584,6 +807,8 @@ def fit(
+             validation_history=deepcopy(model.validation_history),
+             best_score=best_score if model.selected_epoch is not None else None,
+             best_epoch=model.selected_epoch,
++            format_version=3 if restore_optimizer else 2,
++            continuation_mode="restore_optimizer" if restore_optimizer else "fresh_optimizer",
+         )
+         model._save_checkpoint(
+             root / f"batch-{train_batches_seen:010d}",
+@@ -591,6 +816,9 @@ def fit(
+             validation_report=mini_report,
+             full_validation_report=full_report,
+             best_weights=best_weights if model.selected_epoch is not None else None,
++            resume_payload=_capture_resume_payload(model.network, optimizer, device)
++            if restore_optimizer
++            else None,
+         )
+ 
+     try:
+@@ -697,7 +925,13 @@ def fit(
+             if progress is not None:
+                 progress.finish_epoch(report, model.selected_epoch)
+             if checkpointing:
+-                checkpoint(epoch + 1, 0, mini_report=pending_mini, full_report=report)
++                checkpoint(
++                    epoch + 1,
++                    0,
++                    mini_report=pending_mini,
++                    full_report=report,
++                    restore_optimizer=True,
++                )
+         model.network.cpu().load_state_dict(best_weights)
+         model.network.eval()
+     except Exception:
+diff --git a/src/hft/scripts/workflows.py b/src/hft/scripts/workflows.py
+index 130d0d3..f7dbf42 100644
+--- a/src/hft/scripts/workflows.py
++++ b/src/hft/scripts/workflows.py
+@@ -152,6 +152,7 @@ def registry_main(argv: list[str] | None = None) -> int:
+         attach_submission,
+         read_registry,
+         record_evaluation,
++        record_training_summary,
+         register_model,
+         registry_lock,
+         validate_report_artifact,
+@@ -162,7 +163,7 @@ def registry_main(argv: list[str] | None = None) -> int:
+     registry_parser = commands.add_parser("registry")
+     registry_parser.add_argument("--root", type=Path, default=Path("model_registry"))
+     actions = registry_parser.add_subparsers(dest="action", required=True)
+-    for name in ("register", "evaluate", "submission", "validate", "build"):
++    for name in ("register", "evaluate", "submission", "training", "validate", "build"):
+         sub = actions.add_parser(name)
+         if name in {"register", "evaluate"}:
+             sub.add_argument(
+@@ -202,6 +203,13 @@ def registry_main(argv: list[str] | None = None) -> int:
+             sub.add_argument("--file", type=Path, required=True)
+             sub.add_argument("--submission-id", required=True)
+             sub.add_argument("--author", required=True)
++        elif name == "training":
++            sub.add_argument("--id", dest="instance_id", required=True)
++            sub.add_argument("--author", required=True)
++            for field in ("batches", "epochs", "rows"):
++                sub.add_argument(f"--{field}", type=int)
++            for field in ("dataset", "note"):
++                sub.add_argument(f"--{field}")
+     args = parser.parse_args(argv)
+     try:
+         request, evaluation = {}, {}
+@@ -350,6 +358,15 @@ def registry_main(argv: list[str] | None = None) -> int:
+                 submission_id=args.submission_id,
+                 author=args.author,
+             )
++        elif args.action == "training":
++            summary = {
++                key: getattr(args, key)
++                for key in ("batches", "epochs", "rows", "dataset", "note")
++                if getattr(args, key) is not None
++            }
++            record = record_training_summary(
++                args.root, args.instance_id, summary, author=args.author
++            )
+         elif args.action == "validate":
+             with registry_lock(args.root):
+                 records = read_registry(args.root)
+diff --git a/tests/test_checkpoints.py b/tests/test_checkpoints.py
+index 8f057c1..d5cb0a3 100644
+--- a/tests/test_checkpoints.py
++++ b/tests/test_checkpoints.py
+@@ -1,4 +1,6 @@
+ import dataclasses
++import random
++from copy import deepcopy
+ 
+ import numpy as np
+ import pytest
+@@ -10,6 +12,204 @@ from hft.data import datasets
+ from hft.models import artifacts, gru, progress, training
+ 
+ 
++def epoch_checkpoint_parts(write_sequences):
++    data, model, state = checkpoint_parts(write_sequences)
++    state = dataclasses.replace(
++        completed_state(data, state), format_version=3, continuation_mode="restore_optimizer"
++    )
++    optimizer = torch.optim.AdamW(model.network.parameters(), lr=0.001)
++    sum(p.square().sum() for p in model.network.parameters()).backward()
++    optimizer.step()
++    payload = training._capture_resume_payload(model.network, optimizer, torch.device("cpu"))
++    return model, state, optimizer, payload
++
++
++def test_epoch_state_roundtrip(write_sequences):
++    # Arrange
++    data, _, state = checkpoint_parts(write_sequences)
++    state = dataclasses.replace(
++        completed_state(data, state), format_version=3, continuation_mode="restore_optimizer"
++    )
++
++    # Act
++    restored = training.TrainingState.from_dict(state.to_dict())
++
++    # Assert
++    assert restored == state
++
++
++def test_epoch_state_rejects_mid_epoch_cursor(write_sequences):
++    # Arrange
++    _, _, state = checkpoint_parts(write_sequences)
++
++    # Act / Assert
++    with pytest.raises(ValueError, match="epoch"):
++        dataclasses.replace(state, format_version=3, continuation_mode="restore_optimizer")
++
++
++def test_optimizer_rng_payload_roundtrip(write_sequences, tmp_path):
++    # Arrange
++    model, state, optimizer, payload = epoch_checkpoint_parts(write_sequences)
++    path = tmp_path / "epoch"
++    expected = (random.random(), np.random.random(), torch.rand(3))
++
++    # Act
++    artifacts.save_model(
++        model,
++        path,
++        training_state=state,
++        best_weights=model.network.state_dict(),
++        resume_payload=payload,
++    )
++    loaded = artifacts.load_model(path)
++    restored = torch.optim.AdamW(loaded.network.parameters(), lr=0.001)
++    training._restore_resume_payload(
++        loaded._resume_payload, loaded.network, restored, torch.device("cpu")
++    )
++    actual = (random.random(), np.random.random(), torch.rand(3))
++
++    # Assert
++    assert {p.name for p in path.iterdir()} == {"weights.pt", "metadata.yaml"}
++    assert read_metadata(path)["format_version"] == 4
++    assert loaded._resume_state == state
++    assert actual[:2] == expected[:2]
++    torch.testing.assert_close(actual[2], expected[2], rtol=0, atol=0)
++    for before, after in zip(optimizer.state.values(), restored.state.values(), strict=True):
++        for name in ("step", "exp_avg", "exp_avg_sq"):
++            torch.testing.assert_close(after[name], before[name], rtol=0, atol=0)
++
++
++@pytest.mark.parametrize(
++    "fault",
++    [
++        "optimizer",
++        "rng",
++        "names",
++        "shape",
++        "step",
++        "nan",
++        "rng_value",
++        "empty_state",
++        "cuda_rng_length",
++    ],
++)
++def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
++    # Arrange
++    model, state, _, payload = epoch_checkpoint_parts(write_sequences)
++    payload = deepcopy(payload)
++    moment = next(iter(payload["optimizer"]["state"].values()))
++    if fault in {"optimizer", "rng"}:
++        payload.pop(fault)
++    elif fault == "names":
++        payload["parameter_names"].reverse()
++    elif fault == "shape":
++        moment["exp_avg"] = torch.zeros(987)
++    elif fault == "step":
++        moment["step"].fill_(-1)
++    elif fault == "nan":
++        moment["exp_avg_sq"].fill_(float("nan"))
++    elif fault == "empty_state":
++        payload["optimizer"]["state"].clear()
++    elif fault == "cuda_rng_length":
++        payload["device"] = dict(type="cuda", index=0, cuda_count=1)
++        payload["rng"]["cuda"] = [torch.tensor([1], dtype=torch.uint8)]
++    else:
++        payload["rng"]["torch"] = torch.tensor([1, 2], dtype=torch.uint8)
++
++    # Act / Assert
++    with pytest.raises(ValueError):
++        artifacts.save_model(
++            model,
++            tmp_path / "bad",
++            training_state=state,
++            best_weights=model.network.state_dict(),
++            resume_payload=payload,
++        )
++    assert not (tmp_path / "bad").exists()
++
++
++@pytest.mark.parametrize("fault", ["empty_state", "cuda_rng_length"])
++def test_corrupted_epoch_file_cannot_be_loaded(write_sequences, tmp_path, fault):
++    # Arrange
++    model, state, _, payload = epoch_checkpoint_parts(write_sequences)
++    path = tmp_path / "epoch"
++    artifacts.save_model(
++        model,
++        path,
++        training_state=state,
++        best_weights=model.network.state_dict(),
++        resume_payload=payload,
++    )
++    weights = torch.load(path / "weights.pt", weights_only=True)
++    if fault == "empty_state":
++        weights["resume"]["optimizer"]["state"].clear()
++    else:
++        weights["resume"]["device"] = dict(type="cuda", index=0, cuda_count=1)
++        weights["resume"]["rng"]["cuda"] = [torch.tensor([1], dtype=torch.uint8)]
++    torch.save(weights, path / "weights.pt")
++
++    # Act / Assert
++    with pytest.raises(ValueError):
++        artifacts.load_model(path)
++
++
++def test_epoch_payload_is_independent_snapshot(write_sequences):
++    # Arrange
++    model, _, optimizer, payload = epoch_checkpoint_parts(write_sequences)
++    original = deepcopy(payload)
++
++    # Act
++    optimizer.step()
++    torch.rand(7)
++    np.random.random(7)
++    random.random()
++
++    # Assert
++    for name, moment in original["optimizer"]["state"].items():
++        for key, tensor in moment.items():
++            torch.testing.assert_close(payload["optimizer"]["state"][name][key], tensor)
++    torch.testing.assert_close(payload["rng"]["torch"], original["rng"]["torch"])
++
++
++def test_epoch_payload_allows_unused_parameter():
++    # Arrange
++    network = torch.nn.Linear(3, 2)
++    optimizer = torch.optim.AdamW(network.parameters())
++    network.weight.sum().backward()
++    optimizer.step()
++
++    # Act
++    payload = training._capture_resume_payload(network, optimizer, torch.device("cpu"))
++    restored = training._validate_resume_payload(payload, network)
++
++    # Assert
++    assert len(restored["optimizer"]["state"]) == 1
++
++
++def test_epoch_payload_publish_is_atomic(write_sequences, tmp_path, monkeypatch):
++    # Arrange
++    model, state, _, payload = epoch_checkpoint_parts(write_sequences)
++    model.save(tmp_path / "previous")
++    before = (tmp_path / "previous/weights.pt").read_bytes()
++
++    def fail_save(*args, **kwargs):
++        raise OSError("interrupted epoch save")
++
++    monkeypatch.setattr(torch, "save", fail_save)
++
++    # Act / Assert
++    with pytest.raises(OSError, match="interrupted"):
++        artifacts.save_model(
++            model,
++            tmp_path / "new",
++            training_state=state,
++            best_weights=model.network.state_dict(),
++            resume_payload=payload,
++        )
++    assert not (tmp_path / "new").exists()
++    assert (tmp_path / "previous/weights.pt").read_bytes() == before
++
++
+ def read_metadata(path):
+     return OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
+ 
+diff --git a/tests/test_deeplob_features.py b/tests/test_deeplob_features.py
+index 4a79035..c42ace8 100644
+--- a/tests/test_deeplob_features.py
++++ b/tests/test_deeplob_features.py
+@@ -40,6 +40,77 @@ def oracle(raw, names):
+     return output
+ 
+ 
++@pytest.mark.parametrize("version", ["v4", "v5"])
++def test_chunk_feature_operation_growth_is_sublinear(version):
++    # Arrange
++    from torch.utils._python_dispatch import TorchDispatchMode
++
++    from hft.models.deeplob import _CausalFeatureBranch
++
++    class OperationCounter(TorchDispatchMode):
++        def __init__(self):
++            super().__init__()
++            self.count = 0
++
++        def __torch_dispatch__(self, function, types, args=(), kwargs=None):
++            self.count += 1
++            return function(*args, **(kwargs or {}))
++
++    branch = _CausalFeatureBranch(list(preset(version).extra_feature_names))
++    raw = torch.from_numpy(np.random.default_rng(19).normal(size=(2, 512, 112)).astype(np.float32))
++    counts = []
++
++    # Act
++    for length in (64, 512):
++        state = branch.initial_state(2)
++        counter = OperationCounter()
++        with counter:
++            branch.features(raw[:, :length], state)
++        counts.append(counter.count)
++
++    # Assert
++    # An 8x longer chunk must not cause an 8x longer sequence of dispatched
++    # operators. This guards vectorization without timing-dependent assertions.
++    assert counts[1] < 3 * counts[0], counts
++
++
++@pytest.mark.parametrize(
++    "schema",
++    ["v4", "v5", ["p_ema_64_i0_p8"], ["vt_delta_16_i1_v4"]],
++    ids=["v4", "v5", "ema-only", "delta-only"],
++)
++def test_mixed_streaming_and_chunks_match_oracle_and_keep_history(schema):
++    # Arrange
++    from hft.models.deeplob import _CausalFeatureBranch
++
++    names = list(preset(schema).extra_feature_names) if isinstance(schema, str) else schema
++    branch = _CausalFeatureBranch(names)
++    raw = np.random.default_rng(23).normal(2, 0.5, (2, 641, 112)).astype(np.float32)
++    raw[0, :20] = 7
++    values = torch.from_numpy(raw)
++    expected = torch.from_numpy(oracle(raw, names))
++
++    # Act
++    full, full_state = branch.features(values, branch.initial_state(2))
++    state = branch.initial_state(2)
++    pieces = []
++    for part in values.split([1, 3, 7, 16, 64, 256, 1, 128, 165], dim=1):
++        result, state = branch.features(part, state)
++        pieces.append(result)
++    repeated, repeated_state = branch.features(values, branch.initial_state(2))
++    independent, independent_state = branch.features(values[:1], branch.initial_state(1))
++
++    # Assert
++    torch.testing.assert_close(full, expected, rtol=1e-5, atol=1e-6)
++    torch.testing.assert_close(torch.cat(pieces, 1), expected, rtol=1e-5, atol=1e-6)
++    torch.testing.assert_close(state, full_state, rtol=1e-5, atol=1e-6)
++    torch.testing.assert_close(repeated, full, rtol=0, atol=0)
++    torch.testing.assert_close(repeated_state, full_state, rtol=0, atol=0)
++    torch.testing.assert_close(independent, full[:1], rtol=1e-5, atol=1e-6)
++    torch.testing.assert_close(independent_state, full_state[:1], rtol=1e-5, atol=1e-6)
++    assert not full.requires_grad and not state.requires_grad
++
++
+ @pytest.mark.parametrize("version,count", [("v4", 48), ("v5", 94)])
+ def test_selected_features_match_independent_oracle_across_chunks(version, count):
+     # Arrange
+@@ -62,8 +133,8 @@ def test_selected_features_match_independent_oracle_across_chunks(version, count
+     # Assert
+     assert len(names) == len(set(names)) == count
+     np.testing.assert_allclose(full.numpy(), expected, rtol=1e-5, atol=1e-6)
+-    torch.testing.assert_close(torch.cat(pieces, dim=1), full, rtol=0, atol=0)
+-    torch.testing.assert_close(state, full_state, rtol=0, atol=0)
++    torch.testing.assert_close(torch.cat(pieces, dim=1), full, rtol=1e-5, atol=1e-6)
++    torch.testing.assert_close(state, full_state, rtol=1e-5, atol=1e-6)
+     assert not state.requires_grad
+     assert torch.isfinite(state).all()
+ 
+diff --git a/tests/test_evaluation.py b/tests/test_evaluation.py
+index a958a13..615114a 100644
+--- a/tests/test_evaluation.py
++++ b/tests/test_evaluation.py
+@@ -1,9 +1,105 @@
+ import numpy as np
+ import pytest
++import torch
+ 
+ from hft.utils import weighted_pearson
+ 
+ 
++@pytest.mark.parametrize("device", ["cpu", "cuda"])
++@pytest.mark.parametrize("family", ["gru", "deeplob"])
++def test_validation_uses_network_device_without_mutating_training_model(
++    write_sequences, device, family
++):
++    # Arrange
++    from hft.data import SequenceDataset
++    from hft.evaluation.evaluator import evaluate_validation
++    from hft.models import DeepLOBModel, GRUModel
++
++    if device == "cuda" and not torch.cuda.is_available():
++        pytest.skip("CUDA is unavailable")
++    data = SequenceDataset(write_sequences(ids=(11,)))
++    model = (
++        GRUModel(hidden_size=2, num_layers=1)
++        if family == "gru"
++        else DeepLOBModel(
++            conv_channels=2,
++            instrument_channels=2,
++            auxiliary_channels=2,
++            inception_channels=2,
++            hidden_size=2,
++            early_temporal_layers=0,
++            late_temporal_layers=1,
++            auxiliary_encoder="mlp",
++            grouped_instruments=True,
++        )
++    )
++    model.network.to(device).train()
++    before = {k: v.clone() for k, v in model.network.state_dict().items()}
++    observed = []
++
++    def observe(network, args):
++        features, state = args
++        states = state if isinstance(state, tuple) else (state,)
++        observed.append((features.device.type, tuple(s.device.type for s in states)))
++        assert not network.training
++        assert not torch.is_grad_enabled()
++
++    handle = model.network.register_forward_pre_hook(observe)
++
++    # Act
++    try:
++        report = evaluate_validation(
++            model, data, epoch=1, train_batches_seen=1, artifact=None, scope="full"
++        )
++    finally:
++        handle.remove()
++
++    # Assert
++    assert observed
++    assert all(d == device and all(s == device for s in states) for d, states in observed)
++    assert report["blocks"] == 1
++    assert np.isfinite(report["weighted_pearson"])
++    assert not model.fitted
++    assert model.network.training
++    assert next(model.network.parameters()).device.type == device
++    for name, value in before.items():
++        torch.testing.assert_close(model.network.state_dict()[name], value, rtol=0, atol=0)
++
++
++@pytest.mark.parametrize("device", ["cpu", "cuda"])
++def test_fit_validation_follows_training_device(write_sequences, device):
++    # Arrange
++    from hft.data import SequenceDataset
++    from hft.models import GRUModel, TrainingConfig
++
++    if device == "cuda" and not torch.cuda.is_available():
++        pytest.skip("CUDA is unavailable")
++    data = SequenceDataset(write_sequences(ids=(11,)))
++    model = GRUModel(hidden_size=2, num_layers=1)
++    observed = []
++
++    def observe(network, args):
++        observed.append((network.training, args[0].device.type))
++
++    handle = model.network.register_forward_pre_hook(observe)
++
++    # Act
++    try:
++        model.fit(
++            data,
++            val_data=data,
++            training=TrainingConfig(device=device, chunk_length=1000, log_every_sequences=0),
++        )
++    finally:
++        handle.remove()
++
++    # Assert
++    assert any(training for training, _ in observed)
++    validation_devices = [actual for training, actual in observed if not training]
++    assert validation_devices and set(validation_devices) == {device}
++    assert model.history[0].validation["blocks"] == 1
++
++
+ def test_global_metric_matches_reference(write_sequences):
+     from hft.data.datasets import SequenceDataset
+     from hft.evaluation.evaluator import evaluate
+diff --git a/tests/test_model_registry.py b/tests/test_model_registry.py
+index 535dd9b..252a87d 100644
+--- a/tests/test_model_registry.py
++++ b/tests/test_model_registry.py
+@@ -60,6 +60,33 @@ def test_registration_keeps_loadable_weights_and_original_metadata(tmp_path, art
+     assert record["registry"]["training_commit"] is None
+ 
+ 
++def test_epoch_checkpoint_can_be_registered(write_sequences, tmp_path, evaluation):
++    # Arrange
++    from test_checkpoints import epoch_checkpoint_parts
++
++    model, state, _, payload = epoch_checkpoint_parts(write_sequences)
++    source = tmp_path / "epoch"
++    artifacts.save_model(
++        model,
++        source,
++        training_state=state,
++        best_weights=model.network.state_dict(),
++        resume_payload=payload,
++    )
++
++    # Act
++    record = register(tmp_path / "registry", source, evaluation)
++    target = tmp_path / "registry/models/gru-v1-run-001"
++    loaded = load_model(target)
++
++    # Assert
++    assert record["format_version"] == 4
++    assert loaded._resume_state.continuation_mode == "restore_optimizer"
++    assert loaded._resume_payload is not None
++    assert (source / "weights.pt").read_bytes() == (target / "weights.pt").read_bytes()
++    assert len(artifacts.read_registry(tmp_path / "registry")) == 1
++
++
+ def test_identical_request_is_idempotent(tmp_path, artifact, evaluation):
+     # Arrange
+     root = tmp_path / "registry"
+diff --git a/tests/test_registry_workflow.py b/tests/test_registry_workflow.py
+index 3cc2437..0084955 100644
+--- a/tests/test_registry_workflow.py
++++ b/tests/test_registry_workflow.py
+@@ -44,6 +44,88 @@ def cli(root, *args):
+     )
+ 
+ 
++def test_training_summary_can_be_added_and_supplemented(tmp_path, registry_input):
++    # Arrange
++    source, request = registry_input
++    root = tmp_path / "registry"
++    assert (
++        cli(root, "register", "--artifact", str(source), "--request", str(request)).returncode == 0
++    )
++    before = artifacts.read_registry(root)[0]["registry"]
++
++    # Act
++    added = cli(
++        root,
++        "training",
++        "--id",
++        "gru-v1-run-001",
++        "--batches",
++        "32",
++        "--epochs",
++        "2",
++        "--dataset",
++        "train.parquet; sample seed 42",
++        "--author",
++        "tester",
++    )
++    supplemented = cli(
++        root,
++        "training",
++        "--id",
++        "gru-v1-run-001",
++        "--rows",
++        "640000",
++        "--note",
++        "32 distinct batches reused in both epochs",
++        "--author",
++        "tester",
++    )
++
++    # Assert
++    assert added.returncode == 0, added.stderr
++    assert supplemented.returncode == 0, supplemented.stderr
++    after = artifacts.read_registry(root)[0]["registry"]
++    summary = after["training_summary"]
++    assert (summary["batches"], summary["epochs"], summary["rows"]) == (32, 2, 640000)
++    assert summary["dataset"] == "train.parquet; sample seed 42"
++    assert after["weights_sha256"] == before["weights_sha256"]
++    assert after["artifact_sha256"] == before["artifact_sha256"]
++    assert after["evaluations"] == before["evaluations"]
++    html = (root / "index.html").read_text()
++    assert "Обучающих батчей" in html
++    assert "Эпох" in html
++
++
++@pytest.mark.parametrize("value", ["-1", "1.5"])
++def test_training_summary_rejects_invalid_counts(tmp_path, registry_input, value):
++    # Arrange
++    source, request = registry_input
++    root = tmp_path / "registry"
++    cli(root, "register", "--artifact", str(source), "--request", str(request))
++    before = (root / "models/gru-v1-run-001/metadata.yaml").read_bytes()
++
++    # Act
++    result = cli(
++        root, "training", "--id", "gru-v1-run-001", "--batches", value, "--author", "tester"
++    )
++
++    # Assert
++    assert result.returncode != 0
++    assert (root / "models/gru-v1-run-001/metadata.yaml").read_bytes() == before
++
++
++def test_training_summary_rejects_unknown_instance(tmp_path):
++    # Arrange
++    root = tmp_path / "registry"
++
++    # Act
++    result = cli(root, "training", "--id", "missing", "--epochs", "1", "--author", "tester")
++
++    # Assert
++    assert result.returncode != 0
++    assert "unknown model instance" in result.stderr
++
++
+ def test_command_registers_real_artifact_and_generates_safe_offline_html(tmp_path, registry_input):
+     # Arrange
+     source, request = registry_input
+diff --git a/tests/test_training_resume.py b/tests/test_training_resume.py
+index 95a5cc5..d445617 100644
+--- a/tests/test_training_resume.py
++++ b/tests/test_training_resume.py
+@@ -1,6 +1,9 @@
+ import dataclasses
+ import os
++import random
++from functools import cache
+ 
++import numpy as np
+ import pytest
+ import test_training_monitoring as monitoring_tests
+ import torch
+@@ -11,6 +14,212 @@ from hft.evaluation import evaluator
+ from hft.models import gru
+ 
+ 
++def assert_payload_equal(actual, expected):
++    if isinstance(expected, torch.Tensor):
++        torch.testing.assert_close(actual, expected, rtol=0, atol=0)
++    elif isinstance(expected, dict):
++        assert actual.keys() == expected.keys()
++        for key in expected:
++            assert_payload_equal(actual[key], expected[key])
++    elif isinstance(expected, (list, tuple)):
++        assert len(actual) == len(expected)
++        for left, right in zip(actual, expected, strict=True):
++            assert_payload_equal(left, right)
++    else:
++        assert actual == expected
++
++
++@cache
++def random_model_type():
++    class RandomModel(monitoring_tests.full_batch_model_type()):
++        model_kind = "test_epoch_rng"
++
++        def __init__(self):
++            super().__init__()
++            self.network.register_forward_pre_hook(
++                lambda module, args: (
++                    torch.nn.functional.dropout(args[0], p=0.2, training=module.training),
++                )
++            )
++
++        def fit_batch(self, batches, **kwargs):
++            with torch.no_grad():
++                self.network.bias.add_(float(random.random() + np.random.random()) * 0.001)
++            return super().fit_batch(batches, **kwargs)
++
++    return RandomModel
++
++
++@pytest.mark.parametrize("stochastic", [False, True])
++def test_epoch_resume_matches_uninterrupted_adamw(write_sequences, tmp_path, stochastic):
++    # Arrange
++    from hft.models import TrainingConfig, load_model
++    from hft.utils import FEATURE_COLUMNS
++
++    columns = FEATURE_COLUMNS if stochastic else FEATURE_COLUMNS[:3]
++    train = datasets.SequenceDataset(
++        write_sequences("train.parquet", ids=(11,)), feature_columns=columns
++    )
++    valid = datasets.SequenceDataset(
++        write_sequences("valid.parquet", ids=(22,)), feature_columns=columns
++    )
++    config = TrainingConfig(epochs=2, chunk_length=5000, batch_size=1, log_every_sequences=0)
++    make_model = (
++        random_model_type()
++        if stochastic
++        else lambda: gru.GRUModel(input_size=3, hidden_size=2, num_layers=1)
++    )
++    random.seed(381)
++    np.random.seed(714)
++    continuous = make_model().fit(
++        train, val_data=valid, training=config, checkpoint_dir=tmp_path / "continuous"
++    )
++    random.seed(381)
++    np.random.seed(714)
++    make_model().fit(
++        train,
++        val_data=valid,
++        training=dataclasses.replace(config, epochs=1),
++        checkpoint_dir=tmp_path / "first",
++    )
++
++    # Act
++    resumed = load_model(tmp_path / "first/batch-0000000001")
++    random.random()
++    np.random.random(13)
++    torch.rand(17)
++    resumed.fit(train, val_data=valid, training=config, checkpoint_dir=tmp_path / "resumed")
++    actual = torch.load(tmp_path / "resumed/batch-0000000002/weights.pt", weights_only=True)
++    expected = torch.load(tmp_path / "continuous/batch-0000000002/weights.pt", weights_only=True)
++
++    # Assert
++    assert read_metadata(tmp_path / "first/batch-0000000001")["format_version"] == 4
++    assert_payload_equal(actual, expected)
++    assert resumed.selected_epoch == continuous.selected_epoch
++    assert_payload_equal(resumed.network.state_dict(), continuous.network.state_dict())
++    assert [r.training_mse for r in resumed.history] == [r.training_mse for r in continuous.history]
++    assert [r.optimizer_steps for r in resumed.history] == [
++        r.optimizer_steps for r in continuous.history
++    ]
++    assert [r.validation["weighted_pearson"] for r in resumed.history] == [
++        r.validation["weighted_pearson"] for r in continuous.history
++    ]
++    resumed.save(tmp_path / "inference")
++    assert read_metadata(tmp_path / "inference")["format_version"] == 3
++    assert set(torch.load(tmp_path / "inference/weights.pt", weights_only=True)) == {"current"}
++
++
++def test_legacy_epoch_checkpoint_warns_and_keeps_fresh_optimizer(write_sequences, tmp_path):
++    # Arrange
++    from test_checkpoints import checkpoint_parts, completed_state
++
++    from hft.models import TrainingConfig, artifacts
++
++    data, model, state = checkpoint_parts(write_sequences)
++    state = completed_state(data, state)
++    artifacts.save_model(
++        model, tmp_path / "legacy", training_state=state, best_weights=model.network.state_dict()
++    )
++    loaded = artifacts.load_model(tmp_path / "legacy")
++
++    # Act
++    with pytest.warns(RuntimeWarning, match="fresh AdamW"):
++        loaded.fit(
++            data,
++            val_data=data,
++            training=TrainingConfig(epochs=2, chunk_length=10000),
++            checkpoint_dir=tmp_path / "new",
++        )
++
++    # Assert
++    assert loaded.history[-1].epoch == 2
++    assert read_metadata(tmp_path / "new/batch-0000000002")["format_version"] == 4
++
++
++def test_invalid_epoch_payload_prevents_updates(write_sequences, tmp_path):
++    # Arrange
++    from test_checkpoints import epoch_checkpoint_parts
++
++    from hft.models import TrainingConfig, artifacts
++
++    model, state, _, payload = epoch_checkpoint_parts(write_sequences)
++    artifacts.save_model(
++        model,
++        tmp_path / "checkpoint",
++        training_state=state,
++        best_weights=model.network.state_dict(),
++        resume_payload=payload,
++    )
++    loaded = artifacts.load_model(tmp_path / "checkpoint")
++    loaded._resume_payload["optimizer"]["param_groups"][0]["lr"] = 0.5
++    data = datasets.SequenceDataset(state.train_source["path"])
++    before = {name: value.clone() for name, value in loaded.network.state_dict().items()}
++
++    # Act / Assert
++    with pytest.raises(ValueError, match="optimizer"):
++        loaded.fit(
++            data,
++            val_data=data,
++            training=TrainingConfig(epochs=2, chunk_length=10000),
++            checkpoint_dir=tmp_path / "new",
++        )
++    assert_payload_equal(loaded.network.state_dict(), before)
++
++
++@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
++@pytest.mark.parametrize("origin,target", [("cuda", "cuda"), ("cuda", "cpu"), ("cpu", "cuda")])
++def test_epoch_resume_cuda_devices(write_sequences, tmp_path, monkeypatch, origin, target):
++    # Arrange
++    from hft.models import TrainingConfig, load_model
++    from hft.utils import FEATURE_COLUMNS
++
++    data = datasets.SequenceDataset(write_sequences(ids=(11,)), feature_columns=FEATURE_COLUMNS[:3])
++    config = TrainingConfig(chunk_length=1000, log_every_sequences=0, device=origin)
++    gru.GRUModel(input_size=3, hidden_size=2, num_layers=1).fit(
++        data, val_data=data, training=config, checkpoint_dir=tmp_path / "first"
++    )
++    loaded = load_model(tmp_path / "first/batch-0000000001")
++    expected = loaded._resume_payload["optimizer"]["state"]
++    before_steps = []
++    step = torch.optim.AdamW.step
++
++    def observed_step(optimizer, *args, **kwargs):
++        if not before_steps:
++            actual = optimizer.state_dict()["state"]
++            assert_payload_equal(
++                {i: {k: v.cpu() for k, v in s.items()} for i, s in actual.items()}, expected
++            )
++            for parameter, state in optimizer.state.items():
++                assert state["exp_avg"].device == parameter.device
++                assert state["step"].device.type == "cpu"
++            before_steps.append(True)
++        return step(optimizer, *args, **kwargs)
++
++    monkeypatch.setattr(torch.optim.AdamW, "step", observed_step)
++
++    # Act
++    if origin != target:
++        with pytest.warns(RuntimeWarning, match="device changed"):
++            loaded.fit(
++                data,
++                val_data=data,
++                training=dataclasses.replace(config, epochs=2, device=target),
++                checkpoint_dir=tmp_path / "next",
++            )
++    else:
++        loaded.fit(
++            data,
++            val_data=data,
++            training=dataclasses.replace(config, epochs=2),
++            checkpoint_dir=tmp_path / "next",
++        )
++
++    # Assert
++    assert before_steps == [True]
++    assert loaded.history[-1].epoch == 2
++    assert all(torch.isfinite(p).all() for p in loaded.network.parameters())
++
++
+ class InterruptedTraining(RuntimeError):
+     pass
+ 

@@ -1,0 +1,21 @@
+{
+  "initial_raw_wp": 0.6576359035003465,
+  "selected_by": "fixed mini-validation 50 batches",
+  "selected_checkpoint": {
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-weighted-mse-finetune-lr1e4-e1-cuda-20261106/checkpoints/batch-0000009216",
+    "mini_wp": 0.6974919107340429,
+    "train_batches": 9216
+  },
+  "selected_raw_wp": 0.6669470003818339,
+  "selected_calibrated_wp": 0.6663680875126667,
+  "final_epoch_raw_verification_wp": 0.6670403722417682,
+  "final_epoch_full_validation_wp": 0.6680379074104823,
+  "baseline_calibrated_wp": 0.6722043599220189,
+  "verification_batches": 937,
+  "calibration_fit_batches": 936,
+  "training_workflow_seconds": 527.243932374,
+  "calibration_analysis_seconds": 100.54169889500008,
+  "selected_variant": "raw; no posthoc calibration",
+  "deployment_verified": false,
+  "postprocessing_issue": "Fixed completion guard: analysis now checks full training report and saved weights instead of orchestration completion status."
+}

@@ -1,0 +1,10 @@
+preset: v4
+train_batches: 4
+chunk_length: 256
+batch_sizes: [16, 32]
+repeats: 5
+warmup_steps: 2
+threads: 2
+seed: 42
+learning_rate: 0.0003
+allow_tf32: false

@@ -1,0 +1,7 @@
+project_root: /home/andrey/Documents/wunder-connectome
+v4_artifact: outputs/deeplob-v4-train-20261105/artifact
+old_checkpoint: outputs/deeplob-v4-epoch-resume-20261105/epoch-1/batch-0000000001
+seed: 42
+threads: 2
+cuda_device: cuda
+allow_tf32: false

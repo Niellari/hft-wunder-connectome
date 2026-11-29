@@ -1,0 +1,29 @@
+{
+  "cpu_suite": {
+    "passed": 430,
+    "skipped": 57,
+    "warnings": 208,
+    "seconds": 480.95
+  },
+  "changed_python_lint": "passed",
+  "changed_python_format": "passed",
+  "independent_review": "clean",
+  "training_v6_started": false,
+  "architecture": {
+    "parameters": 97420,
+    "extra_parameters": 3682,
+    "streaming_states": 7,
+    "fast_head": [
+      112,
+      32,
+      2
+    ]
+  },
+  "preexisting_global_lint_issues": 15,
+  "preexisting_global_lint_files": [
+    "participants/nikita/notebooks/analysis_baseline.ipynb",
+    "participants/nikita/notebooks/model_deeplob.ipynb",
+    "src/hft/solution.py",
+    "src/hft/utils.py"
+  ]
+}

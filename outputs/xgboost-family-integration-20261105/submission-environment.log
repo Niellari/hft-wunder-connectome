@@ -1,0 +1,23 @@
+Using CPython 3.11.18
+Creating virtual environment at: /home/andrey/.cache/connectome-boosting-submission-py311
+Activate with: source /home/andrey/.cache/connectome-boosting-submission-py311/bin/activate
+Using Python 3.11.18 environment at: /home/andrey/.cache/connectome-boosting-submission-py311
+Resolved 10 packages in 811ms
+Downloading numpy (16.0MiB)
+Downloading onnxruntime (16.6MiB)
+Downloading pyarrow (40.1MiB)
+ Downloaded numpy
+ Downloaded onnxruntime
+ Downloaded pyarrow
+Prepared 5 packages in 17.19s
+Installed 10 packages in 55ms
+ + coloredlogs==15.0.1
+ + flatbuffers==25.12.19
+ + humanfriendly==10.0
+ + mpmath==1.3.0
+ + numpy==2.2.6
+ + onnxruntime==1.23.2
+ + packaging==26.3
+ + protobuf==7.36.2
+ + pyarrow==19.0.1
+ + sympy==1.14.0

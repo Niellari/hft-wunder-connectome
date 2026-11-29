@@ -1,0 +1,44 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________ test_boosting_isolated_submission_and_registry ________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x75aed6d0dd00>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-12/test_boosting_isolated_submiss0')
+
+    @pytest.mark.skipif(sys.version_info < (3,12), reason='Native XGBoost requires Python3.12')
+    def test_boosting_isolated_submission_and_registry(write_sequences,tmp_path):
+        # Arrange
+        import zipfile
+        from hft.data import SequenceDataset
+        from hft.models.boosting import BoostingTrainingConfig
+        from hft.submission.builder import build_submission
+        from hft.models.artifacts import register_model,read_registry
+        model=tiny_model()
+        model.fit(SequenceDataset(write_sequences(ids=(11,),change=varying_columns)),
+                  training=BoostingTrainingConfig(device='cpu',rounds=3,rows_per_batch=64))
+        model.save(tmp_path/'artifact')
+        # Act
+>       report=build_submission(tmp_path/'artifact',tmp_path/'model.zip',project_root=tmp_path)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_boosting.py:585: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+artifact = PosixPath('/tmp/pytest-of-andrey/pytest-12/test_boosting_isolated_submiss0/artifact')
+output = PosixPath('/tmp/pytest-of-andrey/pytest-12/test_boosting_isolated_submiss0/model.zip')
+project_root = PosixPath('/tmp/pytest-of-andrey/pytest-12/test_boosting_isolated_submiss0')
+
+    def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dict[str, object]:
+        artifact = resolve_path(project_root, str(artifact))
+        output = resolve_path(project_root, str(output))
+        if output.exists():
+            raise FileExistsError(f"submission already exists: {output}")
+        model = load_model(artifact)
+        if not isinstance(model, (GRUModel, DeepLOBModel)):
+>           raise ValueError("submission export supports GRU and DeepLOB")
+E           ValueError: submission export supports GRU and DeepLOB
+
+src/hft/submission/builder.py:27: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_boosting_isolated_submission_and_registry
+1 failed, 44 deselected in 3.65s

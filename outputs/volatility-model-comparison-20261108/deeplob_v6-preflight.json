@@ -1,0 +1,5 @@
+{
+  "grouped_matches_standard": true,
+  "max_error": 4.76837158203125e-07,
+  "artifact": "outputs/deeplob-v6-weighted-mse-full-e1-cuda-20261106/artifact"
+}

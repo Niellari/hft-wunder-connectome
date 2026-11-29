@@ -1,0 +1,7 @@
+defaults:
+  - /models/deeplob/v5@_here_
+  - _self_
+
+# Add a direct readout of the causal representation entering LSTM.
+use_fast_head: true
+fast_head_hidden_size: 32

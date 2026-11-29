@@ -1,0 +1,41 @@
+{
+  "configuration": {
+    "project_root": "/home/andrey/Documents/wunder-connectome",
+    "artifact": "outputs/deeplob-v4-train-20261105/artifact",
+    "data": "data/train.parquet",
+    "seed": 42,
+    "threads": 4,
+    "arrow_threads": 2,
+    "group_size": 32,
+    "chunk_length": 256,
+    "groups": 5,
+    "repeats": 3,
+    "learning_rate": 0.0003,
+    "gradient_clip": 1.0,
+    "allow_tf32": false,
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": false,
+    "modes": [
+      "default",
+      "reduce-overhead"
+    ],
+    "first_compile_timeout_seconds": 300,
+    "probe_timeout_seconds": 390,
+    "benchmark_timeout_seconds": 600,
+    "compile_threads": 1,
+    "feature_rtol": 1e-05,
+    "feature_atol": 2e-06,
+    "prediction_rtol": 0.0001,
+    "prediction_atol": 1e-05,
+    "gradient_rtol": 0.001,
+    "gradient_atol": 1e-05,
+    "feature_micro_repeats": 30
+  },
+  "torch": "2.14.1+cu126",
+  "cuda": "12.6",
+  "source_sha256": {
+    "src/hft/models/deeplob.py": "91a1f0f20c7d2b03ce4b357d97e6facdf3ce4acf0cc41c273b0840d6c79080a0",
+    "src/hft/models/training.py": "f6680e7b505d150a7ac3317e049d6d57e82ebd5de1442ef190994869cd8cf1fc",
+    "outputs/deeplob-v4-compile-20261105/experiment.py": "df5e1128a3d26cd5840527ca67fc6c7de906ca8f8d8fd683e0932fbb247df2d9"
+  }
+}

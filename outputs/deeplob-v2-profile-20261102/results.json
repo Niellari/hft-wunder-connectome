@@ -1,0 +1,904 @@
+{
+  "protocol": {
+    "full_batches": 5,
+    "events_per_pass": 100000,
+    "paired_repeats": 5,
+    "logical_cpus": [
+      0
+    ],
+    "ort_threads": 1,
+    "runtime_sha256": "fdd061284f8580e4efe946f9cb93c5c2b2c0d6ef91127fc7654f8193b2e6cbc4",
+    "onnx_sha256": "68ed0c242d8fe6d3469ea3e1ae104b58fba8d28f0a02605d837a00106d38f5ae",
+    "manifest": {
+      "purpose": "Stateless spatial cache spike; fixed original v2 weights, no training",
+      "source_weights": "/home/andrey/.cache/connectome-deeplob-check/benchmark-75wwm1vs/v2/artifact/weights.pt",
+      "weights_sha256": "3d3566b0262696a11fe3e4a5cd4f7fecb7d026dcbed4b7c8bc0e7fef538e1bcf",
+      "weights_provenance": "Fixed v2 weights trained on one synthetic batch in previous smoke experiment",
+      "dataset": "/home/andrey/Documents/wunder-connectome/data/valid.parquet",
+      "seq_ids": [
+        256678,
+        751005,
+        1200028,
+        1892371,
+        1990332
+      ],
+      "input_shape": [
+        5,
+        20000,
+        112
+      ],
+      "variants": [
+        "baseline",
+        "split_control",
+        "spatial_cache",
+        "cache_i1",
+        "cache_i1_dispatch"
+      ],
+      "original_runtime_sha256": "fdd061284f8580e4efe946f9cb93c5c2b2c0d6ef91127fc7654f8193b2e6cbc4",
+      "cpu": "AMD Ryzen 5 5600H",
+      "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+      "torch": "2.14.1+cpu",
+      "onnxruntime": "1.31.0",
+      "unchanged_transitions": {
+        "i0": {
+          "count": 6022,
+          "total": 99995,
+          "fraction": 0.060223011150557525
+        },
+        "i1": {
+          "count": 29198,
+          "total": 99995,
+          "fraction": 0.2919945997299865
+        },
+        "aux": {
+          "count": 0,
+          "total": 99995,
+          "fraction": 0.0
+        },
+        "both_instruments": {
+          "count": 242,
+          "total": 99995,
+          "fraction": 0.0024201210060503025
+        }
+      },
+      "dispatch_byte_exact_i1_hits": 29198
+    }
+  },
+  "pairs": [
+    {
+      "repeat": 1,
+      "order": [
+        "ordinary",
+        "instrumented"
+      ],
+      "ordinary_seconds": 7.483642533996317,
+      "instrumented_seconds": 7.715863822995743,
+      "ort_seconds": 6.615538243786432,
+      "outside_ort_seconds": 1.1003255792093114,
+      "ort_share_pct": 85.73943754774432
+    },
+    {
+      "repeat": 2,
+      "order": [
+        "instrumented",
+        "ordinary"
+      ],
+      "ordinary_seconds": 7.801975627000502,
+      "instrumented_seconds": 7.741040321001492,
+      "ort_seconds": 6.639657573294244,
+      "outside_ort_seconds": 1.1013827477072482,
+      "ort_share_pct": 85.77216107867066
+    },
+    {
+      "repeat": 3,
+      "order": [
+        "ordinary",
+        "instrumented"
+      ],
+      "ordinary_seconds": 7.748047248001967,
+      "instrumented_seconds": 7.680388625994965,
+      "ort_seconds": 6.605602523915877,
+      "outside_ort_seconds": 1.0747861020790879,
+      "ort_share_pct": 86.0060974201048
+    },
+    {
+      "repeat": 4,
+      "order": [
+        "instrumented",
+        "ordinary"
+      ],
+      "ordinary_seconds": 7.724854296997364,
+      "instrumented_seconds": 7.819469795002078,
+      "ort_seconds": 6.724275457345357,
+      "outside_ort_seconds": 1.0951943376567215,
+      "ort_share_pct": 85.99400769657387
+    },
+    {
+      "repeat": 5,
+      "order": [
+        "ordinary",
+        "instrumented"
+      ],
+      "ordinary_seconds": 7.792869547003647,
+      "instrumented_seconds": 7.6987471699976595,
+      "ort_seconds": 6.624953716520395,
+      "outside_ort_seconds": 1.0737934534772648,
+      "ort_share_pct": 86.05236112101612
+    }
+  ],
+  "ordinary_median_us_per_event": 77.48047248001967,
+  "instrumented_median_us_per_event": 77.15863822995743,
+  "ort_median_us_per_event": 66.24953716520395,
+  "outside_ort_median_us_per_event": 10.951943376567215,
+  "ort_median_share_pct": 85.99400769657387,
+  "python_profile": {
+    "wall_seconds": 7.983456174995808,
+    "functions": [
+      {
+        "file": "~",
+        "line": 0,
+        "function": "<built-in method onnxruntime.capi.onnxruntime_pybind11_state.run_with_iobinding>",
+        "primitive_calls": 100000,
+        "calls": 100000,
+        "self_seconds": 6.3263641150000005,
+        "cumulative_seconds": 6.3263641150000005
+      },
+      {
+        "file": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v2-spatial-cache-20261102/baseline/solution.py",
+        "line": 143,
+        "function": "_predict_bound",
+        "primitive_calls": 100000,
+        "calls": 100000,
+        "self_seconds": 0.43490542800000004,
+        "cumulative_seconds": 7.247255794000001
+      },
+      {
+        "file": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v2-spatial-cache-20261102/baseline/solution.py",
+        "line": 157,
+        "function": "predict",
+        "primitive_calls": 100000,
+        "calls": 100000,
+        "self_seconds": 0.260409404,
+        "cumulative_seconds": 7.708325434000001
+      },
+      {
+        "file": "~",
+        "line": 0,
+        "function": "<method 'reduce' of 'numpy.ufunc' objects>",
+        "primitive_calls": 300000,
+        "calls": 300000,
+        "self_seconds": 0.243736474,
+        "cumulative_seconds": 0.243736474
+      },
+      {
+        "file": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v2-profile-20261102/profile_v2.py",
+        "line": 69,
+        "function": "run",
+        "primitive_calls": 1,
+        "calls": 1,
+        "self_seconds": 0.18790552300000002,
+        "cumulative_seconds": 7.983875398
+      },
+      {
+        "file": "/home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/onnxruntime/capi/onnxruntime_inference_collection.py",
+        "line": 538,
+        "function": "run_with_iobinding",
+        "primitive_calls": 100000,
+        "calls": 100000,
+        "self_seconds": 0.115046304,
+        "cumulative_seconds": 6.5076022700000005
+      },
+      {
+        "file": "~",
+        "line": 0,
+        "function": "<method 'all' of 'numpy.ndarray' objects>",
+        "primitive_calls": 300000,
+        "calls": 300000,
+        "self_seconds": 0.10141886200000001,
+        "cumulative_seconds": 0.410665979
+      },
+      {
+        "file": "<string>",
+        "line": 2,
+        "function": "__init__",
+        "primitive_calls": 100000,
+        "calls": 100000,
+        "self_seconds": 0.087242069,
+        "cumulative_seconds": 0.087242069
+      },
+      {
+        "file": "/home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/numpy/_core/_methods.py",
+        "line": 64,
+        "function": "_all",
+        "primitive_calls": 300000,
+        "calls": 300000,
+        "self_seconds": 0.06551064300000001,
+        "cumulative_seconds": 0.309247117
+      },
+      {
+        "file": "~",
+        "line": 0,
+        "function": "<method 'copy' of 'numpy.ndarray' objects>",
+        "primitive_calls": 99505,
+        "calls": 99505,
+        "self_seconds": 0.058430149,
+        "cumulative_seconds": 0.058430149
+      },
+      {
+        "file": "~",
+        "line": 0,
+        "function": "<built-in method onnxruntime.capi.onnxruntime_pybind11_state.is_webgpu_graph_capture_enabled>",
+        "primitive_calls": 100000,
+        "calls": 100000,
+        "self_seconds": 0.057455905,
+        "cumulative_seconds": 0.057455905
+      },
+      {
+        "file": "~",
+        "line": 0,
+        "function": "<built-in method numpy.asarray>",
+        "primitive_calls": 100000,
+        "calls": 100000,
+        "self_seconds": 0.036312204,
+        "cumulative_seconds": 0.036312204
+      },
+      {
+        "file": "/home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/onnxruntime/capi/onnxruntime_inference_collection.py",
+        "line": 75,
+        "function": "_graph_annotation_id",
+        "primitive_calls": 100000,
+        "calls": 100000,
+        "self_seconds": 0.008735946000000001,
+        "cumulative_seconds": 0.008735946000000001
+      },
+      {
+        "file": "/home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/numpy/_core/numeric.py",
+        "line": 323,
+        "function": "full",
+        "primitive_calls": 1,
+        "calls": 1,
+        "self_seconds": 0.00038348600000000005,
+        "cumulative_seconds": 0.000399787
+      },
+      {
+        "file": "~",
+        "line": 0,
+        "function": "<method 'disable' of '_lsprof.Profiler' objects>",
+        "primitive_calls": 1,
+        "calls": 1,
+        "self_seconds": 1.9176e-05,
+        "cumulative_seconds": 1.9176e-05
+      },
+      {
+        "file": "~",
+        "line": 0,
+        "function": "<built-in method numpy.empty>",
+        "primitive_calls": 1,
+        "calls": 1,
+        "self_seconds": 1.5269000000000002e-05,
+        "cumulative_seconds": 1.5269000000000002e-05
+      },
+      {
+        "file": "~",
+        "line": 0,
+        "function": "<built-in method time.perf_counter>",
+        "primitive_calls": 2,
+        "calls": 2,
+        "self_seconds": 2.5850000000000002e-06,
+        "cumulative_seconds": 2.5850000000000002e-06
+      },
+      {
+        "file": "/home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/numpy/_core/multiarray.py",
+        "line": 1088,
+        "function": "copyto",
+        "primitive_calls": 1,
+        "calls": 1,
+        "self_seconds": 1.032e-06,
+        "cumulative_seconds": 1.032e-06
+      }
+    ]
+  },
+  "native_profile": {
+    "events": 2560,
+    "sampling": "First 512 events of each of the same five real batches, reset at each batch",
+    "profiled_wall_seconds": 1.2429139930027304,
+    "trace": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v2-profile-20261102/ort_profile_2026-11-02_04-03-27_903.json",
+    "trace_bytes": 116290421,
+    "model_run_us_per_event": 465.505859375,
+    "summed_node_us_per_event": 208.07578125,
+    "operators": {
+      "Conv": {
+        "calls": 35840,
+        "total_us": 118687.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 22.281357828615626,
+        "us_per_event": 46.362109375
+      },
+      "Concat": {
+        "calls": 25600,
+        "total_us": 81007.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 15.207612911461794,
+        "us_per_event": 31.643359375
+      },
+      "Slice": {
+        "calls": 17920,
+        "total_us": 62645.0,
+        "operator": "Slice",
+        "share_of_node_time_pct": 11.760476388935821,
+        "us_per_event": 24.470703125
+      },
+      "ReorderInput": {
+        "calls": 20480,
+        "total_us": 53252.0,
+        "operator": "ReorderInput",
+        "share_of_node_time_pct": 9.997108925909655,
+        "us_per_event": 20.8015625
+      },
+      "ReorderOutput": {
+        "calls": 20480,
+        "total_us": 47686.0,
+        "operator": "ReorderOutput",
+        "share_of_node_time_pct": 8.9521921475424,
+        "us_per_event": 18.62734375
+      },
+      "Reshape": {
+        "calls": 20480,
+        "total_us": 44782.0,
+        "operator": "Reshape",
+        "share_of_node_time_pct": 8.407018176220353,
+        "us_per_event": 17.49296875
+      },
+      "LSTM": {
+        "calls": 2560,
+        "total_us": 31998.0,
+        "operator": "LSTM",
+        "share_of_node_time_pct": 6.007051217067099,
+        "us_per_event": 12.49921875
+      },
+      "Gemm": {
+        "calls": 10240,
+        "total_us": 22956.0,
+        "operator": "Gemm",
+        "share_of_node_time_pct": 4.309577715450726,
+        "us_per_event": 8.9671875
+      },
+      "Split": {
+        "calls": 5120,
+        "total_us": 15868.0,
+        "operator": "Split",
+        "share_of_node_time_pct": 2.978932705557245,
+        "us_per_event": 6.1984375
+      },
+      "FusedConv": {
+        "calls": 2560,
+        "total_us": 13482.0,
+        "operator": "FusedConv",
+        "share_of_node_time_pct": 2.5310039536376845,
+        "us_per_event": 5.26640625
+      },
+      "Transpose": {
+        "calls": 5120,
+        "total_us": 13166.0,
+        "operator": "Transpose",
+        "share_of_node_time_pct": 2.471680615160492,
+        "us_per_event": 5.14296875
+      },
+      "Gather": {
+        "calls": 2560,
+        "total_us": 10824.0,
+        "operator": "Gather",
+        "share_of_node_time_pct": 2.0320120749276294,
+        "us_per_event": 4.228125
+      },
+      "Squeeze": {
+        "calls": 5120,
+        "total_us": 10810.0,
+        "operator": "Squeeze",
+        "share_of_node_time_pct": 2.0293838257545893,
+        "us_per_event": 4.22265625
+      },
+      "MaxPool": {
+        "calls": 2560,
+        "total_us": 5511.0,
+        "operator": "MaxPool",
+        "share_of_node_time_pct": 1.0345915137588844,
+        "us_per_event": 2.152734375
+      }
+    },
+    "nodes": {
+      "/network/lstm/LSTM_kernel_time": {
+        "calls": 2560,
+        "total_us": 31998.0,
+        "operator": "LSTM",
+        "share_of_node_time_pct": 6.007051217067099,
+        "us_per_event": 12.49921875
+      },
+      "/network/encoders.0/spatial.0/Conv_kernel_time": {
+        "calls": 2560,
+        "total_us": 13482.0,
+        "operator": "FusedConv",
+        "share_of_node_time_pct": 2.5310039536376845,
+        "us_per_event": 5.26640625
+      },
+      "/network/Slice_kernel_time": {
+        "calls": 2560,
+        "total_us": 13247.0,
+        "operator": "Slice",
+        "share_of_node_time_pct": 2.4868869139473673,
+        "us_per_event": 5.174609375
+      },
+      "/network/Gather_kernel_time": {
+        "calls": 2560,
+        "total_us": 10824.0,
+        "operator": "Gather",
+        "share_of_node_time_pct": 2.0320120749276294,
+        "us_per_event": 4.228125
+      },
+      "/network/encoders.0/temporal.0/activation/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 10769.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 2.0216868103192573,
+        "us_per_event": 4.206640625
+      },
+      "/network/long_conv/activation/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 10676.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 2.004227726526919,
+        "us_per_event": 4.1703125
+      },
+      "/network/encoders.0/temporal.1/Slice_kernel_time": {
+        "calls": 2560,
+        "total_us": 10353.0,
+        "operator": "Slice",
+        "share_of_node_time_pct": 1.9435902634632063,
+        "us_per_event": 4.044140625
+      },
+      "/network/activation_1/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 10201.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.9150549867273416,
+        "us_per_event": 3.984765625
+      },
+      "/network/Concat_1_kernel_time": {
+        "calls": 2560,
+        "total_us": 9893.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.857233504920458,
+        "us_per_event": 3.864453125
+      },
+      "/network/short_conv/Concat_kernel_time": {
+        "calls": 2560,
+        "total_us": 9808.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.8412762777984284,
+        "us_per_event": 3.83125
+      },
+      "/network/encoders.0/Concat_kernel_time": {
+        "calls": 2560,
+        "total_us": 9619.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.805794913962386,
+        "us_per_event": 3.757421875
+      },
+      "/network/encoders.0/activation_2/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 9047.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.698412162035316,
+        "us_per_event": 3.533984375
+      },
+      "/network/encoders.1/temporal.0/Concat_kernel_time": {
+        "calls": 2560,
+        "total_us": 8673.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.6282003626983859,
+        "us_per_event": 3.387890625
+      },
+      "ReorderInput_token_28_kernel_time": {
+        "calls": 2560,
+        "total_us": 8303.0,
+        "operator": "ReorderInput",
+        "share_of_node_time_pct": 1.55873949169661,
+        "us_per_event": 3.243359375
+      },
+      "ReorderOutput_token_67_kernel_time": {
+        "calls": 2560,
+        "total_us": 8245.0,
+        "operator": "ReorderOutput",
+        "share_of_node_time_pct": 1.547851030836872,
+        "us_per_event": 3.220703125
+      },
+      "/network/encoders.0/activation_1/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 8203.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.5399662833177516,
+        "us_per_event": 3.204296875
+      },
+      "/network/encoders.1/activation/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 8162.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.5322692678824197,
+        "us_per_event": 3.18828125
+      },
+      "ReorderInput_token_55_kernel_time": {
+        "calls": 2560,
+        "total_us": 8156.0,
+        "operator": "ReorderInput",
+        "share_of_node_time_pct": 1.531142875379688,
+        "us_per_event": 3.1859375
+      },
+      "ReorderInput_token_42_kernel_time": {
+        "calls": 2560,
+        "total_us": 8109.0,
+        "operator": "ReorderInput",
+        "share_of_node_time_pct": 1.5223194674416247,
+        "us_per_event": 3.167578125
+      },
+      "/network/short_conv/activation/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 8024.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.506362240319595,
+        "us_per_event": 3.134375
+      },
+      "/network/encoders.0/temporal.1/activation/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 8018.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.5052358478168637,
+        "us_per_event": 3.13203125
+      },
+      "/network/encoders.0/temporal.0/Concat_kernel_time": {
+        "calls": 2560,
+        "total_us": 7987.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.4994161532194175,
+        "us_per_event": 3.119921875
+      },
+      "/network/encoders.0/Split_kernel_time": {
+        "calls": 2560,
+        "total_us": 7973.0,
+        "operator": "Split",
+        "share_of_node_time_pct": 1.4967879040463774,
+        "us_per_event": 3.114453125
+      },
+      "/network/activation_2/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 7970.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.4962247077950115,
+        "us_per_event": 3.11328125
+      },
+      "/network/short_conv/Slice_kernel_time": {
+        "calls": 2560,
+        "total_us": 7967.0,
+        "operator": "Slice",
+        "share_of_node_time_pct": 1.4956615115436458,
+        "us_per_event": 3.112109375
+      },
+      "/network/encoders.0/temporal.1/Concat_kernel_time": {
+        "calls": 2560,
+        "total_us": 7954.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.4932209944543942,
+        "us_per_event": 3.10703125
+      },
+      "/network/encoders.0/temporal.0/Slice_kernel_time": {
+        "calls": 2560,
+        "total_us": 7915.0,
+        "operator": "Slice",
+        "share_of_node_time_pct": 1.4858994431866395,
+        "us_per_event": 3.091796875
+      },
+      "/network/Concat_2_kernel_time": {
+        "calls": 2560,
+        "total_us": 7905.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.4840221223487537,
+        "us_per_event": 3.087890625
+      },
+      "/network/lstm/Transpose_1_kernel_time": {
+        "calls": 2560,
+        "total_us": 7901.0,
+        "operator": "Transpose",
+        "share_of_node_time_pct": 1.4832711940135994,
+        "us_per_event": 3.086328125
+      },
+      "/network/long_conv/Slice_kernel_time": {
+        "calls": 2560,
+        "total_us": 7898.0,
+        "operator": "Slice",
+        "share_of_node_time_pct": 1.4827079977622335,
+        "us_per_event": 3.08515625
+      },
+      "/network/Split_kernel_time": {
+        "calls": 2560,
+        "total_us": 7895.0,
+        "operator": "Split",
+        "share_of_node_time_pct": 1.4821448015108678,
+        "us_per_event": 3.083984375
+      },
+      "/network/encoders.1/activation_1/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 7877.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.4787656240026732,
+        "us_per_event": 3.076953125
+      },
+      "/network/activation/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 7857.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.4750109823269015,
+        "us_per_event": 3.069140625
+      },
+      "/network/encoders.1/temporal.1/Slice_kernel_time": {
+        "calls": 2560,
+        "total_us": 7844.0,
+        "operator": "Slice",
+        "share_of_node_time_pct": 1.4725704652376501,
+        "us_per_event": 3.0640625
+      },
+      "/network/long_conv/Concat_kernel_time": {
+        "calls": 2560,
+        "total_us": 7823.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.4686280914780898,
+        "us_per_event": 3.055859375
+      },
+      "/network/encoders.1/temporal.0/activation/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 7699.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.4453493130883055,
+        "us_per_event": 3.007421875
+      },
+      "/network/encoders.1/temporal.1/activation/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 7564.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.4200054817768466,
+        "us_per_event": 2.9546875
+      },
+      "gemm_output_reshape_token_11_new_reshape_kernel_time": {
+        "calls": 2560,
+        "total_us": 7486.0,
+        "operator": "Reshape",
+        "share_of_node_time_pct": 1.405362379241337,
+        "us_per_event": 2.92421875
+      },
+      "/network/encoders.1/temporal.0/Slice_kernel_time": {
+        "calls": 2560,
+        "total_us": 7421.0,
+        "operator": "Slice",
+        "share_of_node_time_pct": 1.3931597937950793,
+        "us_per_event": 2.898828125
+      },
+      "ReorderInput_token_38_kernel_time": {
+        "calls": 2560,
+        "total_us": 7413.0,
+        "operator": "ReorderInput",
+        "share_of_node_time_pct": 1.3916579371247706,
+        "us_per_event": 2.895703125
+      },
+      "ReorderOutput_token_64_kernel_time": {
+        "calls": 2560,
+        "total_us": 7378.0,
+        "operator": "ReorderOutput",
+        "share_of_node_time_pct": 1.38508731419217,
+        "us_per_event": 2.88203125
+      },
+      "/network/encoders.1/activation_2/LeakyRelu_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 6620.0,
+        "operator": "Conv",
+        "share_of_node_time_pct": 1.2427863946804236,
+        "us_per_event": 2.5859375
+      },
+      "/network/encoders.0/projection.0/MatMul/MatMulAddFusion_kernel_time": {
+        "calls": 2560,
+        "total_us": 6356.0,
+        "operator": "Gemm",
+        "share_of_node_time_pct": 1.1932251245602377,
+        "us_per_event": 2.4828125
+      },
+      "/network/encoders.1/temporal.1/Concat_kernel_time": {
+        "calls": 2560,
+        "total_us": 5775.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.0841527838790705,
+        "us_per_event": 2.255859375
+      },
+      "/network/encoders.1/projection/MatMul/MatMulAddFusion_kernel_time": {
+        "calls": 2560,
+        "total_us": 5677.0,
+        "operator": "Gemm",
+        "share_of_node_time_pct": 1.0657550396677893,
+        "us_per_event": 2.217578125
+      },
+      "/network/Concat_kernel_time": {
+        "calls": 2560,
+        "total_us": 5570.0,
+        "operator": "Concat",
+        "share_of_node_time_pct": 1.045667706702411,
+        "us_per_event": 2.17578125
+      },
+      "/network/pool/MaxPool_output_0_nchwc_kernel_time": {
+        "calls": 2560,
+        "total_us": 5511.0,
+        "operator": "MaxPool",
+        "share_of_node_time_pct": 1.0345915137588844,
+        "us_per_event": 2.152734375
+      },
+      "gemm_input_reshape_token_2_kernel_time": {
+        "calls": 2560,
+        "total_us": 5507.0,
+        "operator": "Reshape",
+        "share_of_node_time_pct": 1.03384058542373,
+        "us_per_event": 2.151171875
+      },
+      "/network/lstm/Squeeze_kernel_time": {
+        "calls": 2560,
+        "total_us": 5497.0,
+        "operator": "Squeeze",
+        "share_of_node_time_pct": 1.0319632645858443,
+        "us_per_event": 2.147265625
+      },
+      "/network/head/MatMul/MatMulAddFusion_kernel_time": {
+        "calls": 2560,
+        "total_us": 5485.0,
+        "operator": "Gemm",
+        "share_of_node_time_pct": 1.0297104795803813,
+        "us_per_event": 2.142578125
+      },
+      "/network/encoders.0/projection.1/MatMul/MatMulAddFusion_kernel_time": {
+        "calls": 2560,
+        "total_us": 5438.0,
+        "operator": "Gemm",
+        "share_of_node_time_pct": 1.0208870716423177,
+        "us_per_event": 2.12421875
+      },
+      "ReorderOutput_token_63_kernel_time": {
+        "calls": 2560,
+        "total_us": 5413.0,
+        "operator": "ReorderOutput",
+        "share_of_node_time_pct": 1.0161937695476033,
+        "us_per_event": 2.114453125
+      },
+      "ReorderOutput_token_69_kernel_time": {
+        "calls": 2560,
+        "total_us": 5411.0,
+        "operator": "ReorderOutput",
+        "share_of_node_time_pct": 1.015818305380026,
+        "us_per_event": 2.113671875
+      },
+      "ReorderInput_token_24_kernel_time": {
+        "calls": 2560,
+        "total_us": 5378.0,
+        "operator": "ReorderInput",
+        "share_of_node_time_pct": 1.0096231466150027,
+        "us_per_event": 2.10078125
+      },
+      "ReorderOutput_kernel_time": {
+        "calls": 2560,
+        "total_us": 5352.0,
+        "operator": "ReorderOutput",
+        "share_of_node_time_pct": 1.0047421124364997,
+        "us_per_event": 2.090625
+      },
+      "gemm_input_reshape_token_8_kernel_time": {
+        "calls": 2560,
+        "total_us": 5346.0,
+        "operator": "Reshape",
+        "share_of_node_time_pct": 1.003615719933768,
+        "us_per_event": 2.08828125
+      },
+      "ReorderOutput_token_65_kernel_time": {
+        "calls": 2560,
+        "total_us": 5337.0,
+        "operator": "ReorderOutput",
+        "share_of_node_time_pct": 1.0019261311796708,
+        "us_per_event": 2.084765625
+      },
+      "gemm_input_reshape_kernel_time": {
+        "calls": 2560,
+        "total_us": 5328.0,
+        "operator": "Reshape",
+        "share_of_node_time_pct": 1.0002365424255737,
+        "us_per_event": 2.08125
+      },
+      "ReorderInput_token_58_kernel_time": {
+        "calls": 2560,
+        "total_us": 5328.0,
+        "operator": "ReorderInput",
+        "share_of_node_time_pct": 1.0002365424255737,
+        "us_per_event": 2.08125
+      },
+      "gemm_output_reshape_new_reshape_kernel_time": {
+        "calls": 2560,
+        "total_us": 5318.0,
+        "operator": "Reshape",
+        "share_of_node_time_pct": 0.9983592215876878,
+        "us_per_event": 2.07734375
+      },
+      "ReorderOutput_token_66_kernel_time": {
+        "calls": 2560,
+        "total_us": 5317.0,
+        "operator": "ReorderOutput",
+        "share_of_node_time_pct": 0.9981714895038992,
+        "us_per_event": 2.076953125
+      },
+      "ReorderInput_kernel_time": {
+        "calls": 2560,
+        "total_us": 5313.0,
+        "operator": "ReorderInput",
+        "share_of_node_time_pct": 0.9974205611687449,
+        "us_per_event": 2.075390625
+      },
+      "/network/Squeeze_kernel_time": {
+        "calls": 2560,
+        "total_us": 5313.0,
+        "operator": "Squeeze",
+        "share_of_node_time_pct": 0.9974205611687449,
+        "us_per_event": 2.075390625
+      },
+      "gemm_input_reshape_token_14_kernel_time": {
+        "calls": 2560,
+        "total_us": 5312.0,
+        "operator": "Reshape",
+        "share_of_node_time_pct": 0.9972328290849563,
+        "us_per_event": 2.075
+      },
+      "gemm_output_reshape_token_5_new_reshape_kernel_time": {
+        "calls": 2560,
+        "total_us": 5282.0,
+        "operator": "Reshape",
+        "share_of_node_time_pct": 0.9916008665712988,
+        "us_per_event": 2.06328125
+      },
+      "/network/lstm/Transpose_kernel_time": {
+        "calls": 2560,
+        "total_us": 5265.0,
+        "operator": "Transpose",
+        "share_of_node_time_pct": 0.9884094211468929,
+        "us_per_event": 2.056640625
+      },
+      "ReorderInput_token_49_kernel_time": {
+        "calls": 2560,
+        "total_us": 5252.0,
+        "operator": "ReorderInput",
+        "share_of_node_time_pct": 0.9859689040576413,
+        "us_per_event": 2.0515625
+      },
+      "ReorderOutput_token_68_kernel_time": {
+        "calls": 2560,
+        "total_us": 5233.0,
+        "operator": "ReorderOutput",
+        "share_of_node_time_pct": 0.9824019944656581,
+        "us_per_event": 2.044140625
+      },
+      "gemm_output_reshape_token_17_kernel_time": {
+        "calls": 2560,
+        "total_us": 5203.0,
+        "operator": "Reshape",
+        "share_of_node_time_pct": 0.9767700319520006,
+        "us_per_event": 2.032421875
+      }
+    },
+    "output_bit_identical": true
+  },
+  "all_predictions_bit_identical": true,
+  "limitations": [
+    "Local Ryzen 5 5600H, not competition EPYC; Python 3.14, not submission Python 3.11",
+    "Real inputs, fixed synthetic-trained weights; no quality evaluation",
+    "Native node durations include profiling overhead; not ordinary inference latency",
+    "cProfile durations include profiler overhead; not ordinary inference latency",
+    "TimedSession adds timer/counter overhead; paired ordinary runs quantify disturbance"
+  ]
+}

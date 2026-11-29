@@ -1,0 +1,41 @@
+data:
+  train: data/train.parquet
+  valid: data/valid.parquet
+  valid_mask: data/valid_mask.parquet
+  split: valid
+  scoring_policy: official
+  max_sequences: null
+  feature_columns: null
+training:
+  rounds: 300
+  learning_rate: 0.05099941750366501
+  device: cuda
+  seed: 42
+  threads: 4
+  max_train_batches: 2048
+  rows_per_batch: 1024
+  early_stopping_rounds: null
+  validation_sample_batches: 32
+  validation_sample_seed: 42
+  log_every_rounds: 10
+project_root: /home/andrey/Documents/wunder-connectome
+outputs:
+  checkpoints: /home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/checkpoints
+  artifact: /home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/artifact
+  report: /home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/validation.json
+  submission: /home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/submission.zip
+model:
+  input_size: 112
+  output_size: 2
+  _target_: hft.models.boosting.XGBoostModel
+  max_depth: 6
+  min_child_weight: 1.0
+  subsample: 0.8
+  colsample_bytree: 0.8
+  reg_lambda: 1.0
+  reg_alpha: 0.0
+  gamma: 0.0
+  feature_recipe: micro4-b-v1
+  feature_calibration:
+    max_train_batches: 64
+    rows_per_batch: 256

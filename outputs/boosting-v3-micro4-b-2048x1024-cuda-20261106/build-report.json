@@ -1,0 +1,11 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106/submission.zip",
+  "size_bytes": 287297,
+  "isolated_check": true,
+  "max_absolute_error": 1.4901161193847656e-06,
+  "probe_steps": 80000,
+  "probe_steps_per_second": 4502.569699600233,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false
+}

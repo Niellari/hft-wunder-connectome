@@ -1,0 +1,713 @@
+FFFFFFFFFFFFFFFFFF                                                       [100%]
+=================================== FAILURES ===================================
+____ test_invalid_fast_head_configuration_is_rejected[changes0-small_model] ____
+
+factory = <function small_model at 0x7f8b32d9d760>
+changes = {'use_fast_head': 1}
+
+    @pytest.mark.parametrize("factory", [small_model, small_network])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"use_fast_head": 1},
+            {"use_fast_head": "true"},
+            {"fast_head_hidden_size": 0},
+            {"fast_head_hidden_size": True},
+        ],
+    )
+    def test_invalid_fast_head_configuration_is_rejected(factory, changes):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError):
+>           factory(**changes)
+
+tests/test_deeplob_v6.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': 1}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:18: TypeError
+___ test_invalid_fast_head_configuration_is_rejected[changes0-small_network] ___
+
+factory = <function small_network at 0x7f8b32c1e840>
+changes = {'use_fast_head': 1}
+
+    @pytest.mark.parametrize("factory", [small_model, small_network])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"use_fast_head": 1},
+            {"use_fast_head": "true"},
+            {"fast_head_hidden_size": 0},
+            {"fast_head_hidden_size": True},
+        ],
+    )
+    def test_invalid_fast_head_configuration_is_rejected(factory, changes):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError):
+>           factory(**changes)
+
+tests/test_deeplob_v6.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': 1}
+
+    def small_network(**overrides):
+        from hft.models.deeplob import DeepLOBNetwork
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBNetwork(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBNetwork.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:31: TypeError
+____ test_invalid_fast_head_configuration_is_rejected[changes1-small_model] ____
+
+factory = <function small_model at 0x7f8b32d9d760>
+changes = {'use_fast_head': 'true'}
+
+    @pytest.mark.parametrize("factory", [small_model, small_network])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"use_fast_head": 1},
+            {"use_fast_head": "true"},
+            {"fast_head_hidden_size": 0},
+            {"fast_head_hidden_size": True},
+        ],
+    )
+    def test_invalid_fast_head_configuration_is_rejected(factory, changes):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError):
+>           factory(**changes)
+
+tests/test_deeplob_v6.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': 'true'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:18: TypeError
+___ test_invalid_fast_head_configuration_is_rejected[changes1-small_network] ___
+
+factory = <function small_network at 0x7f8b32c1e840>
+changes = {'use_fast_head': 'true'}
+
+    @pytest.mark.parametrize("factory", [small_model, small_network])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"use_fast_head": 1},
+            {"use_fast_head": "true"},
+            {"fast_head_hidden_size": 0},
+            {"fast_head_hidden_size": True},
+        ],
+    )
+    def test_invalid_fast_head_configuration_is_rejected(factory, changes):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError):
+>           factory(**changes)
+
+tests/test_deeplob_v6.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': 'true'}
+
+    def small_network(**overrides):
+        from hft.models.deeplob import DeepLOBNetwork
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBNetwork(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBNetwork.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:31: TypeError
+____ test_invalid_fast_head_configuration_is_rejected[changes2-small_model] ____
+
+factory = <function small_model at 0x7f8b32d9d760>
+changes = {'fast_head_hidden_size': 0}
+
+    @pytest.mark.parametrize("factory", [small_model, small_network])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"use_fast_head": 1},
+            {"use_fast_head": "true"},
+            {"fast_head_hidden_size": 0},
+            {"fast_head_hidden_size": True},
+        ],
+    )
+    def test_invalid_fast_head_configuration_is_rejected(factory, changes):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError):
+>           factory(**changes)
+
+tests/test_deeplob_v6.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'fast_head_hidden_size': 0}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'fast_head_hidden_size'
+
+tests/test_deeplob.py:18: TypeError
+___ test_invalid_fast_head_configuration_is_rejected[changes2-small_network] ___
+
+factory = <function small_network at 0x7f8b32c1e840>
+changes = {'fast_head_hidden_size': 0}
+
+    @pytest.mark.parametrize("factory", [small_model, small_network])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"use_fast_head": 1},
+            {"use_fast_head": "true"},
+            {"fast_head_hidden_size": 0},
+            {"fast_head_hidden_size": True},
+        ],
+    )
+    def test_invalid_fast_head_configuration_is_rejected(factory, changes):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError):
+>           factory(**changes)
+
+tests/test_deeplob_v6.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'fast_head_hidden_size': 0}
+
+    def small_network(**overrides):
+        from hft.models.deeplob import DeepLOBNetwork
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBNetwork(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBNetwork.__init__() got an unexpected keyword argument 'fast_head_hidden_size'
+
+tests/test_deeplob.py:31: TypeError
+____ test_invalid_fast_head_configuration_is_rejected[changes3-small_model] ____
+
+factory = <function small_model at 0x7f8b32d9d760>
+changes = {'fast_head_hidden_size': True}
+
+    @pytest.mark.parametrize("factory", [small_model, small_network])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"use_fast_head": 1},
+            {"use_fast_head": "true"},
+            {"fast_head_hidden_size": 0},
+            {"fast_head_hidden_size": True},
+        ],
+    )
+    def test_invalid_fast_head_configuration_is_rejected(factory, changes):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError):
+>           factory(**changes)
+
+tests/test_deeplob_v6.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'fast_head_hidden_size': True}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'fast_head_hidden_size'
+
+tests/test_deeplob.py:18: TypeError
+___ test_invalid_fast_head_configuration_is_rejected[changes3-small_network] ___
+
+factory = <function small_network at 0x7f8b32c1e840>
+changes = {'fast_head_hidden_size': True}
+
+    @pytest.mark.parametrize("factory", [small_model, small_network])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"use_fast_head": 1},
+            {"use_fast_head": "true"},
+            {"fast_head_hidden_size": 0},
+            {"fast_head_hidden_size": True},
+        ],
+    )
+    def test_invalid_fast_head_configuration_is_rejected(factory, changes):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError):
+>           factory(**changes)
+
+tests/test_deeplob_v6.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'fast_head_hidden_size': True}
+
+    def small_network(**overrides):
+        from hft.models.deeplob import DeepLOBNetwork
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBNetwork(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBNetwork.__init__() got an unexpected keyword argument 'fast_head_hidden_size'
+
+tests/test_deeplob.py:31: TypeError
+_ test_zero_fast_head_preserves_legacy_prediction_after_creation_or_reset[False] _
+
+reset = False
+
+    @pytest.mark.parametrize("reset", [False, True])
+    def test_zero_fast_head_preserves_legacy_prediction_after_creation_or_reset(reset):
+        # Arrange
+        torch.manual_seed(17)
+        legacy = small_model()
+        torch.manual_seed(17)
+>       residual = small_model(use_fast_head=True, fast_head_hidden_size=5)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': True, 'fast_head_hidden_size': 5}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:18: TypeError
+_ test_zero_fast_head_preserves_legacy_prediction_after_creation_or_reset[True] _
+
+reset = True
+
+    @pytest.mark.parametrize("reset", [False, True])
+    def test_zero_fast_head_preserves_legacy_prediction_after_creation_or_reset(reset):
+        # Arrange
+        torch.manual_seed(17)
+        legacy = small_model()
+        torch.manual_seed(17)
+>       residual = small_model(use_fast_head=True, fast_head_hidden_size=5)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': True, 'fast_head_hidden_size': 5}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:18: TypeError
+___________ test_fast_branch_changes_prediction_without_lstm_readout ___________
+
+    def test_fast_branch_changes_prediction_without_lstm_readout():
+        # Arrange
+>       network = small_network(use_fast_head=True)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:56: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': True}
+
+    def small_network(**overrides):
+        from hft.models.deeplob import DeepLOBNetwork
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBNetwork(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBNetwork.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:31: TypeError
+____________ test_fast_branch_receives_same_representation_as_lstm _____________
+
+    def test_fast_branch_receives_same_representation_as_lstm():
+        # Arrange
+>       network = small_network(use_fast_head=True)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:72: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': True}
+
+    def small_network(**overrides):
+        from hft.models.deeplob import DeepLOBNetwork
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBNetwork(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBNetwork.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:31: TypeError
+___________________ test_fast_head_receives_gradients[False] ___________________
+
+zero_output = False
+
+    @pytest.mark.parametrize("zero_output", [False, True])
+    def test_fast_head_receives_gradients(zero_output):
+        # Arrange
+>       network = small_network(use_fast_head=True)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:90: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': True}
+
+    def small_network(**overrides):
+        from hft.models.deeplob import DeepLOBNetwork
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBNetwork(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBNetwork.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:31: TypeError
+___________________ test_fast_head_receives_gradients[True] ____________________
+
+zero_output = True
+
+    @pytest.mark.parametrize("zero_output", [False, True])
+    def test_fast_head_receives_gradients(zero_output):
+        # Arrange
+>       network = small_network(use_fast_head=True)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:90: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': True}
+
+    def small_network(**overrides):
+        from hft.models.deeplob import DeepLOBNetwork
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBNetwork(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBNetwork.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:31: TypeError
+_____________ test_nonzero_fast_head_is_causal_and_chunk_invariant _____________
+
+    def test_nonzero_fast_head_is_causal_and_chunk_invariant():
+        # Arrange
+>       network = small_network(use_fast_head=True).eval()
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:109: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': True}
+
+    def small_network(**overrides):
+        from hft.models.deeplob import DeepLOBNetwork
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBNetwork(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBNetwork.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:31: TypeError
+_____________ test_v6_inherits_v5_features_and_builds_fast_readout _____________
+
+    def test_v6_inherits_v5_features_and_builds_fast_readout():
+        # Arrange
+>       cfg = preset('v6')
+              ^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:142: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_deeplob_features.py:17: in preset
+    return compose(
+.venv/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+.venv/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+.venv/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+.venv/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:253: in _load_configuration_impl
+    defaults_list = create_defaults_list(
+.venv/lib/python3.11/site-packages/hydra/_internal/defaults_list.py:745: in create_defaults_list
+    defaults, tree = _create_defaults_list(
+.venv/lib/python3.11/site-packages/hydra/_internal/defaults_list.py:715: in _create_defaults_list
+    defaults_tree = _create_defaults_tree(
+.venv/lib/python3.11/site-packages/hydra/_internal/defaults_list.py:356: in _create_defaults_tree
+    ret = _create_defaults_tree_impl(
+.venv/lib/python3.11/site-packages/hydra/_internal/defaults_list.py:457: in _create_defaults_tree_impl
+    return _expand_virtual_root(repo, root, overrides, skip_missing)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.11/site-packages/hydra/_internal/defaults_list.py:280: in _expand_virtual_root
+    subtree = _create_defaults_tree_impl(
+.venv/lib/python3.11/site-packages/hydra/_internal/defaults_list.py:573: in _create_defaults_tree_impl
+    add_child(children, new_root)
+.venv/lib/python3.11/site-packages/hydra/_internal/defaults_list.py:520: in add_child
+    subtree_ = _create_defaults_tree_impl(
+.venv/lib/python3.11/site-packages/hydra/_internal/defaults_list.py:488: in _create_defaults_tree_impl
+    config_not_found_error(repo=repo, tree=root)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+repo = <hydra._internal.config_repository.CachingConfigRepository object at 0x7f8b332b5f10>
+tree = DefaultsTreeNode(node=GroupDefault(group="models/deeplob",value="v6",package="model"), children=None)
+
+    def config_not_found_error(repo: IConfigRepository, tree: DefaultsTreeNode) -> None:
+        element = tree.node
+        options = None
+        group = None
+        if isinstance(element, GroupDefault):
+            group = element.get_group_path()
+            options = repo.get_group_options(group, ObjectType.CONFIG)
+    
+        if element.primary:
+            msg = dedent(
+                f"""\
+            Cannot find primary config '{element.get_config_path()}'. Check that it's in your config search path.
+            """
+            )
+        else:
+            parent = tree.parent.node if tree.parent is not None else None
+            if isinstance(element, GroupDefault):
+                msg = f"Could not find '{element.get_config_path()}'\n"
+                if options is not None and len(options) > 0:
+                    opt_list = "\n".join(["\t" + x for x in options])
+                    msg = f"{msg}\nAvailable options in '{group}':\n" + opt_list
+            else:
+                msg = dedent(
+                    f"""\
+                Could not load '{element.get_config_path()}'.
+                """
+                )
+    
+            if parent is not None:
+                msg = f"In '{parent.get_config_path()}': {msg}"
+    
+        descs = []
+        for src in repo.get_sources():
+            descs.append(f"\t{repr(src)}")
+        lines = "\n".join(descs)
+        msg += "\nConfig search path:" + f"\n{lines}"
+    
+>       raise MissingConfigException(
+            missing_cfg_file=element.get_config_path(),
+            message=msg,
+            options=options,
+        )
+E       hydra.errors.MissingConfigException: In 'workflow': Could not find 'models/deeplob/v6'
+E       
+E       Available options in 'models/deeplob':
+E       	base
+E       	v1
+E       	v2
+E       	v3
+E       	v4
+E       	v5
+E       Config search path:
+E       	provider=hydra, path=pkg://hydra.conf
+E       	provider=main, path=file:///home/andrey/Documents/wunder-connectome/src/hft/configs
+E       	provider=schema, path=structured://
+
+.venv/lib/python3.11/site-packages/hydra/_internal/defaults_list.py:799: MissingConfigException
+_________ test_nonzero_fast_readout_survives_artifact_roundtrip[False] _________
+
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-0/test_nonzero_fast_readout_surv0')
+enabled = False
+
+    @pytest.mark.parametrize('enabled', [False, True])
+    def test_nonzero_fast_readout_survives_artifact_roundtrip(tmp_path, enabled):
+        # Arrange
+        from hft.models import load_model
+    
+>       model = small_model(use_fast_head=enabled, fast_head_hidden_size=5)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:161: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': False, 'fast_head_hidden_size': 5}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:18: TypeError
+_________ test_nonzero_fast_readout_survives_artifact_roundtrip[True] __________
+
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-0/test_nonzero_fast_readout_surv1')
+enabled = True
+
+    @pytest.mark.parametrize('enabled', [False, True])
+    def test_nonzero_fast_readout_survives_artifact_roundtrip(tmp_path, enabled):
+        # Arrange
+        from hft.models import load_model
+    
+>       model = small_model(use_fast_head=enabled, fast_head_hidden_size=5)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_v6.py:161: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'use_fast_head': True, 'fast_head_hidden_size': 5}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'use_fast_head'
+
+tests/test_deeplob.py:18: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_deeplob_v6.py::test_invalid_fast_head_configuration_is_rejected[changes0-small_model]
+FAILED tests/test_deeplob_v6.py::test_invalid_fast_head_configuration_is_rejected[changes0-small_network]
+FAILED tests/test_deeplob_v6.py::test_invalid_fast_head_configuration_is_rejected[changes1-small_model]
+FAILED tests/test_deeplob_v6.py::test_invalid_fast_head_configuration_is_rejected[changes1-small_network]
+FAILED tests/test_deeplob_v6.py::test_invalid_fast_head_configuration_is_rejected[changes2-small_model]
+FAILED tests/test_deeplob_v6.py::test_invalid_fast_head_configuration_is_rejected[changes2-small_network]
+FAILED tests/test_deeplob_v6.py::test_invalid_fast_head_configuration_is_rejected[changes3-small_model]
+FAILED tests/test_deeplob_v6.py::test_invalid_fast_head_configuration_is_rejected[changes3-small_network]
+FAILED tests/test_deeplob_v6.py::test_zero_fast_head_preserves_legacy_prediction_after_creation_or_reset[False]
+FAILED tests/test_deeplob_v6.py::test_zero_fast_head_preserves_legacy_prediction_after_creation_or_reset[True]
+FAILED tests/test_deeplob_v6.py::test_fast_branch_changes_prediction_without_lstm_readout
+FAILED tests/test_deeplob_v6.py::test_fast_branch_receives_same_representation_as_lstm
+FAILED tests/test_deeplob_v6.py::test_fast_head_receives_gradients[False] - T...
+FAILED tests/test_deeplob_v6.py::test_fast_head_receives_gradients[True] - Ty...
+FAILED tests/test_deeplob_v6.py::test_nonzero_fast_head_is_causal_and_chunk_invariant
+FAILED tests/test_deeplob_v6.py::test_v6_inherits_v5_features_and_builds_fast_readout
+FAILED tests/test_deeplob_v6.py::test_nonzero_fast_readout_survives_artifact_roundtrip[False]
+FAILED tests/test_deeplob_v6.py::test_nonzero_fast_readout_survives_artifact_roundtrip[True]
+18 failed in 1.65s

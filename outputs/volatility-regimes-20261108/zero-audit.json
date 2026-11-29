@@ -1,0 +1,37 @@
+{
+  "zero_scored_rows": 210118,
+  "fraction": 0.059552647995208985,
+  "batches": 1133,
+  "examples": [
+    {
+      "seq_ix": 751005,
+      "step": 6738,
+      "unchanged_events": 256,
+      "max_abs_delta": 0.0
+    },
+    {
+      "seq_ix": 1200028,
+      "step": 1723,
+      "unchanged_events": 256,
+      "max_abs_delta": 0.0
+    },
+    {
+      "seq_ix": 1892371,
+      "step": 9464,
+      "unchanged_events": 256,
+      "max_abs_delta": 0.0
+    },
+    {
+      "seq_ix": 2308749,
+      "step": 892,
+      "unchanged_events": 256,
+      "max_abs_delta": 0.0
+    },
+    {
+      "seq_ix": 6746551,
+      "step": 17846,
+      "unchanged_events": 256,
+      "max_abs_delta": 0.0
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+Downloading pillow (6.8MiB)
+Downloading matplotlib (9.4MiB)
+Downloading fonttools (5.2MiB)
+Downloading kiwisolver (1.4MiB)
+ Downloaded kiwisolver
+ Downloaded fonttools
+ Downloaded pillow
+ Downloaded matplotlib
+Installed 15 packages in 41ms
+{"phase": "score_cached_predictions", "current": 14, "total": 378, "elapsed_seconds": 2.6}
+{"phase": "score_cached_predictions", "current": 28, "total": 378, "elapsed_seconds": 4.9}
+{"phase": "score_cached_predictions", "current": 42, "total": 378, "elapsed_seconds": 7.2}
+{"phase": "score_cached_predictions", "current": 56, "total": 378, "elapsed_seconds": 9.5}
+{"phase": "score_cached_predictions", "current": 70, "total": 378, "elapsed_seconds": 11.8}
+{"phase": "score_cached_predictions", "current": 84, "total": 378, "elapsed_seconds": 14.0}
+{"phase": "score_cached_predictions", "current": 98, "total": 378, "elapsed_seconds": 16.3}
+{"phase": "score_cached_predictions", "current": 112, "total": 378, "elapsed_seconds": 18.5}
+{"phase": "score_cached_predictions", "current": 126, "total": 378, "elapsed_seconds": 20.8}
+{"phase": "completed", "current": 1, "total": 1, "elapsed_seconds": 21.9}

@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "source_commit": "3265122701903e2733d9b67f3c995ac90cc499d5",
+  "original_source_sha256": "679bcddced0066b26b1c76cb194d46eb8a1a22639e21c8ea82edf8ee2f73b7cc",
+  "seq_ix": 256678,
+  "rows": 20000,
+  "features": 192,
+  "exact_equal": true,
+  "max_absolute_error": 0.0,
+  "values_sha256": "0668270dc9a8040d535c2e598ef5a10e3ae988b8153d8f9192cfbd6981722ad2"
+}

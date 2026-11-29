@@ -1,0 +1,76 @@
+..............................F.                                         [100%]
+=================================== FAILURES ===================================
+_______________________ test_boosting_hydra_composition ________________________
+
+    def test_boosting_hydra_composition():
+        # Arrange
+        from hydra.utils import instantiate
+    
+        from hft.configuration import compose_notebook_config
+    
+        root = Path(__file__).parents[1]
+        # Act
+>       cfg = compose_notebook_config(
+            root / "src/hft/configs",
+            "workflow",
+            project_root=root,
+            overrides=["training=boosting", "~models/gru@model", "+models/boosting@model=v1"],
+        )
+
+tests/test_boosting.py:326: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/configuration.py:16: in compose_notebook_config
+    cfg = compose(config_name=config_name, overrides=overrides or [])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/config_loader_impl.py:253: in _load_configuration_impl
+    defaults_list = create_defaults_list(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:745: in create_defaults_list
+    defaults, tree = _create_defaults_list(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:715: in _create_defaults_list
+    defaults_tree = _create_defaults_tree(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:356: in _create_defaults_tree
+    ret = _create_defaults_tree_impl(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:457: in _create_defaults_tree_impl
+    return _expand_virtual_root(repo, root, overrides, skip_missing)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:280: in _expand_virtual_root
+    subtree = _create_defaults_tree_impl(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:573: in _create_defaults_tree_impl
+    add_child(children, new_root)
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:520: in add_child
+    subtree_ = _create_defaults_tree_impl(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:573: in _create_defaults_tree_impl
+    add_child(children, new_root)
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:520: in add_child
+    subtree_ = _create_defaults_tree_impl(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:472: in _create_defaults_tree_impl
+    overrides.set_known_choice(parent)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Overrides(override_choices={'training': 'boosting'}, override_metadata={'training': OverrideMetadata(external_override..._group={'models/boosting': {'models/boosting@model'}}, deletions={'models/gru@model': Deletion(name=None, used=False)})
+default = GroupDefault(group="/models/boosting",value="base",package="")
+
+    def set_known_choice(self, default: InputDefault) -> None:
+        if isinstance(default, GroupDefault):
+            key = default.get_override_key()
+            if key not in self.known_choices:
+                self.known_choices[key] = default.get_name()
+            else:
+                prev = self.known_choices[key]
+                if default.get_name() != prev:
+>                   raise ConfigCompositionException(
+                        f"Multiple values for {key}."
+                        f" To override a value use 'override {key}: {prev}'"
+                    )
+E                   hydra.errors.ConfigCompositionException: Multiple values for models/boosting@model. To override a value use 'override models/boosting@model: v1'
+
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/defaults_list.py:185: ConfigCompositionException
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_boosting_hydra_composition - hydra.errors...
+1 failed, 31 passed in 13.82s

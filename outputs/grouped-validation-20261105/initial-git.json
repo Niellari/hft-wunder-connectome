@@ -1,0 +1,5 @@
+{
+  "branch": "AK_research",
+  "status": " M CHANGELOG.md\n M README.md\n M docs/model_workflows.md\n M model_registry/index.html\n M src/hft/configs/models/deeplob/base.yaml\n M src/hft/models/deeplob.py\n M src/hft/models/training.py\n M src/hft/scripts/workflows.py\n M tests/test_training.py\n?? docs/superpowers/plans/2026-11-05-deeplob-feature-compile.md\n?? docs/superpowers/plans/2026-11-05-deferred-reporting.md\n?? docs/superpowers/specs/2026-11-05-deeplob-feature-compile-design.md\n?? docs/superpowers/specs/2026-11-05-deferred-reporting-design.md\n?? model_registry/models/deeplob-v4-full-e1-cuda-20261105/\n?? tests/test_deeplob_compile.py\n",
+  "scope": "throwaway local spike only; hft sources/artifacts not edited"
+}

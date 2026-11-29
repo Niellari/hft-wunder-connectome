@@ -1,0 +1,1 @@
+XGBoost A-192: 2930 batches x 1024 rows = 3,000,320 training rows; 300 rounds, seed 42, original hyperparameters. Full official valid. Source snapshot is frozen for this run. Queue waits for existing DeepLOB v6 PID 23734; does not interrupt it. No full-dataset training or external-memory changes.

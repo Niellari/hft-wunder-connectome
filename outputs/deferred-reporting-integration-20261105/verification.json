@@ -1,0 +1,170 @@
+{
+  "status": "passed",
+  "branch": "AK_research",
+  "scope": "CUDA-only group-scoped recurrent training reporting; CPU path preserved",
+  "tests": {
+    "cpu_passed": 386,
+    "cpu_cuda_skipped": 25,
+    "cuda_selection_passed": 30,
+    "total_collected": 411,
+    "logs": [
+      "full-cpu-retry.log",
+      "cuda-compatible.log",
+      "training-cuda.log"
+    ],
+    "initial_cpu_run": "SIGTERM at 87%, no test failures; complete retry passed",
+    "red": "red.log: 2 expected failures before implementation",
+    "green": "green.log: 2 passes after implementation"
+  },
+  "exact_real_data_probes": {
+    "cpu-probe.json": {
+      "passed": true,
+      "variants": {
+        "original": {
+          "steps": 79,
+          "exact_step_gradients_weights_adamw": true,
+          "exact_predictions": true,
+          "exact_statistics": true,
+          "prediction_max_abs": 0.0
+        },
+        "integrated": {
+          "steps": 79,
+          "exact_step_gradients_weights_adamw": true,
+          "exact_predictions": true,
+          "exact_statistics": true,
+          "prediction_max_abs": 0.0
+        }
+      },
+      "real_batch_ids": [
+        101260699
+      ]
+    },
+    "cuda-probe.json": {
+      "passed": true,
+      "variants": {
+        "original": {
+          "steps": 79,
+          "exact_step_gradients_weights_adamw": true,
+          "exact_predictions": true,
+          "exact_statistics": true,
+          "prediction_max_abs": 0.0
+        },
+        "integrated": {
+          "steps": 79,
+          "exact_step_gradients_weights_adamw": true,
+          "exact_predictions": true,
+          "exact_statistics": true,
+          "prediction_max_abs": 0.0
+        }
+      },
+      "real_batch_ids": [
+        101260699,
+        146689610,
+        156583272,
+        189333543,
+        196030370,
+        203434860,
+        209339311,
+        283837133,
+        341837708,
+        364213443,
+        404589979,
+        432348709,
+        444174185,
+        499300779,
+        601562078,
+        766491205,
+        787590442,
+        795653476,
+        800544116,
+        872650220,
+        932651494,
+        943236089,
+        956123811,
+        963686572,
+        971312012,
+        973634599,
+        1015267374,
+        1083399911,
+        1085360462,
+        1111590839,
+        1141999271,
+        1186232439
+      ]
+    },
+    "gru/cuda-probe.json": {
+      "passed": true,
+      "variants": {
+        "original": {
+          "steps": 79,
+          "exact_step_gradients_weights_adamw": true,
+          "exact_predictions": true,
+          "exact_statistics": true,
+          "prediction_max_abs": 0.0
+        },
+        "integrated": {
+          "steps": 79,
+          "exact_step_gradients_weights_adamw": true,
+          "exact_predictions": true,
+          "exact_statistics": true,
+          "prediction_max_abs": 0.0
+        }
+      },
+      "real_batch_ids": [
+        101260699,
+        146689610,
+        156583272,
+        189333543,
+        196030370,
+        203434860,
+        209339311,
+        283837133,
+        341837708,
+        364213443,
+        404589979,
+        432348709,
+        444174185,
+        499300779,
+        601562078,
+        766491205,
+        787590442,
+        795653476,
+        800544116,
+        872650220,
+        932651494,
+        943236089,
+        956123811,
+        963686572,
+        971312012,
+        973634599,
+        1015267374,
+        1083399911,
+        1085360462,
+        1111590839,
+        1141999271,
+        1186232439
+      ]
+    }
+  },
+  "timing": {
+    "events_per_pass": 1280000,
+    "repeats": 3,
+    "baseline_median_seconds": 4.251636455999687,
+    "integrated_median_seconds": 4.200677039996663,
+    "reduction_percent": 1.1985835696538307,
+    "scope": "paired full helper incl final flush; excludes data load, compile/warmup, outer metrics/validation/checkpoint"
+  },
+  "memory": {
+    "measurement_scope": "Two variant owners resident; benchmark.json memory_scope label inherited from original four-variant protocol",
+    "prediction_buffer_mib": 4.8828125,
+    "observed_peak_allocated_delta_mib": 6.19140625,
+    "peak_reserved_mib": {
+      "original": 298.0,
+      "integrated": 298.0
+    }
+  },
+  "review": "review.md: no Critical/Important; GRU proof gap closed by separate exact probe",
+  "source_hashes_verified": true,
+  "inference": "No inference/ONNX code changed; existing CUDA checkpoint/export tests passed",
+  "git": "Changes left uncommitted; existing unrelated changes preserved"
+}

@@ -1,0 +1,9 @@
+defaults:
+  - /models/deeplob/base@_here_
+  - _self_
+
+# Balanced: two late temporal layers, full auxiliary CNN, Inception64.
+early_temporal_layers: 0
+late_temporal_layers: 2
+auxiliary_encoder: cnn
+grouped_instruments: true

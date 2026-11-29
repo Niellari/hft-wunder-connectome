@@ -1,0 +1,1000 @@
+diff --git a/src/hft/evaluation/evaluator.py b/src/hft/evaluation/evaluator.py
+index 679af2b..9669ac4 100644
+--- a/src/hft/evaluation/evaluator.py
++++ b/src/hft/evaluation/evaluator.py
+@@ -104,3 +104,84 @@ def evaluate_validation(
+     finally:
+         np.random.set_state(numpy_rng)
+         random.setstate(python_rng)
++
++
++def calibration_predictions(model, predictor, batch):
++    """Run one complete batch once, retaining raw predictions for both scores."""
++    model.validate_batch(batch)
++    if batch.targets is None or batch.is_scored is None:
++        raise ValueError("calibration requires targets and official is_scored mask")
++    predictor.reset()
++    predictions = np.empty((len(batch.steps), 2), np.float32)
++    for i, features in enumerate(batch.features):
++        predictions[i] = predictor.predict_step(features)
++    return predictions
++
++
++class CalibrationComparison:
++    """Raw and affine-calibrated official scores from one inference pass."""
++
++    _counts = ("blocks_seen", "selected_rows", "nonempty_blocks")
++    _arrays = ("weight", "mean_y", "mean_p", "m2_y", "m2_p", "cross")
++
++    def __init__(self):
++        self.raw, self.calibrated = GlobalAccumulator(), GlobalAccumulator()
++
++    def add(self, batch, raw, calibration):
++        from hft.models.gru import validate_affine_calibration
++
++        calibration = validate_affine_calibration(calibration)
++        mask = batch.need_prediction & batch.is_scored
++        adjusted = raw * np.asarray(calibration["a"], np.float32)
++        adjusted = adjusted + np.asarray(calibration["b"], np.float32)
++        self.raw.add(batch.targets, raw, mask)
++        self.calibrated.add(batch.targets, adjusted, mask)
++
++    def merge(self, other):
++        for name in ("raw", "calibrated"):
++            a, b = getattr(self, name), getattr(other, name)
++            total = a.weight + b.weight
++            ratio = np.divide(b.weight, total, out=np.zeros(2), where=total > 0)
++            correction = a.weight * ratio
++            dy, dp = b.mean_y - a.mean_y, b.mean_p - a.mean_p
++            a.m2_y += b.m2_y + dy * dy * correction
++            a.m2_p += b.m2_p + dp * dp * correction
++            a.cross += b.cross + dy * dp * correction
++            a.mean_y += dy * ratio
++            a.mean_p += dp * ratio
++            a.weight = total
++            for key in self._counts:
++                setattr(a, key, getattr(a, key) + getattr(b, key))
++
++    def to_dict(self):
++        return {
++            name: {
++                **{k: getattr(getattr(self, name), k) for k in self._counts},
++                **{k: getattr(getattr(self, name), k).tolist() for k in self._arrays},
++            }
++            for name in ("raw", "calibrated")
++        }
++
++    @classmethod
++    def from_dict(cls, value):
++        result = cls()
++        for name in ("raw", "calibrated"):
++            accumulator = getattr(result, name)
++            for key in cls._counts:
++                count = value[name][key]
++                if type(count) is not int or count < 0:
++                    raise ValueError("invalid comparison statistics count")
++                setattr(accumulator, key, count)
++            for key in cls._arrays:
++                array = np.asarray(value[name][key], np.float64)
++                if (
++                    array.shape != (2,)
++                    or not np.isfinite(array).all()
++                    or (key in ("weight", "m2_y", "m2_p") and (array < 0).any())
++                ):
++                    raise ValueError("invalid comparison statistics moments")
++                setattr(accumulator, key, array)
++        return result
++
++    def result(self):
++        return dict(raw=self.raw.result(), calibrated=self.calibrated.result())
+diff --git a/src/hft/models/artifacts.py b/src/hft/models/artifacts.py
+index a826fbf..70d38e7 100644
+--- a/src/hft/models/artifacts.py
++++ b/src/hft/models/artifacts.py
+@@ -44,7 +44,12 @@ def save_model(
+         ValueError: The model type, state or best weights are inconsistent.
+     """
+     from .boosting import XGBoostModel
++    from .gru import PretrainedGRUModel
+ 
++    if isinstance(model, PretrainedGRUModel):
++        if any(v is not None for v in (training_state, best_weights, resume_payload)):
++            raise ValueError("frozen ONNX does not accept checkpoint state")
++        return _save_pretrained_gru(model, path)
+     if isinstance(model, XGBoostModel):
+         if any(value is not None for value in (training_state, best_weights, resume_payload)):
+             raise ValueError("boosting does not accept PyTorch checkpoint state")
+@@ -112,6 +117,8 @@ def load_model(path: Path) -> BaseModel:
+     if not (path / "metadata.yaml").exists():
+         raise ValueError("unsupported artifact layout: metadata.yaml is required")
+     metadata = OmegaConf.to_container(OmegaConf.load(path / "metadata.yaml"), resolve=True)
++    if isinstance(metadata, dict) and metadata.get("format_version") == 7:
++        return _load_pretrained_gru(path, metadata)
+     if isinstance(metadata, dict) and (
+         metadata.get("kind") == "boosting" or metadata.get("format_version") == 5
+     ):
+@@ -518,9 +525,11 @@ def read_registry(root: Path) -> list[dict]:
+                     raise ValueError("submission family mismatch")
+                 if not any(s["submission_id"] == primary for s in registry["submissions"]):
+                     raise ValueError("primary submission is missing from registry")
+-            elif artifact_type in {"pytorch", "xgboost"}:
++            elif artifact_type in {"pytorch", "xgboost", "onnx"}:
+                 if (artifact_type == "xgboost") != (metadata.get("kind") == "boosting"):
+                     raise ValueError("registry artifact type does not match model kind")
++                if (artifact_type == "onnx") != (metadata.get("engine") == "onnxruntime"):
++                    raise ValueError("registry artifact type does not match engine")
+                 weights = _registry_file(path / _artifact_weights(metadata))
+                 weights_hash, weights_bytes = _registry_hash(weights), weights.stat().st_size
+             else:
+@@ -569,7 +578,7 @@ def read_registry(root: Path) -> list[dict]:
+                         raise ValueError("unknown submission ID")
+             if not evaluations:
+                 raise ValueError("registered models require an evaluation")
+-            if artifact_type in {"pytorch", "xgboost"}:
++            if artifact_type in {"pytorch", "xgboost", "onnx"}:
+                 loaded = load_model(path)
+                 if artifact_type == "pytorch" and not all(
+                     torch.isfinite(v).all() for v in loaded.network.state_dict().values()
+@@ -634,7 +643,13 @@ def register_model(
+         training_commit=training_commit,
+         weights_sha256=_registry_hash(source / weight_name),
+         weights_bytes=(source / weight_name).stat().st_size,
+-        artifact_type="xgboost" if metadata["kind"] == "boosting" else "pytorch",
++        artifact_type=(
++            "onnx"
++            if metadata.get("engine") == "onnxruntime"
++            else "xgboost"
++            if metadata["kind"] == "boosting"
++            else "pytorch"
++        ),
+         source_metadata_sha256=_registry_hash(source / "metadata.yaml"),
+         artifact_sha256=_registry_core_hash(metadata),
+         submissions=[],
+@@ -901,6 +916,22 @@ def _registry_submission_info(source: Path) -> dict:
+                     input="hidden", output="next_hidden", shape=[layers, 1, hidden], dtype="float32"
+                 )
+             ]
++        elif version == 7:
++            from .gru import pretrained_gru_states, validate_affine_calibration
++
++            kind = "gru"
++            specs = pretrained_gru_states()
++            if (
++                deployment.get("kind") != "gru"
++                or deployment.get("engine") != "onnxruntime"
++                or deployment.get("model_ref") != "models/gru/v3"
++                or width != 112
++                or deployment.get("feature_columns") != list(FEATURE_COLUMNS)
++                or deployment.get("states") != specs
++                or hashlib.sha256(model_bytes).hexdigest() != deployment.get("source_sha256")
++            ):
++                raise ValueError("invalid pretrained GRU deployment schema or checksum")
++            validate_affine_calibration(deployment.get("calibration"))
+         elif version in (5, 6) and deployment.get("kind") == "boosting":
+             from .boosting import (
+                 A192FeatureState,
+@@ -1145,6 +1176,14 @@ def _register_submission_model(
+ 
+ def _artifact_weights(metadata: dict) -> str:
+     """Resolve only known artifact layouts, never arbitrary metadata paths."""
++    if metadata.get("format_version") == 7:
++        if (
++            metadata.get("engine") != "onnxruntime"
++            or metadata.get("kind") != "gru"
++            or metadata.get("weights") != "weights.onnx"
++        ):
++            raise ValueError("invalid ONNX artifact layout")
++        return "weights.onnx"
+     if metadata.get("kind") == "boosting":
+         if (
+             metadata.get("format_version") not in (5, 6)
+@@ -1286,3 +1325,68 @@ def _load_boosting(path, metadata):
+     model.validation_report = deepcopy(metadata.get("validation"))
+     model.resolved_config = deepcopy(metadata["resolved_config"])
+     return model
++
++
++def _save_pretrained_gru(model, path):
++    import hashlib
++
++    from .gru import pretrained_gru_states, validate_affine_calibration
++
++    if hashlib.sha256(model.onnx_bytes).hexdigest() != model.source_sha256:
++        raise ValueError("ONNX source checksum mismatch")
++    path = Path(path).resolve()
++    if path.exists() and (not path.is_dir() or any(path.iterdir())):
++        raise FileExistsError(f"artifact already exists: {path}")
++    metadata = dict(
++        format_version=7,
++        kind="gru",
++        engine="onnxruntime",
++        model_ref=model.model_ref,
++        weights="weights.onnx",
++        source_sha256=model.source_sha256,
++        input_schema=dict(input_size=112, feature_columns=list(model.feature_columns)),
++        target_columns=list(TARGET_COLUMNS),
++        states=pretrained_gru_states(),
++        calibration=validate_affine_calibration(model.calibration),
++        provenance=model.provenance,
++        resolved_config=model.resolved_config,
++        history=[],
++    )
++    path.parent.mkdir(parents=True, exist_ok=True)
++    with tempfile.TemporaryDirectory(dir=path.parent) as staging:
++        temporary = Path(staging) / "artifact"
++        temporary.mkdir()
++        (temporary / "weights.onnx").write_bytes(model.onnx_bytes)
++        OmegaConf.save(OmegaConf.create(metadata), temporary / "metadata.yaml")
++        _load_pretrained_gru(temporary, metadata)
++        if path.exists():
++            path.rmdir()
++        temporary.rename(path)
++
++
++def _load_pretrained_gru(path, metadata):
++    from hft.utils import FEATURE_COLUMNS
++
++    from .gru import PretrainedGRUModel, pretrained_gru_states, validate_affine_calibration
++
++    if (
++        type(metadata.get("format_version")) is not int
++        or metadata["format_version"] != 7
++        or metadata.get("kind") != "gru"
++        or metadata.get("engine") != "onnxruntime"
++        or metadata.get("model_ref") != "models/gru/v3"
++        or metadata.get("weights") != "weights.onnx"
++        or metadata.get("target_columns") != list(TARGET_COLUMNS)
++        or metadata.get("input_schema")
++        != dict(input_size=112, feature_columns=list(FEATURE_COLUMNS))
++        or metadata.get("states") != pretrained_gru_states()
++    ):
++        raise ValueError("invalid pretrained GRU artifact schema")
++    calibration = validate_affine_calibration(metadata.get("calibration"))
++    weights = _registry_file(Path(path) / "weights.onnx")
++    if _registry_hash(weights) != metadata.get("source_sha256"):
++        raise ValueError("ONNX source checksum mismatch")
++    model = PretrainedGRUModel(weights, calibration=calibration)
++    model.provenance = metadata.get("provenance", {})
++    model.resolved_config = metadata.get("resolved_config", {})
++    return model
+diff --git a/src/hft/models/gru.py b/src/hft/models/gru.py
+index c576906..2f1d263 100644
+--- a/src/hft/models/gru.py
++++ b/src/hft/models/gru.py
+@@ -10,7 +10,7 @@ from torch import nn
+ from hft.data.datasets import SequenceBatch
+ from hft.utils import FEATURE_COLUMNS
+ 
+-from .base import BasePredictor, PredictionBatch, PyTorchModel
++from .base import BaseModel, BasePredictor, PredictionBatch, PyTorchModel
+ from .training import _clip_grad_norm_float64_ as _clip_grad_norm_float64_
+ from .training import fit_recurrent_batch
+ 
+@@ -109,3 +109,178 @@ class GRUModel(PyTorchModel):
+             collect_predictions=collect_predictions,
+             epoch=epoch,
+         )
++
++
++def validate_affine_calibration(value):
++    """Validate and normalize the two stored float32 operations."""
++    if not isinstance(value, dict) or set(value) != {"a", "b"}:
++        raise ValueError("invalid calibration: expected a and b")
++    result = {}
++    for key in ("a", "b"):
++        values = value[key]
++        if (
++            not isinstance(values, list)
++            or len(values) != 2
++            or any(type(v) not in (int, float) for v in values)
++        ):
++            raise ValueError("invalid calibration coefficients")
++        with np.errstate(over="ignore"):
++            array = np.asarray(values, np.float32)
++        if not np.isfinite(array).all():
++            raise ValueError("nonfinite calibration coefficients")
++        result[key] = array.tolist()
++    return result
++
++
++def pretrained_gru_states():
++    return [
++        dict(input=f"hidden_{i}", output=f"next_hidden_{i}", shape=[1, 1, 128], dtype="float32")
++        for i in range(2)
++    ]
++
++
++class PretrainedGRUPredictor(BasePredictor):
++    """CPU ONNX streaming with disjoint input/output state banks."""
++
++    def __init__(self, model, *, raw=False):
++        import onnxruntime as ort
++
++        options = ort.SessionOptions()
++        options.intra_op_num_threads = options.inter_op_num_threads = 1
++        options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
++        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
++        self.session = ort.InferenceSession(
++            model.onnx_bytes, sess_options=options, providers=["CPUExecutionProvider"]
++        )
++        inputs = {n.name: n for n in self.session.get_inputs()}
++        outputs = {n.name: n for n in self.session.get_outputs()}
++        expected_inputs = {
++            "features": [1, 1, 112],
++            "hidden_0": [1, 1, 128],
++            "hidden_1": [1, 1, 128],
++        }
++        expected_outputs = {
++            "prediction": [1, 1, 2],
++            "next_hidden_0": [1, 1, 128],
++            "next_hidden_1": [1, 1, 128],
++        }
++        for actual, expected in ((inputs, expected_inputs), (outputs, expected_outputs)):
++            if set(actual) != set(expected) or any(
++                actual[k].shape != shape or actual[k].type != "tensor(float)"
++                for k, shape in expected.items()
++            ):
++                raise ValueError("invalid pretrained GRU ONNX interface")
++        calibration = validate_affine_calibration(model.calibration)
++        self.a, self.b = (np.asarray(calibration[k], np.float32) for k in ("a", "b"))
++        self.raw = raw
++        self.features = np.empty((1, 1, 112), np.float32)
++        self.prediction = np.empty((1, 1, 2), np.float32)
++        self._banks = [np.zeros((2, 1, 1, 128), np.float32) for _ in range(2)]
++        self._bindings, self._references = [], []
++        for source in range(2):
++            binding, refs = self.session.io_binding(), []
++            for name, array in [
++                ("features", self.features),
++                *[(f"hidden_{i}", self._banks[source][i]) for i in range(2)],
++            ]:
++                ref = ort.OrtValue.ortvalue_from_numpy(array)
++                binding.bind_ortvalue_input(name, ref)
++                refs.append(ref)
++            for name, array in [
++                ("prediction", self.prediction),
++                *[(f"next_hidden_{i}", self._banks[1 - source][i]) for i in range(2)],
++            ]:
++                ref = ort.OrtValue.ortvalue_from_numpy(array)
++                binding.bind_ortvalue_output(name, ref)
++                refs.append(ref)
++            self._bindings.append(binding)
++            self._references.append(refs)
++        self.reset()
++
++    @property
++    def states(self):
++        return self._banks[self._source]
++
++    def reset(self):
++        self._source = 0
++        self._banks[0].fill(0)
++
++    def predict_step(self, features):
++        features = np.asarray(features, np.float32)
++        if features.shape != (112,) or not np.isfinite(features).all():
++            raise ValueError("expected 112 finite features")
++        self.features[0, 0] = features
++        self.session.run_with_iobinding(self._bindings[self._source])
++        target = 1 - self._source
++        if not np.isfinite(self.prediction).all() or not np.isfinite(self._banks[target]).all():
++            raise ValueError("nonfinite GRU prediction or state")
++        value = self.prediction[0, 0].copy()
++        if not self.raw:
++            value = value * self.a
++            value = value + self.b
++            if not np.isfinite(value).all():
++                raise ValueError("nonfinite calibrated prediction")
++        self._source = target
++        return value
++
++
++class PretrainedGRUModel(BaseModel):
++    """Original baseline weights, frozen network and separate affine calibration."""
++
++    model_kind = "gru"
++    engine = "onnxruntime"
++    model_ref = "models/gru/v3"
++
++    def __init__(self, source, input_size=112, output_size=2, calibration=None):
++        import hashlib
++        from pathlib import Path
++
++        import onnx
++        from onnx import numpy_helper
++
++        if type(input_size) is not int or input_size != 112 or output_size != 2:
++            raise ValueError("pretrained baseline requires 112 inputs and two outputs")
++        self.onnx_bytes = Path(source).read_bytes()
++        self.source_sha256 = hashlib.sha256(self.onnx_bytes).hexdigest()
++        graph = onnx.load_model_from_string(self.onnx_bytes)
++        onnx.checker.check_model(graph)
++        if any(not np.isfinite(numpy_helper.to_array(t)).all() for t in graph.graph.initializer):
++            raise ValueError("nonfinite ONNX weights")
++        self.input_size = 112
++        self.feature_columns = tuple(FEATURE_COLUMNS)
++        self.calibration = validate_affine_calibration(
++            calibration if calibration is not None else dict(a=[1.0, 1.0], b=[0.0, 0.0])
++        )
++        self.provenance = dict(source_sha256=self.source_sha256)
++        self.resolved_config = {}
++        self.history = []
++        self.fitted = True
++        self.create_predictor()  # Validate the external interface before accepting the source.
++
++    def fit(self, train_data, *, val_data=None, training=None, checkpoint_dir=None):
++        raise ValueError("pretrained GRU is frozen; use the calibrate workflow")
++
++    def validate_batch(self, batch):
++        batch.validate()
++        if batch.features.shape[1] != 112 or (
++            batch.feature_columns is not None
++            and tuple(batch.feature_columns) != self.feature_columns
++        ):
++            raise ValueError("pretrained GRU requires the canonical feature schema")
++
++    def create_predictor(self, *, raw=False):
++        return PretrainedGRUPredictor(self, raw=raw)
++
++    def save(self, path):
++        from .artifacts import save_model
++
++        save_model(self, path)
++
++    @classmethod
++    def load(cls, path):
++        from .artifacts import load_model
++
++        model = load_model(path)
++        if not isinstance(model, cls):
++            raise ValueError("artifact is not a pretrained GRU")
++        return model
+diff --git a/src/hft/models/training.py b/src/hft/models/training.py
+index 40affb7..6c9b416 100644
+--- a/src/hft/models/training.py
++++ b/src/hft/models/training.py
+@@ -968,3 +968,80 @@ def fit(
+         model.fitted = False
+         raise
+     return model
++
++
++class AffineCalibrationStats:
++    """Mergeable float64 sufficient statistics for weighted affine least squares.
++
++    Labels are clipped to the official metric range; predictions remain raw.
++    Each target is weighted by the absolute clipped label independently.
++    """
++
++    def __init__(self):
++        self.moments = np.zeros((6, 2), np.float64)
++        self.selected_rows = 0
++
++    def add(self, targets, predictions, mask):
++        y, p, mask = np.asarray(targets), np.asarray(predictions), np.asarray(mask)
++        if (
++            y.ndim != 2
++            or y.shape[1] != 2
++            or p.shape != y.shape
++            or mask.shape != (len(y),)
++            or mask.dtype != np.bool_
++        ):
++            raise ValueError("expected two-target arrays and a boolean row mask")
++        y = np.clip(y[mask].astype(np.float64), -2, 2)
++        p = p[mask].astype(np.float64)
++        if not np.isfinite(y).all() or not np.isfinite(p).all():
++            raise ValueError("nonfinite calibration values")
++        w = np.abs(y)
++        self.moments += np.stack(
++            [
++                w.sum(0),
++                (w * p).sum(0),
++                (w * y).sum(0),
++                (w * p * p).sum(0),
++                (w * p * y).sum(0),
++                (w * y * y).sum(0),
++            ]
++        )
++        self.selected_rows += len(y)
++
++    def merge(self, other):
++        self.moments += other.moments
++        self.selected_rows += other.selected_rows
++
++    def to_dict(self):
++        return dict(moments=self.moments.tolist(), selected_rows=self.selected_rows)
++
++    @classmethod
++    def from_dict(cls, value):
++        result = cls()
++        result.moments = np.asarray(value["moments"], np.float64)
++        result.selected_rows = value["selected_rows"]
++        if (
++            result.moments.shape != (6, 2)
++            or not np.isfinite(result.moments).all()
++            or (result.moments[0] < 0).any()
++            or type(result.selected_rows) is not int
++            or result.selected_rows < 0
++        ):
++            raise ValueError("invalid affine statistics")
++        return result
++
++    def fit(self):
++        weight, sp, sy, spp, spy, _ = self.moments
++        if (weight <= 0).any():
++            raise ValueError("calibration requires positive weight for each target")
++        mp, my = sp / weight, sy / weight
++        variance = spp / weight - mp * mp
++        if (variance <= 1e-12).any():
++            raise ValueError("calibration prediction variance must exceed 1e-12")
++        a = (spy / weight - mp * my) / variance
++        b = my - a * mp
++        with np.errstate(over="ignore"):
++            a, b = a.astype(np.float32), b.astype(np.float32)
++        if not np.isfinite(a).all() or not np.isfinite(b).all():
++            raise ValueError("nonfinite calibration coefficients")
++        return dict(a=a.tolist(), b=b.tolist())
+diff --git a/src/hft/scripts/workflows.py b/src/hft/scripts/workflows.py
+index b7d8cb4..52aebc8 100644
+--- a/src/hft/scripts/workflows.py
++++ b/src/hft/scripts/workflows.py
+@@ -250,7 +250,11 @@ def registry_main(argv: list[str] | None = None) -> int:
+                 if report.get("artifact"):
+                     if args.action == "register":
+                         # Registration has not published its instance yet.
+-                        from hft.models.artifacts import _registry_core_hash, _registry_hash
++                        from hft.models.artifacts import (
++                            _artifact_weights,
++                            _registry_core_hash,
++                            _registry_hash,
++                        )
+ 
+                         report_artifact = Path(report["artifact"])
+                         report_meta = OmegaConf.to_container(
+@@ -259,8 +263,10 @@ def registry_main(argv: list[str] | None = None) -> int:
+                         source_meta = OmegaConf.to_container(
+                             OmegaConf.load(args.artifact / "metadata.yaml"), resolve=True
+                         )
+-                        if _registry_hash(report_artifact / "weights.pt") != _registry_hash(
+-                            args.artifact / "weights.pt"
++                        if _registry_hash(
++                            report_artifact / _artifact_weights(report_meta)
++                        ) != _registry_hash(
++                            args.artifact / _artifact_weights(source_meta)
+                         ) or _registry_core_hash(report_meta) != _registry_core_hash(source_meta):
+                             raise ValueError("report artifact does not match registration artifact")
+                     else:
+@@ -413,5 +419,264 @@ def registry_main(argv: list[str] | None = None) -> int:
+         parser.error(str(error))
+ 
+ 
++def calibration_split(ids, seed):
++    """Split whole batches by the published deterministic BLAKE2b protocol."""
++    import hashlib
++
++    if type(seed) is not int or seed < 0 or len(ids) < 2 or len(set(ids)) != len(ids):
++        raise ValueError("calibration split needs a nonnegative seed and distinct batch IDs")
++    if any(type(i) is not int for i in ids):
++        raise ValueError("calibration batch IDs must be integers")
++    ordered = sorted(
++        ids,
++        key=lambda i: (
++            hashlib.blake2b(f"{seed}:split:{i}".encode(), digest_size=16).digest(),
++            i,
++        ),
++    )
++    return ordered[: len(ids) // 2], ordered[len(ids) // 2 :]
++
++
++def _calibration_digest(value):
++    import hashlib
++
++    return hashlib.sha256(
++        json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
++    ).hexdigest()
++
++
++def _calibration_cache(path, identity, phase, seq_ix, compute):
++    """Publish complete batch statistics atomically; verify identity on reuse."""
++    if path.exists():
++        item = json.loads(path.read_text())
++        checksum = item.pop("checksum", None)
++        if checksum != _calibration_digest(item) or any(
++            item.get(k) != v for k, v in dict(identity=identity, phase=phase, seq_ix=seq_ix).items()
++        ):
++            raise ValueError(f"invalid calibration cache: {path}")
++        return item
++    from time import perf_counter
++
++    started = perf_counter()
++    stats = compute()
++    item = dict(
++        identity=identity,
++        phase=phase,
++        seq_ix=seq_ix,
++        stats=stats,
++        elapsed_seconds=perf_counter() - started,
++    )
++    item["checksum"] = _calibration_digest(item)
++    write_report(path, item)
++    return item
++
++
++def calibrate_from_config(cfg: DictConfig) -> dict:
++    """Fit on discovery only, then compare both paths on verification once.
++
++    Small per-batch records are content-addressed by source/data/mask/protocol.
++    Verification records additionally bind the exact stored float32 coefficients.
++    """
++    import platform
++    import resource
++    from time import perf_counter
++
++    import numpy as np
++    import onnxruntime as ort
++
++    from hft.evaluation.evaluator import CalibrationComparison, calibration_predictions
++    from hft.models import PretrainedGRUModel
++    from hft.models.artifacts import _registry_hash
++    from hft.models.training import AffineCalibrationStats
++
++    started = perf_counter()
++    root = Path(cfg.project_root).resolve()
++    data = _dataset(cfg, "valid")
++    model_cfg = OmegaConf.to_container(cfg.model, resolve=True)
++    if model_cfg.get("_target_") != "hft.models.gru.PretrainedGRUModel":
++        raise ValueError("calibrate requires the frozen GRU v3 preset")
++    model_cfg["source"] = str(resolve_path(root, model_cfg["source"]))
++    model = instantiate(OmegaConf.create(model_cfg))
++    discovery, verification = calibration_split(list(data.sequence_ids), cfg.calibration.seed)
++    protocol = dict(
++        version="weighted-affine-v1",
++        split_algorithm="blake2b(seed:split:seq_ix),digest_size=16;bytes-order,id-tiebreak;floor-half",
++        seed=cfg.calibration.seed,
++        discovery=discovery,
++        verification=verification,
++        label_clip=[-2, 2],
++        weight="abs(clipped_label)",
++        raw_predictions="unclipped",
++        variance_threshold=1e-12,
++        coefficient_dtype="float32",
++        application="float32 multiply then float32 add",
++        source_sha256=model.source_sha256,
++        data_sha256=_registry_hash(data.path),
++        mask_sha256=_registry_hash(data.mask_path) if data.mask_path else None,
++        feature_columns=list(data.feature_columns),
++        python=platform.python_version(),
++        numpy=np.__version__,
++        onnxruntime=ort.__version__,
++    )
++    identity = _calibration_digest(protocol)
++    cache = resolve_path(root, cfg.calibration.cache) / identity
++    write_manifest = cache / "manifest.json"
++    if not write_manifest.exists():
++        write_report(write_manifest, dict(identity=identity, protocol=protocol))
++    elif json.loads(write_manifest.read_text()) != dict(identity=identity, protocol=protocol):
++        raise ValueError("calibration manifest mismatch")
++    predictor = model.create_predictor(raw=True)
++    stats = AffineCalibrationStats()
++    elapsed = dict(discovery=0.0, verification=0.0)
++    every = cfg.calibration.get("log_every_batches", 10)
++    if type(every) is not int or every < 0:
++        raise ValueError("log_every_batches must be nonnegative")
++
++    def discover(batch):
++        predictions = calibration_predictions(model, predictor, batch)
++        value = AffineCalibrationStats()
++        value.add(batch.targets, predictions, batch.need_prediction & batch.is_scored)
++        return value.to_dict()
++
++    pending_discovery = [
++        seq
++        for seq in data.select(discovery).sequence_ids
++        if not (cache / "discovery" / f"{seq}.json").exists()
++    ]
++    discovery_batches = iter(data.select(pending_discovery))
++    for count, seq in enumerate(data.select(discovery).sequence_ids, 1):
++        item = _calibration_cache(
++            cache / "discovery" / f"{seq}.json",
++            identity,
++            "discovery",
++            seq,
++            lambda: discover(next(discovery_batches)),
++        )
++        stats.merge(AffineCalibrationStats.from_dict(item["stats"]))
++        elapsed["discovery"] += item["elapsed_seconds"]
++        if every and (count % every == 0 or count == len(discovery)):
++            print(
++                json.dumps(
++                    dict(
++                        phase="discovery",
++                        batches=count,
++                        total=len(discovery),
++                        elapsed_seconds=elapsed["discovery"],
++                    )
++                ),
++                flush=True,
++            )
++    model.calibration = stats.fit()
++    model.provenance = dict(
++        identity=identity, protocol=protocol, discovery_statistics=stats.to_dict()
++    )
++    model.resolved_config = OmegaConf.to_container(cfg, resolve=True)
++    artifact = resolve_path(root, cfg.outputs.artifact)
++    if artifact.exists() and any(artifact.iterdir()):
++        existing = load_model(artifact)
++        if (
++            not isinstance(existing, PretrainedGRUModel)
++            or existing.source_sha256 != model.source_sha256
++            or existing.calibration != model.calibration
++            or existing.provenance != model.provenance
++        ):
++            raise ValueError("existing artifact differs from calibration experiment")
++    else:
++        model.save(artifact)
++    verification_identity = _calibration_digest(
++        dict(identity=identity, calibration=model.calibration)
++    )
++    comparison = CalibrationComparison()
++
++    def verify(batch):
++        raw = calibration_predictions(model, predictor, batch)
++        value = CalibrationComparison()
++        value.add(batch, raw, model.calibration)
++        return value.to_dict()
++
++    pending_verification = [
++        seq
++        for seq in data.select(verification).sequence_ids
++        if not (cache / "verification" / verification_identity / f"{seq}.json").exists()
++    ]
++    verification_batches = iter(data.select(pending_verification))
++    for count, seq in enumerate(data.select(verification).sequence_ids, 1):
++        item = _calibration_cache(
++            cache / "verification" / verification_identity / f"{seq}.json",
++            verification_identity,
++            "verification",
++            seq,
++            lambda: verify(next(verification_batches)),
++        )
++        comparison.merge(CalibrationComparison.from_dict(item["stats"]))
++        elapsed["verification"] += item["elapsed_seconds"]
++        if every and (count % every == 0 or count == len(verification)):
++            print(
++                json.dumps(
++                    dict(
++                        phase="verification",
++                        batches=count,
++                        total=len(verification),
++                        elapsed_seconds=elapsed["verification"],
++                    )
++                ),
++                flush=True,
++            )
++    report = dict(
++        identity=identity,
++        verification_identity=verification_identity,
++        artifact=str(artifact),
++        split="valid-verification",
++        protocol=protocol,
++        calibration=model.calibration,
++        **comparison.result(),
++        elapsed_seconds=perf_counter() - started,
++        inference_and_statistics_seconds=elapsed,
++        peak_ram_mb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024 / 1e6,
++        verification_note=(
++            "This official validation was previously used in the project; "
++            "verification does not refit calibration."
++        ),
++    )
++    # Expose the calibrated metric for the existing registry --report importer.
++    report.update({k: report["calibrated"][k] for k in ("weighted_pearson", "t0", "t1")})
++    report_path = resolve_path(root, cfg.outputs.report)
++    if report_path.exists():
++        existing = json.loads(report_path.read_text())
++        if any(
++            existing.get(k) != report[k]
++            for k in ("identity", "verification_identity", "raw", "calibrated", "calibration")
++        ):
++            raise ValueError("existing calibration report differs")
++        return existing
++    write_report(report_path, report)
++    return report
++
++
++def main(argv=None):
++    import argparse
++    import sys
++
++    from hft.configuration import compose_notebook_config
++
++    argv = sys.argv[1:] if argv is None else argv
++    if not argv or argv[0] != "calibrate":
++        return registry_main(argv)
++    parser = argparse.ArgumentParser(description="Frozen GRU calibration with Hydra overrides")
++    parser.add_argument("--config-dir", type=Path, default=Path(__file__).parents[1] / "configs")
++    parser.add_argument("--config-name", default="workflow")
++    parser.add_argument("--project-root", type=Path, default=Path.cwd())
++    parser.add_argument("overrides", nargs="*")
++    args = parser.parse_args(argv[1:])
++    cfg = compose_notebook_config(
++        args.config_dir,
++        args.config_name,
++        project_root=args.project_root,
++        overrides=["models/gru@model=v3", "+calibration=default", *args.overrides],
++    )
++    print(json.dumps(calibrate_from_config(cfg), ensure_ascii=False))
++    return 0
++
++
+ if __name__ == "__main__":
+-    raise SystemExit(registry_main())
++    raise SystemExit(main())
+diff --git a/src/hft/submission/builder.py b/src/hft/submission/builder.py
+index 2391f05..d03c612 100644
+--- a/src/hft/submission/builder.py
++++ b/src/hft/submission/builder.py
+@@ -10,9 +10,9 @@ import numpy as np
+ from omegaconf import DictConfig
+ 
+ from hft.configuration import resolve_path
+-from hft.models import DeepLOBModel, GRUModel, XGBoostModel, load_model
++from hft.models import DeepLOBModel, GRUModel, PretrainedGRUModel, XGBoostModel, load_model
+ 
+-from .export import export_boosting, export_deeplob, export_gru
++from .export import export_boosting, export_deeplob, export_gru, export_pretrained_gru
+ 
+ MAX_SUBMISSION_BYTES = 20_000_000
+ 
+@@ -23,13 +23,15 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
+     if output.exists():
+         raise FileExistsError(f"submission already exists: {output}")
+     model = load_model(artifact)
+-    if not isinstance(model, (GRUModel, DeepLOBModel, XGBoostModel)):
++    if not isinstance(model, (GRUModel, PretrainedGRUModel, DeepLOBModel, XGBoostModel)):
+         raise ValueError("submission export supports GRU, DeepLOB and XGBoost")
+     output.parent.mkdir(parents=True, exist_ok=True)
+     with tempfile.TemporaryDirectory(dir=output.parent) as staging:
+         root = Path(staging)
+         exporter = (
+-            export_boosting
++            export_pretrained_gru
++            if isinstance(model, PretrainedGRUModel)
++            else export_boosting
+             if isinstance(model, XGBoostModel)
+             else export_deeplob
+             if isinstance(model, DeepLOBModel)
+@@ -78,6 +80,18 @@ def build_submission(artifact: Path, output: Path, *, project_root: Path) -> dic
+                     feature_parameters=model.feature_parameters,
+                     feature_parameters_sha256=_parameter_hash(model.feature_parameters),
+                 )
++        elif isinstance(model, PretrainedGRUModel):
++            from hft.models.gru import pretrained_gru_states
++
++            metadata.update(
++                format_version=7,
++                kind="gru",
++                engine="onnxruntime",
++                model_ref=model.model_ref,
++                states=pretrained_gru_states(),
++                source_sha256=model.source_sha256,
++                calibration=model.calibration,
++            )
+         elif isinstance(model, DeepLOBModel):
+             metadata.update(
+                 format_version=4,
+diff --git a/src/hft/submission/export.py b/src/hft/submission/export.py
+index 7a01051..d53c442 100644
+--- a/src/hft/submission/export.py
++++ b/src/hft/submission/export.py
+@@ -167,3 +167,17 @@ def export_boosting(model, output: Path) -> Path:
+     output.parent.mkdir(parents=True, exist_ok=True)
+     onnx.save(graph_model, output)
+     return output
++
++
++def export_pretrained_gru(model, output: Path) -> Path:
++    """Copy the validated original graph without changing its arithmetic."""
++    from hft.models.gru import PretrainedGRUModel
++
++    if not isinstance(model, PretrainedGRUModel):
++        raise ValueError("expected frozen pretrained GRU")
++    model.create_predictor()
++    output = Path(output)
++    output.parent.mkdir(parents=True, exist_ok=True)
++    with output.open("xb") as stream:
++        stream.write(model.onnx_bytes)
++    return output
+diff --git a/src/hft/submission/runtime.py b/src/hft/submission/runtime.py
+index dee986f..4afb650 100644
+--- a/src/hft/submission/runtime.py
++++ b/src/hft/submission/runtime.py
+@@ -17,11 +17,12 @@ class PredictionModel:
+         root = Path(__file__).resolve().parent
+         metadata = json.loads((root / "deployment.json").read_text(encoding="utf-8"))
+         version = metadata.get("format_version")
+-        if type(version) is not int or version not in (2, 3, 4, 5, 6):
++        if type(version) is not int or version not in (2, 3, 4, 5, 6, 7):
+             raise ValueError("unsupported deployment format")
+         self.input_size = metadata.get("input_size")
+         if type(self.input_size) is not int or self.input_size <= 0:
+             raise ValueError("invalid deployment input size")
++        self.calibration = None
+         self.boosting = version in (5, 6)
+         if self.boosting:
+             names = metadata.get("feature_names")
+@@ -62,6 +63,48 @@ class PredictionModel:
+                 if parameter_hash != metadata.get("feature_parameters_sha256"):
+                     raise ValueError("invalid feature parameter hash")
+             self.state_specs = []
++        elif version == 7:
++            canonical = [
++                f"i{i}_{group}{j}"
++                for i in range(2)
++                for group, count in (("p", 22), ("v", 22), ("dp", 4), ("dv", 4))
++                for j in range(count)
++            ] + [f"a{i}" for i in range(8)]
++            self.state_specs = [
++                dict(
++                    input=f"hidden_{i}",
++                    output=f"next_hidden_{i}",
++                    shape=[1, 1, 128],
++                    dtype="float32",
++                )
++                for i in range(2)
++            ]
++            calibration = metadata.get("calibration")
++            if (
++                metadata.get("kind") != "gru"
++                or metadata.get("engine") != "onnxruntime"
++                or metadata.get("model_ref") != "models/gru/v3"
++                or self.input_size != 112
++                or metadata.get("feature_columns") != canonical
++                or metadata.get("states") != self.state_specs
++                or not isinstance(calibration, dict)
++                or set(calibration) != {"a", "b"}
++            ):
++                raise ValueError("invalid pretrained GRU deployment schema")
++            for values in calibration.values():
++                if (
++                    not isinstance(values, list)
++                    or len(values) != 2
++                    or any(type(v) not in (int, float) for v in values)
++                ):
++                    raise ValueError("invalid calibration coefficients")
++            self.calibration = tuple(np.asarray(calibration[k], np.float32) for k in ("a", "b"))
++            if not all(np.isfinite(v).all() for v in self.calibration):
++                raise ValueError("nonfinite calibration coefficients")
++            if hashlib.sha256((root / "model.onnx").read_bytes()).hexdigest() != metadata.get(
++                "source_sha256"
++            ):
++                raise ValueError("ONNX source checksum mismatch")
+         elif version == 2:
+             if any(
+                 type(metadata.get(key)) is not int or metadata[key] <= 0
+@@ -137,7 +180,7 @@ class PredictionModel:
+             self.hidden = self.states[0]
+         self.current_seq_ix = None
+         self.previous_step = None
+-        self.bound = version == 4
++        self.bound = version in (4, 7)
+         if self.bound:
+             self._initialize_buffers()
+         self._boosting_bound = self.boosting and recipe == "micro4-b-v1"
+@@ -207,9 +250,15 @@ class PredictionModel:
+         target = 1 - self._source
+         if not np.isfinite(self.prediction).all() or not np.isfinite(self._storage[target]).all():
+             raise ValueError("invalid model prediction or state")
++        value = self.prediction[0, 0]
++        if self.calibration is not None:
++            value = value * self.calibration[0]
++            value = value + self.calibration[1]
++            if not np.isfinite(value).all():
++                raise ValueError("nonfinite calibrated prediction")
+         self._source = target
+         self.states = self._banks[target]
+-        return self.prediction[0, 0]
++        return value
+ 
+     def predict(self, data_point):
+         seq, step = int(data_point.seq_ix), int(data_point.step_in_seq)

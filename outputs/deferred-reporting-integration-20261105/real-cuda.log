@@ -1,0 +1,29 @@
+In file included from /home/andrey/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/include/python3.11/Python.h:12,
+                 from /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/triton/backends/nvidia/driver.c:9:
+/home/andrey/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/include/python3.11/pyconfig.h:1796:9: warning: ‘_POSIX_C_SOURCE’ redefined
+ 1796 | #define _POSIX_C_SOURCE 200809L
+      |         ^~~~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/bits/libc-header-start.h:33,
+                 from /usr/include/stdlib.h:26,
+                 from /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/triton/backends/nvidia/include/cuda.h:56,
+                 from /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/triton/backends/nvidia/driver.c:1:
+/usr/include/features.h:319:10: note: this is the location of the previous definition
+  319 | # define _POSIX_C_SOURCE        202405L
+      |          ^~~~~~~~~~~~~~~
+PROBE cuda original {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+PROBE cuda integrated {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+WARMED original
+WARMED integrated
+GROUP 0 0 original 2.138458035995427
+GROUP 0 0 integrated 2.0787270630025887
+GROUP 0 1 integrated 2.1298559960050625
+GROUP 0 1 original 2.1536932359958882
+GROUP 1 0 integrated 2.1177262569981394
+GROUP 1 0 original 2.1151503739965847
+GROUP 1 1 original 2.1079340239957673
+GROUP 1 1 integrated 2.082950782998523
+GROUP 2 0 original 2.1363354999994044
+GROUP 2 0 integrated 2.07943490499747
+GROUP 2 1 integrated 2.0742570420043194
+GROUP 2 1 original 2.115300956000283
+SOURCE HASHES VERIFIED

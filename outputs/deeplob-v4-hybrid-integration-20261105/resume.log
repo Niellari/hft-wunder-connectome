@@ -1,0 +1,2 @@
+validation scope=full epoch=2 train_batches=2 wp_t0=0.034719 wp_t1=0.236478 weighted_pearson=0.135599 duration=0.50s
+RESUME VERIFIED [79.0] [158.0]

@@ -1,0 +1,5 @@
+source_dir: ../deeplob-v2-spatial-cache-20261102
+repeats: 5
+profile_steps_per_batch: 512
+warmup_events: 1000
+disabled_optimizer: NchwcTransformer

@@ -1,0 +1,13 @@
+{
+  "unit": "connectome-xgboost-a192-2048-20261105.service",
+  "previous_run": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-512x1024-cuda-20261105",
+  "requested_train_batches": 2048,
+  "rows_per_batch": 1024,
+  "train_rows": 2097152,
+  "rounds": 300,
+  "device": "cuda",
+  "threads": 4,
+  "validation_batches": 1873,
+  "fresh_fit": true,
+  "source_matches_previous_verified_run": true
+}

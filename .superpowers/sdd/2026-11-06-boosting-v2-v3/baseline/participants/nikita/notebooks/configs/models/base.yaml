@@ -1,0 +1,3 @@
+# Infer the external width from the configured feature columns.
+input_size: null
+output_size: 2

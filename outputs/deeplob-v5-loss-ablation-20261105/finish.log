@@ -1,0 +1,20 @@
+{"updated": "2026-11-05T10:50:38+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 0, "total": 1873, "restarted_after_interruption": true}
+{"updated": "2026-11-05T10:50:52+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 100, "total": 1873}
+{"updated": "2026-11-05T10:51:03+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 200, "total": 1873}
+{"updated": "2026-11-05T10:51:14+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 300, "total": 1873}
+{"updated": "2026-11-05T10:51:24+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 400, "total": 1873}
+{"updated": "2026-11-05T10:51:35+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 500, "total": 1873}
+{"updated": "2026-11-05T10:51:45+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 600, "total": 1873}
+{"updated": "2026-11-05T10:51:56+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 700, "total": 1873}
+{"updated": "2026-11-05T10:52:07+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 800, "total": 1873}
+{"updated": "2026-11-05T10:52:18+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 900, "total": 1873}
+{"updated": "2026-11-05T10:52:29+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 1000, "total": 1873}
+{"updated": "2026-11-05T10:52:39+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 1100, "total": 1873}
+{"updated": "2026-11-05T10:52:50+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 1200, "total": 1873}
+{"updated": "2026-11-05T10:53:03+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 1300, "total": 1873}
+{"updated": "2026-11-05T10:53:14+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 1400, "total": 1873}
+{"updated": "2026-11-05T10:53:26+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 1500, "total": 1873}
+{"updated": "2026-11-05T10:53:37+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 1600, "total": 1873}
+{"updated": "2026-11-05T10:53:50+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 1700, "total": 1873}
+{"updated": "2026-11-05T10:54:01+0300", "pid": 19830, "phase": "full_validation", "variant": "weighted_mse", "done": 1800, "total": 1873}
+{"updated": "2026-11-05T10:54:10+0300", "pid": 19830, "phase": "complete", "alternative": "weighted_mse", "bootstrap": {"repetitions": 1000, "resampling_unit": "complete sequence", "delta": 0.01997733669798807, "ci95": [0.017693498168541832, 0.0228822894979946]}}

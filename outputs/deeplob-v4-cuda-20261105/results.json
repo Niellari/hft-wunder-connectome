@@ -1,0 +1,144 @@
+{
+  "python": "3.11.18 (main, Oct 26 2026, 14:05:07) [Clang 23.1.3 ]",
+  "torch": "2.14.1+cu126",
+  "cuda": "12.6",
+  "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "cuda_available": true,
+  "configuration": {
+    "preset": "v4",
+    "train_batches": 4,
+    "chunk_length": 256,
+    "batch_sizes": [
+      1,
+      4,
+      8
+    ],
+    "repeats": 5,
+    "warmup_steps": 2,
+    "threads": 2,
+    "seed": 42,
+    "learning_rate": 0.0003,
+    "allow_tf32": false
+  },
+  "real_batch_ids": [
+    43601,
+    50562,
+    56275,
+    141907
+  ],
+  "forward_all_state_parity": true,
+  "benchmarks": [
+    {
+      "device": "cpu",
+      "batch_size": 1,
+      "chunk_length": 256,
+      "seconds": [
+        0.03563318299711682,
+        0.033928124998055864,
+        0.033619729001657106,
+        0.03326378400379326,
+        0.03428518299915595
+      ],
+      "median_seconds": 0.033928124998055864,
+      "events_per_second": 7545.3624394118215,
+      "peak_allocated_mib": null,
+      "peak_reserved_mib": null
+    },
+    {
+      "device": "cuda",
+      "batch_size": 1,
+      "chunk_length": 256,
+      "seconds": [
+        0.07542284500232199,
+        0.0706865519969142,
+        0.06726316200365545,
+        0.06799928800319321,
+        0.06622326800425071
+      ],
+      "median_seconds": 0.06799928800319321,
+      "events_per_second": 3764.745301274013,
+      "peak_allocated_mib": 32.71728515625,
+      "peak_reserved_mib": 42.0
+    },
+    {
+      "device": "cpu",
+      "batch_size": 4,
+      "chunk_length": 256,
+      "seconds": [
+        0.06296269199810922,
+        0.06153704800090054,
+        0.054265193997707684,
+        0.052841701995930634,
+        0.054386499999964144
+      ],
+      "median_seconds": 0.054386499999964144,
+      "events_per_second": 18828.201851574842,
+      "peak_allocated_mib": null,
+      "peak_reserved_mib": null
+    },
+    {
+      "device": "cuda",
+      "batch_size": 4,
+      "chunk_length": 256,
+      "seconds": [
+        0.07131991499772994,
+        0.07328633200086188,
+        0.07097804600198288,
+        0.07999313899927074,
+        0.06889561400021194
+      ],
+      "median_seconds": 0.07131991499772994,
+      "events_per_second": 14357.841004614114,
+      "peak_allocated_mib": 51.68701171875,
+      "peak_reserved_mib": 66.0
+    },
+    {
+      "device": "cpu",
+      "batch_size": 8,
+      "chunk_length": 256,
+      "seconds": [
+        0.07973427599790739,
+        0.084240078998846,
+        0.08430411799781723,
+        0.08774278700002469,
+        0.08574918999511283
+      ],
+      "median_seconds": 0.08430411799781723,
+      "events_per_second": 24293.00072925294,
+      "peak_allocated_mib": null,
+      "peak_reserved_mib": null
+    },
+    {
+      "device": "cuda",
+      "batch_size": 8,
+      "chunk_length": 256,
+      "seconds": [
+        0.07052274500165367,
+        0.07056559500051662,
+        0.07115418600005796,
+        0.07285897200199543,
+        0.07106701299926499
+      ],
+      "median_seconds": 0.07106701299926499,
+      "events_per_second": 28817.87081752235,
+      "peak_allocated_mib": 76.61083984375,
+      "peak_reserved_mib": 100.0
+    }
+  ],
+  "smoke": {
+    "full_real_batches": 1,
+    "events": 20000,
+    "device": "cuda",
+    "seconds": 5.747576961002778,
+    "history": [
+      {
+        "epoch": 1,
+        "training_mse": 0.5609782402625989,
+        "validation": null,
+        "optimizer_steps": 79
+      }
+    ],
+    "save_load_passed": true
+  },
+  "limitations": "Chunk microbenchmark; size8 repeats four real input rows along batch dimension; original CPU training continues concurrently, so comparative timing is provisional. Validation remains CPU. No GPU speed guarantee."
+}

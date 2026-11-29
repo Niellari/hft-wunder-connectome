@@ -1,0 +1,54 @@
+[
+  {
+    "variant": "baseline",
+    "mode": "memory",
+    "passed": true,
+    "max_absolute_error": 0.0,
+    "full_pass_seconds": 6.933933179003361,
+    "init_seconds": 0.010909338998317253,
+    "rss_before_bytes": 129957888,
+    "rss_after_bytes": 142270464,
+    "session_warm_rss_increment_bytes": 12312576,
+    "peak_rss_bytes": 142225408,
+    "callback_numpy_buffer_bytes": 14280
+  },
+  {
+    "variant": "split_control",
+    "mode": "memory",
+    "passed": true,
+    "max_absolute_error": 0.0,
+    "full_pass_seconds": 7.304470590999699,
+    "init_seconds": 0.012452363000193145,
+    "rss_before_bytes": 129851392,
+    "rss_after_bytes": 142483456,
+    "session_warm_rss_increment_bytes": 12632064,
+    "peak_rss_bytes": 150999040,
+    "callback_numpy_buffer_bytes": 16308
+  },
+  {
+    "variant": "spatial_cache",
+    "mode": "memory",
+    "passed": true,
+    "max_absolute_error": 2.2351741790771484e-08,
+    "full_pass_seconds": 9.380615923000732,
+    "init_seconds": 0.01368169899797067,
+    "rss_before_bytes": 129777664,
+    "rss_after_bytes": 144031744,
+    "session_warm_rss_increment_bytes": 14254080,
+    "peak_rss_bytes": 152678400,
+    "callback_numpy_buffer_bytes": 16308
+  },
+  {
+    "variant": "cache_i1",
+    "mode": "memory",
+    "passed": true,
+    "max_absolute_error": 2.2351741790771484e-08,
+    "full_pass_seconds": 9.033877138994285,
+    "init_seconds": 0.013975608999317046,
+    "rss_before_bytes": 129880064,
+    "rss_after_bytes": 143298560,
+    "session_warm_rss_increment_bytes": 13418496,
+    "peak_rss_bytes": 152039424,
+    "callback_numpy_buffer_bytes": 16308
+  }
+]

@@ -1,0 +1,36 @@
+data:
+  train: data/train.parquet
+  valid: data/valid.parquet
+  valid_mask: data/valid_mask.parquet
+  split: valid
+  scoring_policy: official
+  max_sequences: null
+  feature_columns: null
+training:
+  epochs: 3
+  chunk_length: 256
+  batch_size: 32
+  learning_rate: 0.0001
+  weight_decay: 0.0
+  gradient_clip: 1.0
+  device: cuda
+  seed: 42
+  log_every_sequences: 128
+  validation_every_batches: 1024
+  validation_sample_batches: 50
+  validation_sample_seed: 42
+  loss:
+    name: weighted_mse
+model:
+  input_size: null
+  output_size: 2
+  _target_: hft.models.gru.GRUModel
+  hidden_size: 128
+  num_layers: 2
+  dropout: 0.0
+project_root: /home/andrey/Documents/wunder-connectome
+outputs:
+  checkpoints: outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/checkpoints
+  artifact: outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/artifact
+  report: outputs/gru-128x2-weighted-mse-finetune-lr1e4-e3-cuda-20261106/validation.json
+  submission: outputs/gru-v1-submission.zip

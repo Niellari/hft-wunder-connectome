@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "variants": {
+    "original": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    },
+    "integrated": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    }
+  },
+  "real_batch_ids": [
+    101260699,
+    146689610,
+    156583272,
+    189333543,
+    196030370,
+    203434860,
+    209339311,
+    283837133,
+    341837708,
+    364213443,
+    404589979,
+    432348709,
+    444174185,
+    499300779,
+    601562078,
+    766491205,
+    787590442,
+    795653476,
+    800544116,
+    872650220,
+    932651494,
+    943236089,
+    956123811,
+    963686572,
+    971312012,
+    973634599,
+    1015267374,
+    1083399911,
+    1085360462,
+    1111590839,
+    1141999271,
+    1186232439
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "original": {
+    "median_seconds": 10.474454732997401,
+    "time_reduction_percent": 0.0,
+    "repeats_seconds": [
+      10.474454732997401,
+      10.377044958004262,
+      10.773200358002214
+    ],
+    "repeat_time_reduction_percent": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "paired_group_median_percent": 0.0,
+    "paired_group_range_percent": [
+      0.0,
+      0.0
+    ],
+    "peak_allocated_mib": 281.42626953125,
+    "peak_reserved_mib": 300.0
+  },
+  "deferred_stats": {
+    "median_seconds": 10.423718635000114,
+    "time_reduction_percent": 0.4843793714383482,
+    "repeats_seconds": [
+      10.423718635000114,
+      10.393182434985647,
+      10.513704855999094
+    ],
+    "repeat_time_reduction_percent": [
+      0.4843793714383482,
+      -0.1555112948502524,
+      2.4087132270808387
+    ],
+    "paired_group_median_percent": 0.23722572207701687,
+    "paired_group_range_percent": [
+      -2.1823929306822976,
+      8.488304986501793
+    ],
+    "peak_allocated_mib": 281.48388671875,
+    "peak_reserved_mib": 300.0
+  },
+  "deferred_predictions": {
+    "median_seconds": 10.343649819005805,
+    "time_reduction_percent": 1.2487992676079362,
+    "repeats_seconds": [
+      10.343649819005805,
+      10.320219468994765,
+      10.603103613997519
+    ],
+    "repeat_time_reduction_percent": [
+      1.2487992676079362,
+      0.5476076208541958,
+      1.578887780346061
+    ],
+    "paired_group_median_percent": 0.8956001694549132,
+    "paired_group_range_percent": [
+      -1.0804852632928297,
+      3.7671351941060083
+    ],
+    "peak_allocated_mib": 287.57470703125,
+    "peak_reserved_mib": 300.0
+  },
+  "deferred_both": {
+    "median_seconds": 10.319205893996696,
+    "time_reduction_percent": 1.4821663080143876,
+    "repeats_seconds": [
+      10.296110892995785,
+      10.319205893996696,
+      10.583176678010204
+    ],
+    "repeat_time_reduction_percent": [
+      1.702655121891783,
+      0.5573750932143073,
+      1.7638554345725366
+    ],
+    "paired_group_median_percent": 1.0141883846840893,
+    "paired_group_range_percent": [
+      -0.6402215133546552,
+      5.254461227772178
+    ],
+    "peak_allocated_mib": 287.61767578125,
+    "peak_reserved_mib": 300.0
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "variant": "step_matmul",
+  "mode": "screen",
+  "passed": true,
+  "max_absolute_error": 1.4901161193847656e-08,
+  "seconds": 0.13898661699931836
+}

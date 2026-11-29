@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-cuda-20261105/probe.py", line 100, in <module>
+    main()
+  File "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-cuda-20261105/probe.py", line 43, in main
+    torch.testing.assert_close(actual.cpu(),expected,rtol=1e-4,atol=1e-5)
+  File "/home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/torch/testing/_comparison.py", line 1689, in assert_close
+    raise error_metas[0].to_error(msg)
+AssertionError: Tensor-likes are not close!
+
+Mismatched elements: 69 / 2048 (3.4%)
+Greatest absolute difference: 3.2261013984680176e-05 at index (0, 22, 1) (up to 1e-05 allowed)
+Greatest relative difference: 0.009738397784531116 at index (0, 77, 1) (up to 0.0001 allowed)

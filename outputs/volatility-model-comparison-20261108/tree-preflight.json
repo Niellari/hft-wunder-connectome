@@ -1,0 +1,10 @@
+{
+  "xgb_a192": {
+    "features_max_error": 0.0,
+    "predictions_max_error": 0.0
+  },
+  "xgb_micro4": {
+    "features_max_error": 0.0,
+    "predictions_max_error": 0.0
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "seq_ix": 256678,
+  "rows": 20000,
+  "comparison": {
+    "cuda_chunk512": {
+      "max_absolute_error": 9.40561294555664e-05,
+      "rms_error": 1.476676516176667e-05,
+      "strict_allclose": false,
+      "wp": 0.7068060558454976,
+      "wp_difference_vs_ort": -1.0777092862568338e-06
+    },
+    "cpu_chunk512": {
+      "max_absolute_error": 6.723403930664062e-05,
+      "rms_error": 1.1134624401165638e-05,
+      "strict_allclose": false,
+      "wp": 0.7068065251883169,
+      "wp_difference_vs_ort": -6.083664669809252e-07
+    },
+    "cpu_step": {
+      "max_absolute_error": 6.759166717529297e-05,
+      "rms_error": 1.1030046152882278e-05,
+      "strict_allclose": false,
+      "wp": 0.7068065336478062,
+      "wp_difference_vs_ort": -5.999069776496668e-07
+    },
+    "cpu_float64_reference": {
+      "max_absolute_error": 2.0265579223632812e-05,
+      "rms_error": 3.147803454339737e-06,
+      "strict_allclose": false,
+      "wp": 0.7068070749374822,
+      "wp_difference_vs_ort": -5.861730167922019e-08
+    },
+    "official_ort": {
+      "max_absolute_error": 0.0,
+      "rms_error": 0.0,
+      "strict_allclose": true,
+      "wp": 0.7068071335547839,
+      "wp_difference_vs_ort": 0.0
+    }
+  },
+  "official_environment": {
+    "python": "3.11",
+    "onnxruntime": "1.23.2"
+  },
+  "note": "One real batch; full validation CPU ORT score not recomputed."
+}

@@ -1,0 +1,25 @@
+ M CHANGELOG.md
+ M docs/model_workflows.md
+ M docs/superpowers/plans/2026-11-05-model-registry.md
+ M docs/superpowers/specs/2026-11-05-epoch-optimizer-resume-design.md
+ M docs/superpowers/specs/2026-11-05-model-registry-design.md
+ M model_registry/README.md
+ M model_registry/dashboard_template.html
+ M model_registry/index.html
+ M src/hft/models/artifacts.py
+ M src/hft/models/base.py
+ M src/hft/models/deeplob.py
+ M src/hft/models/training.py
+ M src/hft/scripts/workflows.py
+ M tests/test_checkpoints.py
+ M tests/test_deeplob_features.py
+ M tests/test_evaluation.py
+ M tests/test_model_registry.py
+ M tests/test_registry_workflow.py
+ M tests/test_training_resume.py
+?? docs/superpowers/plans/2026-11-05-deeplob-hybrid-vectorization.md
+?? docs/superpowers/plans/2026-11-05-epoch-optimizer-resume.md
+?? docs/superpowers/specs/2026-11-05-deeplob-feature-compile-design.md
+?? docs/superpowers/specs/2026-11-05-deeplob-hybrid-vectorization-design.md
+?? model_registry/models/deeplob-v3-smoke-20261105/
+?? model_registry/models/deeplob-v4-train-20261105/

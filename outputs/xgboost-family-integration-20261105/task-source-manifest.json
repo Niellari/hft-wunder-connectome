@@ -1,0 +1,32 @@
+{
+  "sha256": {
+    "CHANGELOG.md": "696dba1104e9247d037c28045c27ea77b33d339d34a1f16443a9ecd9aa18a001",
+    "README.md": "a86bb81066aa31ac39ece313aa45894ab751688b78e16800c60becd5bf6740fe",
+    "docs/model_workflows.md": "999f78f4d164ba7ed2d8845c59b428c2ff3b8e2cba411a92d021c7e009750e93",
+    "model_registry/README.md": "c89ce0f42df6a6d9818f56dde08bfdb85452da0b5113d033dcc4d87743aa5b8a",
+    "model_registry/dashboard_template.html": "e56417b555a1f6332af3a6681f43a81ee4b75e811f4cbd1c6aea942dc2bfd65f",
+    "pyproject.toml": "3eb1a97c317de131199c1007eb68f463894d9befb8a4a9df1ca9a88a046bbbd7",
+    "uv.lock": "c39bfad158d11b7ee64ff126b9de9f44eb10df6c5836adc6d9d5f6d85b95aea4",
+    "src/hft/models/__init__.py": "9f1b304cfcfa4bc0fe0c7f31446d312606233f18631106725cefe58e5517abeb",
+    "src/hft/models/artifacts.py": "b658c8ecabd04ea39378c7aeaa8d50d1bfb12ed17eb1e7e4e24871500383b261",
+    "src/hft/models/base.py": "8fae9355c94f803950d587df7d451b9f1f7fcef285417406bd6dad0d901bdcd1",
+    "src/hft/scripts/workflows.py": "f362aa162c22ef5e5a4cfec670667be590280d0dfbc591cd0a5ddb118ec019ea",
+    "src/hft/submission/builder.py": "d099ad348e77b252c421582c910a8f4faf1aa630bb4553e6e7d392d03a4e4f2d",
+    "src/hft/submission/check_runtime.py": "ff81890fa015dc67bf1f0339bbb0174059219e84a46fe57679705623a1428e19",
+    "src/hft/submission/export.py": "e444d163fbb3759d5ddbd83731ea6c31ab2115d2d25037a3b400916eeda8ecfb",
+    "src/hft/submission/runtime.py": "28f5263e60e3abf946dc768430c123ff69aba9f90c16eb538ce80d2fccd7bd26",
+    "src/hft/models/boosting.py": "f171ee337f42834d6eddedf00002fdeb4dc910eaf76b425e1d24833eab9104b2",
+    "tests/test_boosting.py": "ccd922c27b6715707b1186e557c0598a5ad47afb9c432478fb43c115052da22b",
+    "src/hft/configs/models/boosting/base.yaml": "3cb415bee3c96ce00b951d1bce790adf7c931143fed72650c2daff5746cb9ebd",
+    "src/hft/configs/models/boosting/v1.yaml": "af20d7be8d36ca8c3d199cdd2cbdbe3a7eb6862c088577ab24c5090e58d5c0b0",
+    "src/hft/configs/training/boosting.yaml": "866374f0531d20dba6cd9833a4d9241ef49e8a6c2173ca32cefdf910d5bd491c",
+    "docs/superpowers/specs/2026-11-05-xgboost-family-design.md": "89812973744ca3b91ed9c3aced9782fea69f244b20bcbcff15b2b4a98f700774",
+    "docs/superpowers/plans/2026-11-05-xgboost-family.md": "8e57130439c5ede115e4d15d0eda9b29d611d7fd6cff6f01a76068817454e881"
+  },
+  "preexisting_unrelated_content_preserved": {
+    "src/hft/models/deeplob.py": true,
+    "src/hft/models/training.py": true,
+    "src/hft/configs/models/deeplob/base.yaml": true,
+    "tests/test_training.py": true
+  }
+}

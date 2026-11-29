@@ -1,0 +1,35 @@
+{
+  "scope": "Cached CPU batches; includes CPU-to-GPU transfers, backward, clipping, AdamW and statistics; excludes Parquet reads and validation. Same group reused. Timing only, no quality claim.",
+  "variants": [
+    {
+      "variant": "mse",
+      "measured_groups": 8,
+      "warmup_groups": 3,
+      "group_batches": 32,
+      "median_group_seconds": 0.6462714774988854,
+      "min_group_seconds": 0.6360525759992015,
+      "max_group_seconds": 0.6603439009995782,
+      "median_updates_per_second": 122.23965121551609
+    },
+    {
+      "variant": "weighted_mse",
+      "measured_groups": 8,
+      "warmup_groups": 3,
+      "group_batches": 32,
+      "median_group_seconds": 0.6755334774989024,
+      "min_group_seconds": 0.6703785200006678,
+      "max_group_seconds": 0.7171863219991792,
+      "median_updates_per_second": 116.94461137957202
+    },
+    {
+      "variant": "mixed_50",
+      "measured_groups": 8,
+      "warmup_groups": 3,
+      "group_batches": 32,
+      "median_group_seconds": 0.6821678665000945,
+      "min_group_seconds": 0.6719081519986503,
+      "max_group_seconds": 0.6918696690008801,
+      "median_updates_per_second": 115.80727249044213
+    }
+  ]
+}

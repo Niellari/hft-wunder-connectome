@@ -1,0 +1,73 @@
+{"phase": "train_scales", "current": 0, "total": 10607, "elapsed_seconds": 1.0}
+{"phase": "train_scales", "current": 500, "total": 10607, "elapsed_seconds": 3.4}
+{"phase": "train_scales", "current": 1000, "total": 10607, "elapsed_seconds": 5.8}
+{"phase": "train_scales", "current": 1500, "total": 10607, "elapsed_seconds": 8.3}
+{"phase": "train_scales", "current": 2000, "total": 10607, "elapsed_seconds": 10.7}
+{"phase": "train_scales", "current": 2500, "total": 10607, "elapsed_seconds": 13.1}
+{"phase": "train_scales", "current": 3000, "total": 10607, "elapsed_seconds": 15.5}
+{"phase": "train_scales", "current": 3500, "total": 10607, "elapsed_seconds": 18.0}
+{"phase": "train_scales", "current": 4000, "total": 10607, "elapsed_seconds": 20.5}
+{"phase": "train_scales", "current": 4500, "total": 10607, "elapsed_seconds": 22.9}
+{"phase": "train_scales", "current": 5000, "total": 10607, "elapsed_seconds": 25.4}
+{"phase": "train_scales", "current": 5500, "total": 10607, "elapsed_seconds": 28.1}
+{"phase": "train_scales", "current": 6000, "total": 10607, "elapsed_seconds": 30.7}
+{"phase": "train_scales", "current": 6500, "total": 10607, "elapsed_seconds": 33.1}
+{"phase": "train_scales", "current": 7000, "total": 10607, "elapsed_seconds": 35.6}
+{"phase": "train_scales", "current": 7500, "total": 10607, "elapsed_seconds": 38.1}
+{"phase": "train_scales", "current": 8000, "total": 10607, "elapsed_seconds": 40.6}
+{"phase": "train_scales", "current": 8500, "total": 10607, "elapsed_seconds": 43.1}
+{"phase": "train_scales", "current": 9000, "total": 10607, "elapsed_seconds": 45.5}
+{"phase": "train_scales", "current": 9500, "total": 10607, "elapsed_seconds": 48.0}
+{"phase": "train_scales", "current": 10000, "total": 10607, "elapsed_seconds": 50.5}
+{"phase": "train_scales", "current": 10500, "total": 10607, "elapsed_seconds": 52.9}
+{"phase": "train_thresholds", "current": 0, "total": 10607, "elapsed_seconds": 53.5}
+{"phase": "train_thresholds", "current": 500, "total": 10607, "elapsed_seconds": 61.6}
+{"phase": "train_thresholds", "current": 1000, "total": 10607, "elapsed_seconds": 69.7}
+{"phase": "train_thresholds", "current": 1500, "total": 10607, "elapsed_seconds": 76.0}
+{"phase": "train_thresholds", "current": 2000, "total": 10607, "elapsed_seconds": 84.1}
+{"phase": "train_thresholds", "current": 2500, "total": 10607, "elapsed_seconds": 92.4}
+{"phase": "train_thresholds", "current": 3000, "total": 10607, "elapsed_seconds": 99.8}
+{"phase": "train_thresholds", "current": 3500, "total": 10607, "elapsed_seconds": 107.8}
+{"phase": "train_thresholds", "current": 4000, "total": 10607, "elapsed_seconds": 115.6}
+{"phase": "train_thresholds", "current": 4500, "total": 10607, "elapsed_seconds": 123.2}
+{"phase": "train_thresholds", "current": 5000, "total": 10607, "elapsed_seconds": 131.0}
+{"phase": "train_thresholds", "current": 5500, "total": 10607, "elapsed_seconds": 139.1}
+{"phase": "train_thresholds", "current": 6000, "total": 10607, "elapsed_seconds": 146.4}
+{"phase": "train_thresholds", "current": 6500, "total": 10607, "elapsed_seconds": 154.2}
+{"phase": "train_thresholds", "current": 7000, "total": 10607, "elapsed_seconds": 162.4}
+{"phase": "train_thresholds", "current": 7500, "total": 10607, "elapsed_seconds": 169.8}
+{"phase": "train_thresholds", "current": 8000, "total": 10607, "elapsed_seconds": 177.6}
+{"phase": "train_thresholds", "current": 8500, "total": 10607, "elapsed_seconds": 185.2}
+{"phase": "train_thresholds", "current": 9000, "total": 10607, "elapsed_seconds": 193.1}
+{"phase": "train_thresholds", "current": 9500, "total": 10607, "elapsed_seconds": 199.8}
+{"phase": "train_thresholds", "current": 10000, "total": 10607, "elapsed_seconds": 205.0}
+{"phase": "train_thresholds", "current": 10500, "total": 10607, "elapsed_seconds": 212.4}
+{"phase": "validation_regimes", "current": 0, "total": 1873, "elapsed_seconds": 214.5}
+{"phase": "validation_regimes", "current": 200, "total": 1873, "elapsed_seconds": 216.4}
+{"phase": "validation_regimes", "current": 400, "total": 1873, "elapsed_seconds": 218.2}
+{"phase": "validation_regimes", "current": 600, "total": 1873, "elapsed_seconds": 220.1}
+{"phase": "validation_regimes", "current": 800, "total": 1873, "elapsed_seconds": 222.0}
+{"phase": "validation_regimes", "current": 1000, "total": 1873, "elapsed_seconds": 223.9}
+{"phase": "validation_regimes", "current": 1200, "total": 1873, "elapsed_seconds": 225.8}
+{"phase": "validation_regimes", "current": 1400, "total": 1873, "elapsed_seconds": 227.7}
+{"phase": "validation_regimes", "current": 1600, "total": 1873, "elapsed_seconds": 229.6}
+{"phase": "validation_regimes", "current": 1800, "total": 1873, "elapsed_seconds": 231.5}
+{"phase": "score_cached_predictions", "current": 14, "total": 378, "elapsed_seconds": 236.2}
+{"phase": "score_cached_predictions", "current": 28, "total": 378, "elapsed_seconds": 238.5}
+{"phase": "score_cached_predictions", "current": 42, "total": 378, "elapsed_seconds": 240.7}
+{"phase": "score_cached_predictions", "current": 56, "total": 378, "elapsed_seconds": 243.0}
+{"phase": "score_cached_predictions", "current": 70, "total": 378, "elapsed_seconds": 245.3}
+{"phase": "score_cached_predictions", "current": 84, "total": 378, "elapsed_seconds": 247.5}
+{"phase": "score_cached_predictions", "current": 98, "total": 378, "elapsed_seconds": 249.8}
+{"phase": "score_cached_predictions", "current": 112, "total": 378, "elapsed_seconds": 252.1}
+{"phase": "score_cached_predictions", "current": 126, "total": 378, "elapsed_seconds": 254.6}
+Traceback (most recent call last):
+  File "/home/andrey/Documents/wunder-connectome/outputs/volatility-regimes-20261108/run.py", line 419, in <module>
+    if (OUT / "valid-regimes.npz").exists():
+        ^^^^^^
+  File "/home/andrey/Documents/wunder-connectome/outputs/volatility-regimes-20261108/run.py", line 413, in main
+    preflight()
+    ^^^^^^^^^^^^
+  File "/home/andrey/Documents/wunder-connectome/outputs/volatility-regimes-20261108/run.py", line 260, in report
+    import matplotlib
+ModuleNotFoundError: No module named 'matplotlib'

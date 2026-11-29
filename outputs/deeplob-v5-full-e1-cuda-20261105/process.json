@@ -1,0 +1,17 @@
+{
+  "launcher_pid": 201963,
+  "launched_msk": "2026-11-05T05:37:01.602751+03:00",
+  "command": [
+    "/home/andrey/.cache/connectome-tools/uv",
+    "run",
+    "--no-project",
+    "--python",
+    "/home/andrey/.cache/connectome-v4-cuda/bin/python",
+    "python",
+    "-u",
+    "-B",
+    "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-full-e1-cuda-20261105/train.py"
+  ],
+  "log": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-full-e1-cuda-20261105/train.log",
+  "pid": 201966
+}

@@ -1,0 +1,106 @@
+{
+  "eager": {
+    "median_seconds": 19.095452233996184,
+    "repeats_seconds": [
+      18.821048982994398,
+      19.76799964399106,
+      19.095452233996184
+    ],
+    "baseline_allocated_mib": 17.3291015625,
+    "peak_allocated_mib": 229.82470703125,
+    "peak_reserved_mib": 278.0,
+    "scope": "one model and optimizer; warm graph pools retained; CUDA context excluded"
+  },
+  "default": {
+    "median_seconds": 18.40415811099956,
+    "repeats_seconds": [
+      18.40415811099956,
+      19.605753090007056,
+      18.370556215006218
+    ],
+    "baseline_allocated_mib": 17.3291015625,
+    "peak_allocated_mib": 229.76220703125,
+    "peak_reserved_mib": 242.0,
+    "scope": "one model and optimizer; warm graph pools retained; CUDA context excluded",
+    "time_reduction_percent": 3.6202029390322243,
+    "per_repeat_time_reduction_percent": [
+      2.215024637423324,
+      0.8207535254247333,
+      3.7961709945754096
+    ],
+    "per_group_time_reduction_percent": [
+      3.186353934756614,
+      4.897601734510227,
+      1.749795997532022,
+      7.409319808046789,
+      -6.49123023240481,
+      -2.2989385769838444,
+      10.360396632822045,
+      -6.437656585995932,
+      8.137473666150141,
+      -7.601396042241104,
+      6.041024824007235,
+      3.759405596090093,
+      1.435558516964841,
+      -0.3925997015447491,
+      7.829889528008471
+    ],
+    "paired_group_median_percent": 3.186353934756614,
+    "first_call_seconds": 12.130733832003898,
+    "feature_only_speedup": 4.677145877163989,
+    "probe_max_errors": {
+      "features": 2.384185791015625e-07,
+      "state": 1.1920928955078125e-07,
+      "prediction": 1.7881393432617188e-07,
+      "gradient": 1.4901161193847656e-08,
+      "parameter": 6.705522537231445e-08,
+      "loss": 0.0
+    }
+  },
+  "reduce-overhead": {
+    "median_seconds": 18.424008862995834,
+    "repeats_seconds": [
+      18.424008862995834,
+      19.78611841700331,
+      18.418459248001454
+    ],
+    "baseline_allocated_mib": 17.3291015625,
+    "peak_allocated_mib": 229.38720703125,
+    "peak_reserved_mib": 270.0,
+    "scope": "one model and optimizer; warm graph pools retained; CUDA context excluded",
+    "time_reduction_percent": 3.5162475482249156,
+    "per_repeat_time_reduction_percent": [
+      2.109553619234017,
+      -0.0916570889242907,
+      3.545310043977168
+    ],
+    "per_group_time_reduction_percent": [
+      -0.13536954595447792,
+      4.157613672332417,
+      -2.3451452143544715,
+      7.441930214472292,
+      1.0933931717948542,
+      -4.676636490584696,
+      8.254424788714832,
+      -12.806215864003502,
+      9.402666083747091,
+      -2.2715025346899065,
+      4.171549705371391,
+      5.5924774133174875,
+      1.9915713537494661,
+      1.1504044255712054,
+      4.650581130321574
+    ],
+    "paired_group_median_percent": 1.9915713537494661,
+    "first_call_seconds": 11.467428306001239,
+    "feature_only_speedup": 1.6608220716161348,
+    "probe_max_errors": {
+      "features": 2.384185791015625e-07,
+      "state": 1.1920928955078125e-07,
+      "prediction": 2.384185791015625e-07,
+      "gradient": 1.4901161193847656e-08,
+      "parameter": 6.705522537231445e-08,
+      "loss": 0.0
+    }
+  }
+}

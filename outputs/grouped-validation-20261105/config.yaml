@@ -1,0 +1,18 @@
+project_root: /home/andrey/Documents/wunder-connectome
+models:
+  v4: outputs/deeplob-v4-full-e1-cuda-20261105/artifact
+  v5: outputs/deeplob-v5-full-e1-cuda-20261105/artifact
+data: data/valid.parquet
+mask: data/valid_mask.parquet
+sample_batches: 129
+seed: 42
+chunk_length: 512
+group_sizes: [1, 4, 8, 16, 32]
+repeats: 3
+threads: 4
+arrow_threads: 4
+allow_tf32: false
+prediction_atol: 0.00002
+prediction_rtol: 0.00002
+metric_atol: 0.000001
+wait_pid: 19830

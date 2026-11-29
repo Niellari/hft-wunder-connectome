@@ -1,0 +1,74 @@
+def fit_boosting_features(recipe: str, source, steps: np.ndarray, calibration: Mapping) -> dict:
+    """Fit recipe parameters on selected training batches, never validation."""
+    import tempfile
+
+    if recipe == "a192-v1":
+        return {}
+    if recipe not in ("b252-v1", "micro4-b-v1"):
+        raise ValueError("unknown boosting feature recipe")
+    selected = []
+    with tempfile.TemporaryFile() as deltas:
+        count = 0
+        for index, batch in enumerate(source):
+            if recipe == "micro4-b-v1" and index >= calibration["max_train_batches"]:
+                break
+            raw = np.asarray(batch.features, np.float32)
+            if raw.ndim != 2 or raw.shape[1] != 112 or len(raw) <= 99 or not np.isfinite(raw).all():
+                raise ValueError("invalid calibration batch")
+            sampled = steps if recipe == "b252-v1" else np.linspace(99, len(raw)-1, calibration["rows_per_batch"], dtype=np.int64)
+            selected.append(raw[sampled].copy())
+            if recipe == "b252-v1":
+                level = np.column_stack([np.median(raw[:,g], axis=1) for g in BoostingFeatureState.groups("price")]).astype(np.float64)
+                change = np.diff(level,axis=0)
+                deltas.write(change.tobytes())
+                count += len(change)
+            del raw
+        if not selected:
+            raise ValueError("no training rows for feature calibration")
+        sample = np.concatenate(selected)
+        del selected
+        if recipe == "micro4-b-v1":
+            means, components = [], []
+            for g in BoostingFeatureState.groups("micro4"):
+                v = sample[:,g].astype(np.float64)
+                mean = v.mean(0)
+                _,_,right = np.linalg.svd(v-mean, full_matrices=False)
+                if len(right) < 4:
+                    raise ValueError("MICRO4 PCA requires at least four calibration rows")
+                means.append(mean.astype(np.float32).tolist())
+                components.append(right[:4].astype(np.float32).tolist())
+            scale = np.maximum(np.quantile(np.abs(np.diff(sample,axis=0)),0.9,axis=0),1e-6).astype(np.float32)
+            result = dict(means=means,components=components,event_scale=scale.tolist())
+        else:
+            result = {}
+            for key,kind,n in (("price_pca","price",4),("volume_pca","volume",3)):
+                means, scales, components = [],[],[]
+                for g in BoostingFeatureState.groups(kind):
+                    v = sample[:,g].astype(np.float64)
+                    mean = v.mean(0)
+                    scale = np.sqrt(np.maximum(v.var(0),1e-6))
+                    z = (v-mean)/scale
+                    _,vectors = np.linalg.eigh(z.T@z/max(len(z)-1,1))
+                    means.append(mean.astype(np.float32).tolist())
+                    scales.append(scale.astype(np.float32).tolist())
+                    components.append(vectors[:,-n:].T[::-1].astype(np.float32).tolist())
+                result[key] = dict(mean=means,scale=scales,components=components)
+            deltas.flush()
+            d = np.memmap(deltas,dtype=np.float64,mode="r",shape=(count,4))
+            median=np.median(d,axis=0)
+            q=np.quantile(d,[0.25,0.75],axis=0)
+            mad=np.median(np.abs(d-median),axis=0)
+            fallback=[]
+            for g in range(4):
+                nonzero=np.abs(d[:,g]-median[g]); nonzero=nonzero[nonzero>0]
+                fallback.append(np.median(nonzero) if len(nonzero) else 0.0)
+            scale=np.maximum.reduce(((q[1]-q[0])/1.349,mad*1.4826,np.asarray(fallback),np.full(4,1e-6)))
+            result["bocpd"] = dict(median=median.tolist(),scale=scale.tolist())
+            del d
+    return BoostingFeatureState.validate_parameters(recipe,result)
+
+
+def _parameter_hash(parameters):
+    return hashlib.sha256(json.dumps(parameters, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+

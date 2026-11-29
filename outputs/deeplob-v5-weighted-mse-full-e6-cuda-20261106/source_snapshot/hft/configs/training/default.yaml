@@ -1,0 +1,15 @@
+epochs: 1
+chunk_length: 100
+batch_size: 1
+learning_rate: 0.001
+weight_decay: 0.0
+gradient_clip: 1.0
+device: cpu
+seed: 42
+log_every_sequences: 5
+validation_every_batches: 0
+validation_sample_batches: 50
+validation_sample_seed: ${training.seed}
+
+loss:
+  name: weighted_mse

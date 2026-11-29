@@ -1,0 +1,363 @@
+diff --git a/src/hft/configs/models/deeplob/base.yaml b/src/hft/configs/models/deeplob/base.yaml
+index 1fffede..19dea48 100644
+--- a/src/hft/configs/models/deeplob/base.yaml
++++ b/src/hft/configs/models/deeplob/base.yaml
+@@ -20,3 +20,6 @@ grouped_instruments: false # true | false; independent weights in groups=2.
+ extra_feature_names: []
+ extra_hidden_size: 32
+ extra_output_size: 16
++
++# CUDA training of complete feature chunks: off | compile | compile_cuda_graphs.
++feature_compile: compile
+diff --git a/src/hft/models/deeplob.py b/src/hft/models/deeplob.py
+index a6a710a..f84784c 100644
+--- a/src/hft/models/deeplob.py
++++ b/src/hft/models/deeplob.py
+@@ -1,9 +1,12 @@
+ """Causal DeepLOB adaptation for two instruments and auxiliary features."""
+ 
++import logging
+ import math
+ import re
+ from collections.abc import Iterable, Iterator, Sequence
+ from copy import deepcopy
++from pathlib import Path
++from typing import Self
+ 
+ import numpy as np
+ import torch
+@@ -15,6 +18,8 @@ from hft.utils import FEATURE_COLUMNS
+ from .base import BasePredictor, PredictionBatch, PyTorchModel
+ from .training import BatchTrainingResult, TrainingConfig, fit_recurrent_batch
+ 
++_logger = logging.getLogger(__name__)
++
+ 
+ class _IdentityProjection(nn.Linear):
+     """Learnable basis change that also starts as identity after a model reset."""
+@@ -265,6 +270,80 @@ class _CausalFeatureBranch(nn.Module):
+         return self.mlp(values), state
+ 
+ 
++def _unsafe_cuda_failure(error: Exception) -> bool:
++    """Recognizes device faults even when wrapped by a compiler backend."""
++    pending, seen = [error], set()
++    while pending:
++        current = pending.pop()
++        if not isinstance(current, BaseException) or id(current) in seen:
++            continue
++        seen.add(id(current))
++        if isinstance(current, torch.OutOfMemoryError) or any(
++            token in str(current).lower()
++            for token in (
++                "cuda error",
++                "device-side assert",
++                "illegal memory access",
++                "cuda out of memory",
++                "cudnn_status",
++                "cublas_status",
++            )
++        ):
++            return True
++        pending.extend(
++            (current.__cause__, current.__context__, getattr(current, "inner_exception", None))
++        )
++    return False
++
++
++class _CompiledFeatureChunk:
++    """Owns a lazy compiled pure feature calculation, outside the network tree."""
++
++    def __init__(self, branch: _CausalFeatureBranch, mode: str, shape: tuple[int, int, int]):
++        self.raw = branch._features_chunk
++        self.mode, self.shape = mode, shape
++        self.compiled = None
++        self.disabled = False
++
++    def __call__(
++        self, values: torch.Tensor, state: torch.Tensor
++    ) -> tuple[torch.Tensor, torch.Tensor]:
++        if self.disabled or tuple(values.shape) != self.shape:
++            return self.raw(values, state)
++        first = self.compiled is None
++        try:
++            if first:
++                mode = "reduce-overhead" if self.mode == "compile_cuda_graphs" else "default"
++                self.compiled = torch.compile(self.raw, mode=mode, fullgraph=True, dynamic=False)
++            if self.mode == "compile_cuda_graphs":
++                torch.compiler.cudagraph_mark_step_begin()
++            features, next_state = self.compiled(values, state)
++            if self.mode == "compile_cuda_graphs":
++                # Keep the MLP input and history alive across later graph replays.
++                features, next_state = features.clone(), next_state.clone()
++        except Exception as error:
++            # Backends can raise arbitrary exceptions. Retry only this pure
++            # calculation, never the network forward, backward or optimizer.
++            if _unsafe_cuda_failure(error):
++                raise
++            self.disabled, self.compiled = True, None
++            _logger.warning(
++                "DeepLOB feature_compile requested=%s effective=off: %s: %s",
++                self.mode,
++                type(error).__name__,
++                error,
++            )
++            return self.raw(values, state)
++        if first:
++            _logger.info(
++                "DeepLOB feature_compile requested=%s effective=%s shape=%s",
++                self.mode,
++                self.mode,
++                self.shape,
++            )
++        return features, next_state
++
++
+ class DeepLOBNetwork(nn.Module):
+     """Configurable instrument encoders, joint temporal Inception and a causal LSTM.
+ 
+@@ -493,6 +572,7 @@ class DeepLOBModel(PyTorchModel):
+         extra_feature_names: Sequence[str] = (),
+         extra_hidden_size: int = 32,
+         extra_output_size: int = 16,
++        feature_compile: str = "compile",
+     ) -> None:
+         if output_size != 2:
+             raise ValueError("Connectome requires two outputs")
+@@ -524,6 +604,51 @@ class DeepLOBModel(PyTorchModel):
+             )
+         super().__init__(network, architecture | {"output_size": output_size})
+         self.feature_columns = tuple(FEATURE_COLUMNS)
++        self.feature_compile = feature_compile
++
++    @property
++    def feature_compile(self) -> str:
++        """Returns the runtime mode, retaining eager behavior for old artifacts."""
++        options = self.resolved_config.get("runtime", {})
++        if not isinstance(options, dict):
++            raise ValueError("invalid DeepLOB runtime configuration")
++        value = options.get("feature_compile", "off")
++        if type(value) is not str or value not in {"off", "compile", "compile_cuda_graphs"}:
++            raise ValueError("feature_compile must be off, compile or compile_cuda_graphs")
++        return value
++
++    @feature_compile.setter
++    def feature_compile(self, value: str) -> None:
++        if type(value) is not str or value not in {"off", "compile", "compile_cuda_graphs"}:
++            raise ValueError("feature_compile must be off, compile or compile_cuda_graphs")
++        options = self.resolved_config.get("runtime", {})
++        if not isinstance(options, dict):
++            raise ValueError("invalid DeepLOB runtime configuration")
++        self.resolved_config = {
++            **self.resolved_config,
++            "runtime": {**options, "feature_compile": value},
++        }
++        self._feature_compiler = None
++        self._feature_compile_failed = False
++        self._feature_compile_reported = False
++
++    def fit(
++        self,
++        train_data: Iterable[SequenceBatch],
++        *,
++        val_data: Iterable[SequenceBatch] | None = None,
++        training: TrainingConfig,
++        checkpoint_dir: Path | None = None,
++    ) -> Self:
++        """Starts a fresh compilation session around the shared training loop."""
++        self._feature_compiler = None
++        self._feature_compile_failed = self._feature_compile_reported = False
++        try:
++            return super().fit(
++                train_data, val_data=val_data, training=training, checkpoint_dir=checkpoint_dir
++            )
++        finally:
++            self._feature_compiler = None
+ 
+     def validate_input_schema(
+         self, input_size: int, feature_columns: Sequence[str] | None = None
+@@ -553,11 +678,53 @@ class DeepLOBModel(PyTorchModel):
+         epoch: int = 0,
+     ) -> BatchTrainingResult:
+         """Trains one group using the common causal recurrent chunk recipe."""
+-        return fit_recurrent_batch(
+-            self.network,
+-            batches,
+-            optimizer=optimizer,
+-            training=training,
+-            collect_predictions=collect_predictions,
+-            epoch=epoch,
++        branch = self.network.extra_branch
++        parameter = next(self.network.parameters())
++        mode = self.feature_compile
++        eligible = (
++            mode != "off"
++            and parameter.device.type == "cuda"
++            and branch is not None
++            and training.chunk_length > 1
++            and not self._feature_compile_failed
+         )
++        if not self._feature_compile_reported:
++            _logger.info(
++                "DeepLOB feature_compile requested=%s effective=%s",
++                mode,
++                "pending full chunk" if eligible else "off",
++            )
++            self._feature_compile_reported = True
++        adapter = None
++        if eligible and len(batches) == training.batch_size:
++            key = (
++                id(branch),
++                parameter.device,
++                parameter.dtype,
++                mode,
++                training.batch_size,
++                training.chunk_length,
++            )
++            if self._feature_compiler is None or self._feature_compiler[0] != key:
++                shape = (training.batch_size, training.chunk_length, self.input_size)
++                self._feature_compiler = (key, _CompiledFeatureChunk(branch, mode, shape))
++            adapter = self._feature_compiler[1]
++        previous = vars(branch).get("_features_chunk") if adapter is not None else None
++        if adapter is not None:
++            branch._features_chunk = adapter
++        try:
++            return fit_recurrent_batch(
++                self.network,
++                batches,
++                optimizer=optimizer,
++                training=training,
++                collect_predictions=collect_predictions,
++                epoch=epoch,
++            )
++        finally:
++            if adapter is not None:
++                self._feature_compile_failed = adapter.disabled
++                if previous is None:
++                    del branch._features_chunk
++                else:
++                    branch._features_chunk = previous
+diff --git a/src/hft/models/training.py b/src/hft/models/training.py
+index 3345131..40affb7 100644
+--- a/src/hft/models/training.py
++++ b/src/hft/models/training.py
+@@ -590,7 +590,12 @@ def fit_recurrent_batch(
+     collect_predictions: bool = True,
+     epoch: int = 0,
+ ) -> BatchTrainingResult:
+-    """Trains causal chunks using the network's state lifecycle methods."""
++    """Trains causal chunks, flushing CUDA reporting at the group boundary.
++
++    Returned predictions and statistics are CPU values. CUDA buffers contain
++    detached observations only; loss, clipping and optimizer updates still run
++    on every selected chunk, including their existing finite-value checks.
++    """
+     from .progress import TrainingStatistics
+ 
+     if not batches:
+@@ -600,18 +605,31 @@ def fit_recurrent_batch(
+         if batch.targets is None:
+             raise ValueError("training requires targets")
+     device = next(network.parameters()).device
++    defer_reporting = device.type == "cuda"
+     predictions = (
+         tuple(np.empty(batch.targets.shape, np.float32) for batch in batches)
+-        if collect_predictions
++        if collect_predictions and not defer_reporting
++        else None
++    )
++    cuda_predictions = (
++        torch.empty(
++            (len(batches), len(batches[0].steps), batches[0].targets.shape[-1]),
++            device=device,
++            dtype=torch.float32,
++        )
++        if collect_predictions and defer_reporting
+         else None
+     )
++    deferred_statistics = []
+     statistics = TrainingStatistics()
+     hidden = network.initial_state(len(batches))
+     for start in range(0, len(batches[0].steps), training.chunk_length):
+         stop = min(start + training.chunk_length, len(batches[0].steps))
+         x = torch.from_numpy(np.stack([batch.features[start:stop] for batch in batches])).to(device)
+         output, hidden = network(x, hidden)
+-        if predictions is not None:
++        if cuda_predictions is not None:
++            cuda_predictions[:, start:stop].copy_(output.detach())
++        elif predictions is not None:
+             values = output.detach().cpu().numpy()
+             for prediction, value in zip(predictions, values, strict=True):
+                 prediction[start:stop] = value
+@@ -639,13 +657,25 @@ def fit_recurrent_batch(
+                     float(gradient_norm),
+                 )
+             optimizer.step()
+-            statistics.add_step(
+-                float(loss.detach()),
+-                int(selected.sum()) * 2,
+-                float(gradient_norm),
+-                training.gradient_clip,
+-            )
++            if defer_reporting:
++                deferred_statistics.append((loss.detach(), selected.sum(), gradient_norm.detach()))
++            else:
++                statistics.add_step(
++                    float(loss.detach()),
++                    int(selected.sum()) * 2,
++                    float(gradient_norm),
++                    training.gradient_clip,
++                )
+         hidden = network.detach_state(hidden)
++    if deferred_statistics:
++        losses = torch.stack([value[0] for value in deferred_statistics]).cpu().tolist()
++        counts = torch.stack([value[1] for value in deferred_statistics]).cpu().tolist()
++        norms = torch.stack([value[2] for value in deferred_statistics]).cpu().tolist()
++        # Preserve the original order and precision of Python accumulation.
++        for loss_value, count, norm in zip(losses, counts, norms, strict=True):
++            statistics.add_step(loss_value, count * 2, norm, training.gradient_clip)
++    if cuda_predictions is not None:
++        predictions = tuple(value.copy() for value in cuda_predictions.cpu().numpy())
+     return BatchTrainingResult(predictions, statistics)
+ 
+ 
+diff --git a/src/hft/scripts/workflows.py b/src/hft/scripts/workflows.py
+index f7dbf42..2fa1845 100644
+--- a/src/hft/scripts/workflows.py
++++ b/src/hft/scripts/workflows.py
+@@ -16,7 +16,7 @@ from omegaconf import DictConfig, OmegaConf
+ from hft.configuration import resolve_path
+ from hft.data import SequenceDataset
+ from hft.evaluation import evaluate
+-from hft.models import BaseModel, PyTorchModel, TrainingConfig, load_model
++from hft.models import BaseModel, DeepLOBModel, PyTorchModel, TrainingConfig, load_model
+ 
+ 
+ def write_report(path: Path, report: dict):
+@@ -60,10 +60,15 @@ def train_from_config(cfg: DictConfig) -> Path:
+         and isinstance(owner, type)
+         and issubclass(owner, BaseModel)
+     )
++    runtime_override = None
+     if target is load_model or is_model_loader:
+         if not model_config.get("path"):
+             raise ValueError("model.path is required for artifact loading")
+         model_config.path = str(resolve_path(root, model_config.path))
++        if "feature_compile" in model_config:
++            runtime_override = model_config.pop("feature_compile")
++            if type(runtime_override) is not str:
++                raise ValueError("model.feature_compile must be a string")
+     elif isinstance(target, type) and issubclass(target, PyTorchModel):
+         width = len(train_data.feature_columns)
+         configured = model_config.get("input_size")
+@@ -71,6 +76,10 @@ def train_from_config(cfg: DictConfig) -> Path:
+             raise ValueError("model input_size does not match data feature columns")
+         model_config.input_size = width
+     model = instantiate(model_config)
++    if runtime_override is not None:
++        if not isinstance(model, DeepLOBModel):
++            raise ValueError("model.feature_compile requires DeepLOB")
++        model.feature_compile = runtime_override
+     model.resolved_config = {**model.resolved_config, **OmegaConf.to_container(cfg, resolve=True)}
+     validation_enabled = cfg.data.get("valid") is not None and cfg.data.get(
+         "validation_during_fit", True

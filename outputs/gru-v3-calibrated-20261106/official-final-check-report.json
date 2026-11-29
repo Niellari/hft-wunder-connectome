@@ -1,0 +1,22 @@
+{
+  "python": "3.11",
+  "onnxruntime": "1.23.2",
+  "seq_ix": 256678,
+  "processed_steps": 80000,
+  "max_absolute_error": 0.0,
+  "calibration": {
+    "a": [
+      0.3292815089225769,
+      0.32433149218559265
+    ],
+    "b": [
+      -0.8779186606407166,
+      -0.5355684161186218
+    ]
+  },
+  "source_sha256": "321ec67b93f3c5dde2c0901ca4532072dad5f65753c2e6519e93ea3555f6a6fd",
+  "timing": {
+    "elapsed_seconds": 4.520950148005795,
+    "processed_steps": 80000
+  }
+}

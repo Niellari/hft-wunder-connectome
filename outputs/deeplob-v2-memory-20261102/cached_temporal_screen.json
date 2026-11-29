@@ -1,0 +1,7 @@
+{
+  "variant": "cached_temporal",
+  "mode": "screen",
+  "passed": true,
+  "max_absolute_error": 1.4901161193847656e-08,
+  "seconds": 0.1283941470028367
+}

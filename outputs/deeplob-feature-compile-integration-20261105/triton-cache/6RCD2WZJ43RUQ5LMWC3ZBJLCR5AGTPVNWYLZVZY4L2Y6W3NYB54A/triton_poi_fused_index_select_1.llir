@@ -1,0 +1,117 @@
+; ModuleID = 'LLVMDialectModule'
+source_filename = "LLVMDialectModule"
+target datalayout = "e-p3:32:32-p4:32:32-p5:32:32-p6:32:32-p7:32:32-i64:64-i128:128-i256:256-v16:16-v32:32-n16:32:64"
+
+@assertFunc_0 = internal constant [8 x i8] c"unknown\00"
+@assertFile_0 = internal constant [168 x i8] c"/home/andrey/Documents/wunder-connectome/outputs/deeplob-feature-compile-integration-20261105/inductor-cache/sr/csr7jbw2stj7ebg5r6hpxr7jferc3bx7vpvbzqp57pu73hfjike3.py\00"
+@assertMessage_0 = internal constant [37 x i8] c"index out of bounds: 0 <= tmp4 < 112\00"
+
+; Function Attrs: noreturn
+declare !dbg !5 void @__assertfail(ptr, ptr, i32, ptr, i64) local_unnamed_addr #0
+
+define ptx_kernel void @triton_poi_fused_index_select_1(ptr addrspace(1) %0, ptr addrspace(1) %1, ptr addrspace(1) %2, i32 %3, ptr addrspace(1) readnone captures(none) %4, ptr addrspace(1) readnone captures(none) %5) local_unnamed_addr #1 !dbg !13 {
+  %7 = tail call i32 @llvm.nvvm.read.ptx.sreg.ctaid.x(), !dbg !20
+  %8 = shl i32 %7, 7, !dbg !20
+  %9 = tail call i32 @llvm.nvvm.read.ptx.sreg.tid.x(), !dbg !21
+  %10 = and i32 %9, 127, !dbg !21
+  %11 = or disjoint i32 %8, %10, !dbg !22
+  %12 = sdiv i32 %11, 32, !dbg !23
+  %13 = mul i32 %12, 32, !dbg !24
+  %.decomposed = sub i32 %11, %13, !dbg !24
+  %14 = sext i32 %.decomposed to i64, !dbg !25
+  %15 = getelementptr [8 x i8], ptr addrspace(1) %0, i64 %14, !dbg !25
+  %16 = tail call i64 asm sideeffect "mov.u64 $0, 0x0;\0A\09createpolicy.fractional.L2::evict_last.b64 $0, 1.0;", "=l"() #4, !dbg !26
+  %17 = tail call i64 asm sideeffect "mov.u64 $0, 0x0;\0A\09ld.global.L1::evict_last.L2::cache_hint.b64 { $0 }, [ $1 + 0 ], $2;", "=l,l,l"(ptr addrspace(1) %15, i64 %16) #4, !dbg !26
+  %18 = add i64 %17, 112, !dbg !27
+  %19 = icmp slt i64 %17, 0, !dbg !28
+  %20 = select i1 %19, i64 %18, i64 %17, !dbg !29
+  %21 = icmp ugt i64 %20, 111, !dbg !30
+  br i1 %21, label %22, label %23, !dbg !31
+
+22:                                               ; preds = %6
+  tail call void @__assertfail(ptr nonnull @assertMessage_0, ptr nonnull @assertFile_0, i32 32, ptr nonnull @assertFunc_0, i64 1), !dbg !31
+  unreachable, !dbg !31
+
+23:                                               ; preds = %6
+  %24 = sdiv i32 %11, 8192, !dbg !32
+  %25 = srem i32 %12, 256, !dbg !33
+  tail call void @llvm.nvvm.barrier.cta.sync.aligned.all(i32 0), !dbg !31
+  %26 = mul nsw i32 %25, 112, !dbg !34
+  %27 = sext i32 %26 to i64, !dbg !35
+  %28 = mul i32 %24, 89600, !dbg !36
+  %29 = sext i32 %28 to i64, !dbg !35
+  %30 = getelementptr [4 x i8], ptr addrspace(1) %1, i64 %20, !dbg !37
+  %31 = getelementptr [4 x i8], ptr addrspace(1) %30, i64 %27, !dbg !37
+  %32 = getelementptr [4 x i8], ptr addrspace(1) %31, i64 %29, !dbg !37
+  %33 = tail call i64 asm sideeffect "mov.u64 $0, 0x0;\0A\09createpolicy.fractional.L2::evict_last.b64 $0, 1.0;", "=l"() #4, !dbg !38
+  %34 = tail call i32 asm sideeffect "mov.u32 $0, 0x0;\0A\09ld.global.L1::evict_last.L2::cache_hint.b32 { $0 }, [ $1 + 0 ], $2;", "=r,l,l"(ptr addrspace(1) %32, i64 %33) #4, !dbg !38
+  %35 = shl nsw i32 %24, 9, !dbg !39
+  %36 = add i32 %35, %11, !dbg !39
+  %37 = sext i32 %36 to i64, !dbg !40
+  %38 = getelementptr [4 x i8], ptr addrspace(1) %2, i64 %37, !dbg !40
+  tail call void asm sideeffect "st.global.b32 [ $1 + 0 ], { $0 };", "r,l"(i32 %34, ptr addrspace(1) %38) #4, !dbg !41
+  ret void, !dbg !42
+}
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare noundef range(i32 0, 2147483647) i32 @llvm.nvvm.read.ptx.sreg.ctaid.x() #2
+
+; Function Attrs: mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare noundef range(i32 0, 1024) i32 @llvm.nvvm.read.ptx.sreg.tid.x() #2
+
+; Function Attrs: convergent nocallback nounwind
+declare void @llvm.nvvm.barrier.cta.sync.aligned.all(i32) #3
+
+attributes #0 = { noreturn }
+attributes #1 = { "nvvm.reqntid"="128" }
+attributes #2 = { mustprogress nocallback nofree nosync nounwind speculatable willreturn memory(none) }
+attributes #3 = { convergent nocallback nounwind }
+attributes #4 = { nounwind }
+
+!llvm.dbg.cu = !{!0}
+!llvm.module.flags = !{!2, !3}
+!llvm.ident = !{!4}
+
+!0 = distinct !DICompileUnit(language: DW_LANG_C, file: !1, producer: "triton", isOptimized: true, runtimeVersion: 0, emissionKind: LineTablesOnly)
+!1 = !DIFile(filename: "csr7jbw2stj7ebg5r6hpxr7jferc3bx7vpvbzqp57pu73hfjike3.py", directory: "/home/andrey/Documents/wunder-connectome/outputs/deeplob-feature-compile-integration-20261105/inductor-cache/sr")
+!2 = !{i32 2, !"Debug Info Version", i32 3}
+!3 = !{i32 4, !"nvvm-reflect-ftz", i32 1}
+!4 = !{!"clang version 3.8.0 (tags/RELEASE_380/final)"}
+!5 = !DISubprogram(name: "__assertfail", linkageName: "__assertfail", scope: !6, file: !6, type: !7, spFlags: DISPFlagOptimized)
+!6 = !DIFile(filename: "<unknown>", directory: "")
+!7 = !DISubroutineType(cc: DW_CC_normal, types: !8)
+!8 = !{null, !9, !9, !11, !9, !12}
+!9 = !DIDerivedType(tag: DW_TAG_pointer_type, name: "pointer", baseType: !10, size: 64, dwarfAddressSpace: 0)
+!10 = !DIBasicType(name: "unknown_type", encoding: DW_ATE_signed)
+!11 = !DIBasicType(name: "int", size: 32, encoding: DW_ATE_signed)
+!12 = !DIBasicType(name: "int", size: 64, encoding: DW_ATE_signed)
+!13 = distinct !DISubprogram(name: "triton_poi_fused_index_select_1", linkageName: "triton_poi_fused_index_select_1", scope: !1, file: !1, line: 18, type: !14, scopeLine: 18, spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !0)
+!14 = !DISubroutineType(cc: DW_CC_normal, types: !15)
+!15 = !{null, !16, !17, !17, !11, !19, !19}
+!16 = !DIDerivedType(tag: DW_TAG_pointer_type, name: "pointer", baseType: !12, size: 64, dwarfAddressSpace: 1)
+!17 = !DIDerivedType(tag: DW_TAG_pointer_type, name: "pointer", baseType: !18, size: 64, dwarfAddressSpace: 1)
+!18 = !DIBasicType(name: "float", size: 32, encoding: DW_ATE_float)
+!19 = !DIDerivedType(tag: DW_TAG_pointer_type, name: "pointer", baseType: !10, size: 64, dwarfAddressSpace: 1)
+!20 = !DILocation(line: 20, column: 15, scope: !13)
+!21 = !DILocation(line: 21, column: 24, scope: !13)
+!22 = !DILocation(line: 21, column: 14, scope: !13)
+!23 = !DILocation(line: 24, column: 12, scope: !13)
+!24 = !DILocation(line: 23, column: 11, scope: !13)
+!25 = !DILocation(line: 27, column: 20, scope: !13)
+!26 = !DILocation(line: 27, column: 12, scope: !13)
+!27 = !DILocation(line: 29, column: 12, scope: !13)
+!28 = !DILocation(line: 30, column: 12, scope: !13)
+!29 = !DILocation(line: 31, column: 12, scope: !13)
+!30 = !DILocation(line: 32, column: 22, scope: !13)
+!31 = !DILocation(line: 32, column: 5, scope: !13)
+!32 = !DILocation(line: 25, column: 10, scope: !13)
+!33 = !DILocation(line: 24, column: 11, scope: !13)
+!34 = !DILocation(line: 33, column: 38, scope: !13)
+!35 = !DILocation(line: 33, column: 31, scope: !13)
+!36 = !DILocation(line: 33, column: 47, scope: !13)
+!37 = !DILocation(line: 33, column: 20, scope: !13)
+!38 = !DILocation(line: 33, column: 12, scope: !13)
+!39 = !DILocation(line: 34, column: 26, scope: !13)
+!40 = !DILocation(line: 34, column: 14, scope: !13)
+!41 = !DILocation(line: 34, column: 5, scope: !13)
+!42 = !DILocation(line: 18, column: 1, scope: !13)

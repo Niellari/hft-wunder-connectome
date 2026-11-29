@@ -1,0 +1,514 @@
+--- before/src/hft/models/training.py
++++ after/src/hft/models/training.py
+@@ -590,7 +590,12 @@
+     collect_predictions: bool = True,
+     epoch: int = 0,
+ ) -> BatchTrainingResult:
+-    """Trains causal chunks using the network's state lifecycle methods."""
++    """Trains causal chunks, flushing CUDA reporting at the group boundary.
++
++    Returned predictions and statistics are CPU values. CUDA buffers contain
++    detached observations only; loss, clipping and optimizer updates still run
++    on every selected chunk, including their existing finite-value checks.
++    """
+     from .progress import TrainingStatistics
+ 
+     if not batches:
+@@ -600,18 +605,31 @@
+         if batch.targets is None:
+             raise ValueError("training requires targets")
+     device = next(network.parameters()).device
++    defer_reporting = device.type == "cuda"
+     predictions = (
+         tuple(np.empty(batch.targets.shape, np.float32) for batch in batches)
+-        if collect_predictions
++        if collect_predictions and not defer_reporting
+         else None
+     )
++    cuda_predictions = (
++        torch.empty(
++            (len(batches), len(batches[0].steps), batches[0].targets.shape[-1]),
++            device=device,
++            dtype=torch.float32,
++        )
++        if collect_predictions and defer_reporting
++        else None
++    )
++    deferred_statistics = []
+     statistics = TrainingStatistics()
+     hidden = network.initial_state(len(batches))
+     for start in range(0, len(batches[0].steps), training.chunk_length):
+         stop = min(start + training.chunk_length, len(batches[0].steps))
+         x = torch.from_numpy(np.stack([batch.features[start:stop] for batch in batches])).to(device)
+         output, hidden = network(x, hidden)
+-        if predictions is not None:
++        if cuda_predictions is not None:
++            cuda_predictions[:, start:stop].copy_(output.detach())
++        elif predictions is not None:
+             values = output.detach().cpu().numpy()
+             for prediction, value in zip(predictions, values, strict=True):
+                 prediction[start:stop] = value
+@@ -639,13 +657,25 @@
+                     float(gradient_norm),
+                 )
+             optimizer.step()
+-            statistics.add_step(
+-                float(loss.detach()),
+-                int(selected.sum()) * 2,
+-                float(gradient_norm),
+-                training.gradient_clip,
+-            )
++            if defer_reporting:
++                deferred_statistics.append((loss.detach(), selected.sum(), gradient_norm.detach()))
++            else:
++                statistics.add_step(
++                    float(loss.detach()),
++                    int(selected.sum()) * 2,
++                    float(gradient_norm),
++                    training.gradient_clip,
++                )
+         hidden = network.detach_state(hidden)
++    if deferred_statistics:
++        losses = torch.stack([value[0] for value in deferred_statistics]).cpu().tolist()
++        counts = torch.stack([value[1] for value in deferred_statistics]).cpu().tolist()
++        norms = torch.stack([value[2] for value in deferred_statistics]).cpu().tolist()
++        # Preserve the original order and precision of Python accumulation.
++        for loss_value, count, norm in zip(losses, counts, norms, strict=True):
++            statistics.add_step(loss_value, count * 2, norm, training.gradient_clip)
++    if cuda_predictions is not None:
++        predictions = tuple(value.copy() for value in cuda_predictions.cpu().numpy())
+     return BatchTrainingResult(predictions, statistics)
+ 
+ 
+--- before/tests/test_training.py
++++ after/tests/test_training.py
+@@ -247,3 +247,251 @@
+             training=TrainingConfig(batch_size=3, chunk_length=10000, log_every_sequences=0),
+         )
+     assert not forwards
++
++
++@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
++@pytest.mark.parametrize("family", ["gru", "deeplob"])
++def test_cuda_reporting_transfers_are_bounded_per_group(write_sequences, family):
++    # Arrange
++    import logging
++
++    from torch.utils._python_dispatch import TorchDispatchMode
++
++    from hft.models import DeepLOBModel, GRUModel
++    from hft.models.training import fit_recurrent_batch
++
++    class Transfers(TorchDispatchMode):
++        def __init__(self):
++            self.copies = self.scalars = 0
++
++        def __torch_dispatch__(self, function, types, args=(), kwargs=None):
++            kwargs = kwargs or {}
++            if args and isinstance(args[0], torch.Tensor) and args[0].device.type == "cuda":
++                if (
++                    function == torch.ops.aten._to_copy.default
++                    and str(kwargs.get("device")) == "cpu"
++                ):
++                    self.copies += 1
++                if function == torch.ops.aten._local_scalar_dense.default:
++                    self.scalars += 1
++            return function(*args, **kwargs)
++
++    batches = tuple(SequenceDataset(write_sequences(ids=(11,))))
++    results, transfers = [], []
++    previous = logging.getLogger("hft.models.training").level
++    logging.getLogger("hft.models.training").setLevel(logging.WARNING)
++
++    # Act
++    try:
++        for chunk in (1000, 5000):
++            model = (
++                GRUModel(hidden_size=2, num_layers=1)
++                if family == "gru"
++                else DeepLOBModel(
++                    conv_channels=2,
++                    instrument_channels=2,
++                    auxiliary_channels=2,
++                    inception_channels=2,
++                    hidden_size=2,
++                    early_temporal_layers=0,
++                    late_temporal_layers=1,
++                    auxiliary_encoder="mlp",
++                    grouped_instruments=True,
++                    extra_feature_names=["p_ema_4_i0_p0"],
++                    feature_compile="off",
++                )
++            )
++            model.network.cuda().train()
++            optimizer = torch.optim.AdamW(model.network.parameters())
++            counter = Transfers()
++            with counter:
++                result = fit_recurrent_batch(
++                    model.network,
++                    batches,
++                    optimizer=optimizer,
++                    training=TrainingConfig(device="cuda", chunk_length=chunk),
++                )
++            results.append(result)
++            transfers.append((counter.copies, counter.scalars, 20000 // chunk))
++    finally:
++        logging.getLogger("hft.models.training").setLevel(previous)
++
++    # Assert
++    for result, (copies, scalars, chunks) in zip(results, transfers, strict=True):
++        assert result.statistics.elements == 39802
++        assert result.statistics.updates == chunks
++        assert result.predictions[0].shape == (20000, 2)
++        assert np.isfinite(result.predictions[0]).all()
++        assert copies <= 4, transfers
++        # Preserve mask/loss/norm/clipping decisions, but avoid three additional
++        # scalar reporting reads on every chunk.
++        assert scalars <= 4 * chunks, transfers
++
++
++@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
++@pytest.mark.parametrize("family", ["gru", "deeplob"])
++@pytest.mark.parametrize("collect", [False, True])
++def test_cuda_group_returns_complete_detached_reporting(
++    write_sequences, monkeypatch, family, collect
++):
++    # Arrange
++    from torch.utils._python_dispatch import TorchDispatchMode
++
++    from hft.models import DeepLOBModel, GRUModel, training
++
++    class Allocations(TorchDispatchMode):
++        def __init__(self):
++            self.prediction_buffers = 0
++
++        def __torch_dispatch__(self, function, types, args=(), kwargs=None):
++            kwargs = kwargs or {}
++            if function == torch.ops.aten.empty.memory_format and list(args[0]) == [2, 20000, 2]:
++                if torch.device(kwargs.get("device", "cpu")).type == "cuda":
++                    self.prediction_buffers += 1
++            return function(*args, **kwargs)
++
++    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
++    batches = (batch, replace(batch, seq_ix=22, features=-batch.features, targets=-batch.targets))
++    model = (
++        GRUModel(hidden_size=2, num_layers=1)
++        if family == "gru"
++        else DeepLOBModel(
++            conv_channels=2,
++            instrument_channels=2,
++            auxiliary_channels=2,
++            inception_channels=2,
++            hidden_size=2,
++            early_temporal_layers=0,
++            late_temporal_layers=1,
++            auxiliary_encoder="mlp",
++            grouped_instruments=True,
++            extra_feature_names=["p_ema_4_i0_p0"],
++            feature_compile="off",
++        )
++    )
++    model.network.cuda().train()
++    optimizer = torch.optim.AdamW(model.network.parameters())
++    chunks, norms = [], []
++    model.network.register_forward_hook(
++        lambda net, args, result: chunks.append(result[0].detach().cpu().numpy().copy())
++    )
++    clip = training._clip_grad_norm_float64_
++
++    def observe_norm(*args, **kwargs):
++        result = clip(*args, **kwargs)
++        norms.append(float(result))
++        return result
++
++    monkeypatch.setattr(training, "_clip_grad_norm_float64_", observe_norm)
++    counter = Allocations()
++
++    # Act
++    with counter:
++        result = training.fit_recurrent_batch(
++            model.network,
++            batches,
++            optimizer=optimizer,
++            training=TrainingConfig(device="cuda", batch_size=2, chunk_length=64),
++            collect_predictions=collect,
++        )
++
++    # Assert
++    # First chunk is warmup only; the last chunk has32 events.
++    assert len(chunks) == 313 and len(norms) == 312
++    assert result.statistics.updates == 312
++    assert result.statistics.elements == 2 * 39802
++    assert result.statistics.grad_norm_max == max(norms)
++    assert result.statistics.clipped_updates == sum(value + 1e-6 > 1 for value in norms)
++    assert isinstance(result.statistics.loss_total, float)
++    assert result.statistics.loss_total > 0
++    assert counter.prediction_buffers == int(collect)
++    if collect:
++        observed = np.concatenate(chunks, axis=1)
++        for i, prediction in enumerate(result.predictions):
++            np.testing.assert_array_equal(prediction, observed[i])
++            assert prediction.dtype == np.float32 and prediction.flags.owndata
++        assert not np.shares_memory(*result.predictions)
++    else:
++        assert result.predictions is None
++
++
++@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
++@pytest.mark.parametrize("fault", ["loss", "gradient", "optimizer"])
++def test_cuda_reporting_preserves_failure_before_update(write_sequences, fault):
++    # Arrange
++    from hft.models.gru import GRUModel
++    from hft.models.training import fit_recurrent_batch
++
++    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
++    if fault == "loss":
++        batch = replace(batch, targets=np.full_like(batch.targets, 1e38))
++    model = GRUModel(hidden_size=2, num_layers=1)
++    model.network.cuda().train()
++    optimizer = torch.optim.AdamW(model.network.parameters())
++    updates = []
++    optimizer.register_step_post_hook(lambda *args: updates.append(True))
++    if fault == "gradient":
++        next(model.network.parameters()).register_hook(
++            lambda gradient: torch.full_like(gradient, float("inf"))
++        )
++    if fault == "optimizer":
++
++        def fail(*args):
++            raise RuntimeError("test optimizer failure")
++
++        optimizer.register_step_pre_hook(fail)
++    before = {name: value.detach().clone() for name, value in model.network.state_dict().items()}
++    error = ValueError if fault == "loss" else RuntimeError
++    message = (
++        "nonfinite training loss"
++        if fault == "loss"
++        else "non-finite"
++        if fault == "gradient"
++        else "test optimizer failure"
++    )
++
++    # Act / Assert
++    with pytest.raises(error, match=message):
++        fit_recurrent_batch(
++            model.network,
++            (batch,),
++            optimizer=optimizer,
++            training=TrainingConfig(device="cuda", chunk_length=256),
++        )
++    assert not updates
++    for name, value in model.network.state_dict().items():
++        torch.testing.assert_close(value, before[name], rtol=0, atol=0)
++
++
++@pytest.mark.parametrize("device", ["cpu", "cuda"])
++def test_debug_reporting_keeps_each_selected_chunk(write_sequences, caplog, device):
++    # Arrange
++    import logging
++
++    from hft.models.gru import GRUModel
++    from hft.models.training import fit_recurrent_batch
++
++    if device == "cuda" and not torch.cuda.is_available():
++        pytest.skip("CUDA required")
++    batch = next(iter(SequenceDataset(write_sequences(ids=(11,)))))
++    model = GRUModel(hidden_size=2, num_layers=1)
++    model.network.to(device)
++    optimizer = torch.optim.AdamW(model.network.parameters())
++
++    # Act
++    with caplog.at_level(logging.DEBUG, logger="hft.models.training"):
++        result = fit_recurrent_batch(
++            model.network,
++            (batch,),
++            optimizer=optimizer,
++            training=TrainingConfig(device=device, chunk_length=5000),
++            epoch=3,
++        )
++
++    # Assert
++    messages = [
++        record.message for record in caplog.records if record.message.startswith("Recurrent chunk:")
++    ]
++    assert len(messages) == 4
++    assert all("epoch=3" in message and "grad_norm=" in message for message in messages)
++    assert result.statistics.updates == 4
+--- before/docs/model_workflows.md
++++ after/docs/model_workflows.md
+@@ -575,6 +575,24 @@
+ Если validation включён, после каждой эпохи рассчитывается глобальная метрика
+ и восстанавливаются веса лучшей эпохи. Без validation сохраняется последняя.
+ 
++### Отчётность при обучении на CUDA
++
++Общий recurrent helper для GRU и DeepLOB накапливает статистику и предсказания
++на GPU до завершения группы батчей. После группы батчей предсказания возвращаются
++независимыми float32 NumPy-массивами, а статистика готова для вывода, метрики,
++валидации и checkpoint. Порядок накопления loss и диагностики clipping сохраняется.
++CPU-путь извлекает эти значения на каждом чанке.
++
++Оптимизация применяется автоматически при обучении на CUDA. Loss, backward,
++проверки конечности и clipping выполняются перед каждым шагом оптимизатора,
++как и при обычном расчёте. При DEBUG сохраняются сообщения каждого чанка;
++их вывод требует дополнительных синхронизаций.
++
++Буфер предсказаний занимает `batch_size × 20000 × 2 × 4` байт: для группы
++из 32 батчей это 4.88 MiB VRAM. При `collect_predictions=False` этот буфер
++не выделяется; статистика возвращается полностью. Буферы отчётности освобождаются
++после группы батчей и не входят в состояние checkpoint.
++
+ ### Прогресс обучения PyTorch
+ 
+ При `batch_size=1` значение `training.log_every_sequences=5` выводит статистику
+--- before/README.md
++++ after/README.md
+@@ -16,6 +16,10 @@
+ ```
+ 
+ ## Обучение и оценка моделей в `hft`
++
++CUDA-обучение GRU и DeepLOB переносит статистику и предсказания на CPU после
++каждой группы батчей; подробнее в
++[инструкции по отчётности](docs/model_workflows.md#отчётность-при-обучении-на-cuda).
+ 
+ Для DeepLOB способ расчёта дополнительных признаков на CUDA задаёт
+ `model.feature_compile`: `off`, `compile` (по умолчанию), `compile_cuda_graphs`.
+--- before/CHANGELOG.md
++++ after/CHANGELOG.md
+@@ -1,6 +1,13 @@
+ # История изменений
+ 
+ ## 2026-11-05
++
++- Общий recurrent helper на CUDA откладывает копирование предсказаний и
++  статистики на CPU до конца группы батчей. Используются detach-буферы,
++  порядок Python-накопления статистики сохранён. CPU-путь, loss/backward,
++  FP64 clipping, проверки конечности и частота AdamW прежние. Результат helper
++  содержит готовую CPU-статистику и независимые NumPy-предсказания, поэтому
++  progress, validation и checkpoint используют прежний формат.
+ 
+ - DeepLOB поддерживает `model.feature_compile`: `off`, `compile` (по умолчанию),
+   `compile_cuda_graphs`. Компилируется только расчёт дополнительных признаков
+--- /dev/null
++++ docs/superpowers/specs/2026-11-05-deferred-reporting-design.md
+@@ -0,0 +1,56 @@
++# Отложенная отчётность при обучении на CUDA
++
++Дизайн обсуждён в чате после эксперимента; пользователь поручил внедрение
++обоих изменений, с прежним CPU-путём и без отдельной настройки.
++
++## Цель и выбранный подход
++
++Сократить синхронизации отчётности внутри группы батчей. Проверенный прототип:
++outputs/deeplob-v4-deferred-sync-20261105/REPORT.md — сокращение времени шага
++примерно1.5%, CPU/GPU совпадение предсказаний и состояния на79 шагах AdamW.
++Это ориентир конкретного замера, не гарантия ускорения всей эпохи.
++
++Выбран автоматический CUDA-путь в существующем fit_recurrent_batch.
++CPU сохраняет извлечение статистики и предсказаний на каждом чанке.
++Отдельный конфиг добавлял бы переключатель реализации без изменения обучения;
++отдельная копия цикла в DeepLOB нарушала бы общую ответственность training.py.
++
++## Устройство и границы
++
++Существующий src/hft/models/training.py отвечает за recurrent helper и его
++возвращаемый BatchTrainingResult. Разместить буферы внутри fit_recurrent_batch;
++новые core-модули и изменения TrainingConfig не нужны. GRU и DeepLOB, вызывающие
++этот helper, получают одинаковое поведение на CUDA.
++
++Статистику сохранять как detach-тензоры loss, числа выбранных событий и нормы
++градиентов. После группы батчей перенести три вектора на CPU, затем вызвать
++TrainingStatistics.add_step в исходном порядке, с исходной точностью.
++CUDA-предсказания записывать в один float32-буфер размера группы батчей,
++после обработки вернуть независимые NumPy-массивы прежней формы и dtype.
++Размер выхода выводить из targets, не зашивать архитектуру конкретной сети.
++При collect_predictions=False не выделять буфер предсказаний.
++
++Loss, маски, backward, исходный FP64 clipping, finite-проверки и частота
++optimizer.step остаются прежними. DEBUG-сообщения по чанкам сохраняются;
++они могут требовать прежних синхронизаций. Не удерживать autograd-граф в буферах.
++
++Перед выходом из helper вся статистика и предсказания находятся на CPU.
++Поэтому существующие progress/WP, validation, checkpoint и resume получают
++прежний результат; формат состояния и файлов не меняется. При исключении
++действует прежняя граница незавершённой группы батчей; не повторять обновления.
++Inference и ONNX не используют этот путь.
++
++## Проверки
++
++TDD-регрессия: количество копий отчётности CUDA→CPU ограничено размером группы
++батчей, а не количеством чанков. Проверить GRU и DeepLOB.
++Проверить collect_predictions=True/False, хвосты и warmup без обновления,
++NaN до optimizer.step, исключение оптимизатора без повтора, DEBUG-статистику.
++Сравнить с зафиксированным прежним helper предсказания, статистику, градиенты,
++веса и AdamW на реальных данных. Проверить epoch checkpoint/resume и существующие
++тесты мониторинга. Базовые CPU-тесты и необходимые CUDA-тесты, Ruff и независимое
++ревью завершают работу. Крупный benchmark уже выполнен; достаточно короткой
++проверки интегрированного пути против замороженного исходного helper.
++
++Обновить docs/model_workflows.md, README и CHANGELOG. Данные и веса сохранить;
++commit/push/merge, новое полное обучение и новая настройка в scope не входят.
+--- /dev/null
++++ docs/superpowers/plans/2026-11-05-deferred-reporting.md
+@@ -0,0 +1,60 @@
++# Deferred Reporting Implementation Plan
++
++> **For agentic workers:** Use superpowers:executing-plans inline; user already requested implementation of the discussed approach. Steps use checkbox syntax.
++
++**Goal:** Defer CUDA reporting transfers to the end of each group of batches without changing optimizer math or public contracts.
++
++**Architecture:** Extend existing fit_recurrent_batch in training.py with local CUDA-only detached statistics and predictions buffers. Existing TrainingStatistics, model-specific fit_batch, validation, artifacts and checkpoints retain their responsibility and interfaces.
++
++**Tech Stack:** PyTorch, NumPy, pytest, uv, existing CUDA environment.
++
++**Spec:** docs/superpowers/specs/2026-11-05-deferred-reporting-design.md
++
++## Global Constraints
++
++- CUDA automatically uses deferred statistics and predictions; CPU stays on the original path.
++- Preserve loss/masks/backward/FP64 clipping/finite checks/AdamW order and DEBUG diagnostics.
++- Preserve independent NumPy float32 outputs, target-derived output width and TrainingStatistics accumulation order.
++- No new configuration, core module, dependency or artifact version. No automatic commits.
++- Keep existing AK_research checkout and preserve all unrelated changes.
++
++## Review Focus
++
++- collect_predictions=False allocates no prediction buffer but returns complete statistics.
++- Warmup-only chunks and short tails preserve state and optimizer update counts.
++- NaN/Inf still fail before updates; optimizer exceptions are never retried.
++- Detached buffers retain no training graphs; returned arrays do not alias across batches.
++- Checkpoint/validation never see pending GPU statistics; CPU behavior and DEBUG stay compatible.
++
++## Task 1: CUDA buffering and regression
++
++**Files:** Modify src/hft/models/training.py and tests/test_training.py.
++
++**Interfaces:** fit_recurrent_batch signature and BatchTrainingResult unchanged. Local GPU output shape uses len(batches), len(steps), targets.shape[-1]. Three vectors flush through the existing add_step call before return.
++
++- [x] Write CUDA GRU/DeepLOB transfer-count regression for two chunk lengths, with complete-statistics and output checks.
++- [x] Run against old code; expect excess per-chunk copies/scalar reporting reads (RED).
++- [x] Implement local detached buffering and final transfer; preserve CPU statements and training operations.
++- [x] Run regression and targeted existing training tests; expect PASS.
++
++## Task 2: Correctness and continuation
++
++**Files:** Extend tests/test_training.py; use local evidence under outputs/deferred-reporting-integration-20261105.
++
++**Interfaces:** Existing progress, artifact load and optimizer continuation APIs; no schema additions.
++
++- [x] Exercise collection off, warmup, tails, nonfinite loss/norm, optimizer failure and DEBUG diagnostics.
++- [x] Compare production helper against frozen pre-change helper on real data, with per-step parameter/gradient/AdamW and prediction/statistics checks; compare CPU and both CUDA model families.
++- [x] Run existing CUDA checkpoint/validation/compile tests and relevant CPU training/monitoring/resume tests; run full CPU suite once.
++- [x] Short timing smoke on production helper vs frozen baseline, including final reporting flush; do not claim speed from a concurrent GPU workload.
++
++## Task 3: Documentation and review
++
++**Files:** Modify docs/model_workflows.md, README.md, CHANGELOG.md; finish this plan.
++
++**Interfaces:** User-facing behavior described without a new flag; recorded benchmark remains an estimate.
++
++- [x] Document group-scoped CUDA reporting, memory dependence on group size, DEBUG behavior and unchanged returned values.
++- [x] Ruff changed paths and git diff --check.
++- [x] Independent read-only review of task-specific incremental diff; address important findings with RED→GREEN and appropriate checks.
++- [x] Archive verification and process evidence, leaving changes uncommitted.

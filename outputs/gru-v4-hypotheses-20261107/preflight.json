@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "real_train_batches": 2,
+  "checks": [
+    {
+      "variant": "baseline",
+      "optimizer_steps": 79,
+      "status": "passed"
+    },
+    {
+      "variant": "cosine_lr",
+      "optimizer_steps": 79,
+      "status": "passed"
+    },
+    {
+      "variant": "clipped_target",
+      "optimizer_steps": 79,
+      "status": "passed"
+    },
+    {
+      "variant": "chunk256_accum4",
+      "optimizer_steps": 20,
+      "status": "passed"
+    },
+    {
+      "variant": "chunk512_accum2",
+      "optimizer_steps": 20,
+      "status": "passed"
+    },
+    {
+      "variant": "chunk1024",
+      "optimizer_steps": 20,
+      "status": "passed"
+    }
+  ],
+  "baseline_weight_max_error": 0.0,
+  "grouped_prediction_max_error": 1.7881393432617188e-07,
+  "accumulated_loss_and_gradient_match": true,
+  "equal_chunk_optimizer_steps_per_epoch": [
+    6640,
+    6640,
+    6640
+  ],
+  "fit_epoch_observer_and_exact_resume": true
+}

@@ -1,0 +1,33 @@
+{
+  "torch": "2.14.1+cpu",
+  "source_sha256": {
+    "src/hft/models/training.py": "f6680e7b505d150a7ac3317e049d6d57e82ebd5de1442ef190994869cd8cf1fc",
+    "src/hft/models/deeplob.py": "3850885c89d80855d113c3920b783440b783a9ab1a16a24c8fd4670c3f29648c",
+    "src/hft/models/progress.py": "792da4ea5ed0c6b88b69e210a29c415fa1a53ff3d7abca10d8d42a54fe3e78ab",
+    "outputs/deeplob-v4-deferred-sync-20261105/experiment.py": "bd3d8c3170fbd2933d69c68905270f6bf253d00267f5f684398679d6b306ce05"
+  },
+  "configuration": {
+    "project_root": "/home/andrey/Documents/wunder-connectome",
+    "artifact": "outputs/deeplob-v4-train-20261105/artifact",
+    "data": "data/train.parquet",
+    "seed": 42,
+    "threads": 4,
+    "arrow_threads": 2,
+    "group_size": 32,
+    "chunk_length": 256,
+    "groups": 5,
+    "repeats": 3,
+    "learning_rate": 0.0003,
+    "gradient_clip": 1.0,
+    "feature_compile": "compile",
+    "allow_tf32": false,
+    "variants": [
+      "original",
+      "deferred_stats",
+      "deferred_predictions",
+      "deferred_both"
+    ],
+    "worker_timeout_seconds": 480,
+    "probe_cpu_chunk_length": 256
+  }
+}

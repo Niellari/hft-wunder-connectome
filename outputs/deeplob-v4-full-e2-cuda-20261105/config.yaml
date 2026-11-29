@@ -1,0 +1,30 @@
+data:
+  train: data/train.parquet
+  valid: data/valid.parquet
+  valid_mask: null
+  split: valid
+  scoring_policy: official
+  max_sequences: null
+  feature_columns: null
+training:
+  epochs: 2
+  chunk_length: 256
+  batch_size: 32
+  learning_rate: 0.0003
+  weight_decay: 0.0
+  gradient_clip: 1.0
+  device: cuda
+  seed: 42
+  log_every_sequences: 32
+  validation_every_batches: 0
+  validation_sample_batches: 50
+  validation_sample_seed: 42
+project_root: /home/andrey/Documents/wunder-connectome
+outputs:
+  checkpoints: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e2-cuda-20261105/checkpoints
+  artifact: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e2-cuda-20261105/artifact
+  report: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e2-cuda-20261105/validation.json
+  submission: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e2-cuda-20261105/submission.zip
+model:
+  _target_: hft.models.load_model
+  path: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e1-cuda-20261105/checkpoints/batch-0000010607

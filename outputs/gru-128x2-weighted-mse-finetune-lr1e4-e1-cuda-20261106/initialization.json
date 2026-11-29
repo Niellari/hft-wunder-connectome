@@ -1,0 +1,8 @@
+{
+  "initial_artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-b32-e1-cuda-20261106/best-mini-artifact",
+  "weights_sha256": "9dc0e85af83f88cc001c42f1c666a3dc094fbbef968816c27ee2f4e8652510d2",
+  "initial_verification_wp": 0.6576359035003465,
+  "initial_train_batches": 9216,
+  "additional_training_batches": 10607,
+  "optimizer_policy": "fresh AdamW; retain best checkpoint network weights; one full new pass"
+}

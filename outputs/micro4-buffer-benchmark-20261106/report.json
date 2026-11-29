@@ -1,0 +1,84 @@
+{
+  "passed": true,
+  "experiment": "Reuse the MICRO4 output scratch buffer; baseline already caches fixed calibration arrays",
+  "events": 40000,
+  "seq_ids": [
+    256678,
+    751005
+  ],
+  "repeats": 5,
+  "warmup": "Both complete pipelines before timed trials",
+  "feature_equality": "bitwise exact",
+  "prediction_equality": "bitwise exact",
+  "max_absolute_prediction_error": 0.0,
+  "model_onnx_sha256": "126453dfa842b3a130a6b89fdeca9017020d924da0cd6df1703606c23ef0f0c3",
+  "calibration_and_model_unchanged": true,
+  "cpu_affinity": [
+    11
+  ],
+  "python": "3.11.18 (main, Oct 26 2026, 14:05:07) [Clang 23.1.3 ]",
+  "numpy": "2.2.6",
+  "onnxruntime": "1.23.2",
+  "machine": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
+  "scope": "2 real validation batches, 300-tree runtime probe with synthetic targets; concurrent MICRO4 training; full hidden-test speed not established",
+  "results": {
+    "features": {
+      "baseline": {
+        "seconds": [
+          5.67016785099986,
+          6.040380427002674,
+          6.03190223799902,
+          6.068824966998363,
+          5.8450506900007895
+        ],
+        "median_seconds": 6.03190223799902,
+        "events_per_second": 6631.407211478499
+      },
+      "candidate": {
+        "seconds": [
+          5.680763452000974,
+          5.656377272996906,
+          7.529488221000065,
+          5.9957048739997845,
+          5.663648334997561
+        ],
+        "median_seconds": 5.680763452000974,
+        "events_per_second": 7041.30709507197
+      },
+      "speedup_ratio": 1.061811900630075,
+      "paired_speedup_range": [
+        0.8011038812937892,
+        1.067888532796242
+      ]
+    },
+    "full_submission": {
+      "baseline": {
+        "seconds": [
+          8.195737966001616,
+          8.163545264997083,
+          9.334011453996936,
+          8.41046439999991,
+          8.73613855000076
+        ],
+        "median_seconds": 8.41046439999991,
+        "events_per_second": 4755.979943271674
+      },
+      "candidate": {
+        "seconds": [
+          7.2242599290002545,
+          7.9904353029996855,
+          8.12194690799879,
+          7.7148985429994354,
+          7.838862017997599
+        ],
+        "median_seconds": 7.838862017997599,
+        "events_per_second": 5102.781488966407
+      },
+      "speedup_ratio": 1.0729190513482625,
+      "paired_speedup_range": [
+        1.021664647222963,
+        1.1492332515501253
+      ]
+    }
+  }
+}

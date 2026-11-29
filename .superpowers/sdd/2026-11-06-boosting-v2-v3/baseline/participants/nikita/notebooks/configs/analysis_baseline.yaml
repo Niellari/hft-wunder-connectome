@@ -1,0 +1,6 @@
+data_path:
+  train: data/train.parquet
+  valid: data/valid.parquet
+  valid_mask: data/valid_mask.parquet
+
+baseline_onnx: data/baseline.onnx

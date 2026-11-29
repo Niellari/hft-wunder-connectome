@@ -1,0 +1,8 @@
+{
+  "paused_pid": null,
+  "identity": null,
+  "deadline_seconds": 480,
+  "returncode": 0,
+  "elapsed_seconds": 204.7501423069989,
+  "training_resumed": false
+}

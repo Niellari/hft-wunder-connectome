@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "direct_window_max_error": 1.9984014443252818e-15,
+  "future_suffix_invariance": true,
+  "constant_drift_zero_variance": true
+}

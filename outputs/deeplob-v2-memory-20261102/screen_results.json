@@ -1,0 +1,44 @@
+[
+  {
+    "variant": "baseline",
+    "mode": "screen",
+    "passed": true,
+    "max_absolute_error": 0.0,
+    "seconds": 0.08960143599688308
+  },
+  {
+    "variant": "reuse_masks",
+    "mode": "screen",
+    "passed": true,
+    "max_absolute_error": 0.0,
+    "seconds": 0.08891238700016402
+  },
+  {
+    "variant": "arena_8m",
+    "mode": "screen",
+    "passed": true,
+    "max_absolute_error": 0.0,
+    "seconds": 0.08895175100042252
+  },
+  {
+    "variant": "prepared_ort",
+    "mode": "screen",
+    "passed": true,
+    "max_absolute_error": 0.0,
+    "seconds": 0.08877526099968236
+  },
+  {
+    "variant": "cached_temporal",
+    "mode": "screen",
+    "passed": true,
+    "max_absolute_error": 1.4901161193847656e-08,
+    "seconds": 0.1283941470028367
+  },
+  {
+    "variant": "step_matmul",
+    "mode": "screen",
+    "passed": true,
+    "max_absolute_error": 1.4901161193847656e-08,
+    "seconds": 0.13898661699931836
+  }
+]

@@ -1,0 +1,40 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_micro4_batch_overflow_preserves_stepper_failure_state __________
+
+    def test_micro4_batch_overflow_preserves_stepper_failure_state():
+        # Arrange: finite raw rows overflow the derived group statistics.
+        from hft.models.boosting import BoostingFeatureState, boosting_feature_names
+    
+        names = boosting_feature_names("micro4-b-v1")
+        parameters = fixed_feature_parameters("micro4-b-v1")
+        reference = BoostingFeatureState("micro4-b-v1", names, parameters)
+        actual = BoostingFeatureState("micro4-b-v1", names, parameters)
+        values = np.zeros((4, 112), np.float32)
+        values[2] = np.finfo(np.float32).max
+        values[3] = -np.finfo(np.float32).max
+    
+        # Act
+        with np.errstate(over="ignore", invalid="ignore"):
+            with pytest.raises(ValueError, match="nonfinite generated"):
+                for row in values:
+                    reference.update(row)
+            with pytest.raises(ValueError, match="nonfinite generated"):
+                actual.transform(values)
+    
+        # Assert: stop at the same failed row, including its partial statistics.
+        for key in ("history", "count", "event_age", "event_run", "event_count", "event_signed", "event_ema", "_micro4_buffer"):
+>           np.testing.assert_array_equal(getattr(actual, key), getattr(reference, key))
+E           AssertionError: 
+E           Arrays are not equal
+E           
+E           Mismatched elements: 1 / 1 (100%)
+E           Max absolute difference among violations: 2
+E           Max relative difference among violations: 1.
+E            ACTUAL: array(0)
+E            DESIRED: array(2)
+
+tests/test_boosting.py:226: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_micro4_batch_overflow_preserves_stepper_failure_state
+1 failed, 92 deselected in 1.54s

@@ -1,0 +1,266 @@
+def boosting_feature_names(recipe: str) -> tuple[str, ...]:
+    """Return the fixed ordered schema of a supported feature recipe."""
+    from pathlib import Path
+
+    from omegaconf import OmegaConf
+
+    if recipe not in ("a192-v1", "b252-v1", "micro4-b-v1"):
+        raise ValueError("unknown boosting feature recipe")
+    base = tuple(OmegaConf.load(Path(__file__).parents[1] / "configs/models/boosting/v1.yaml").feature_names)
+    if recipe == "a192-v1":
+        return base
+    if recipe == "b252-v1":
+        return base + tuple(
+            [f"resid_g{g}_z{s}" for g in range(4) for s in (32, 256)]
+            + [f"lead_pair{p}_{n}" for p in range(2) for n in ("best_signed_rho", "best_lag", "directional_abs_gap", "valid")]
+            + [f"detrend_g{g}_f64_over_f512" for g in range(4)]
+            + [f"bocpd_g{g}_{n}" for g in range(4) for n in ("p_run_le4", "expected_run", "entropy")]
+            + [f"group_pca_volume_g{g}_c{c}" for g in range(4) for c in range(3)]
+            + [f"group_pca_price_g{g}_c{c}" for g in range(4) for c in range(4)]
+        )
+    columns = A192FeatureState.canonical_columns()
+    price = list(range(22)) + list(range(52, 74))
+    other = [j for j in range(112) if j not in price]
+    return tuple(
+        columns
+        + [f"p_delta_{h}_{columns[j]}" for h in (1, 4, 16, 64) for j in price]
+        + [f"p_ema_{h}_{columns[j]}" for h in (4, 16, 64) for j in price]
+        + [f"other_delta_{h}_{columns[j]}" for h in (4, 16) for j in other]
+        + [f"other_ema_{h}_{columns[j]}" for h in (4, 16) for j in other]
+        + [f"micro4_pca_g{g}_c{c}" for g in range(4) for c in range(4)]
+        + [f"micro4_event_g{g}_{n}" for g in range(4) for n in ("age", "run", "decayed_count", "magnitude", "signed_change", "ema32")]
+    )
+
+
+class BoostingFeatureState:
+    """Bounded NumPy feature history shared by native and deployed prediction."""
+
+    @staticmethod
+    def groups(kind):
+        starts = (0, 11, 52, 63) if kind == "price" else (22, 33, 74, 85)
+        if kind == "micro4":
+            return [np.arange(j, j + 22) for j in (0, 22, 52, 74)]
+        return [np.arange(j, j + 11) for j in starts]
+
+    def __init__(self, recipe, feature_names, parameters):
+        self.recipe = recipe
+        self.feature_names = tuple(feature_names)
+        if recipe not in ("b252-v1", "micro4-b-v1"):
+            raise ValueError("unknown feature recipe")
+        width = 252 if recipe == "b252-v1" else 732
+        if len(self.feature_names) != width or len(set(self.feature_names)) != width:
+            raise ValueError("invalid feature schema")
+        self.parameters = self.validate_parameters(recipe, parameters)
+        if recipe == "b252-v1":
+            self.base = A192FeatureState(self.feature_names[:192])
+        self.price = np.r_[0:22, 52:74]
+        self.other = np.setdiff1d(np.arange(112), self.price)
+        self.reset()
+
+    @staticmethod
+    def validate_parameters(recipe, parameters):
+        if not isinstance(parameters, dict):
+            raise ValueError("invalid feature parameters")
+
+        def array(value, shape, positive=False):
+            raw = np.asarray(value)
+            if raw.dtype.kind not in "fiu" or raw.shape != shape:
+                raise ValueError("invalid feature parameter shape/type")
+            result = np.asarray(value, dtype=np.float64)
+            if not np.isfinite(result).all() or (positive and np.any(result <= 0)):
+                raise ValueError("invalid feature parameter values")
+            return result
+
+        if recipe == "micro4-b-v1":
+            if set(parameters) != {"means", "components", "event_scale"}:
+                raise ValueError("invalid MICRO4 parameter fields")
+            array(parameters["means"], (4, 22))
+            array(parameters["components"], (4, 4, 22))
+            array(parameters["event_scale"], (112,), True)
+        elif recipe == "b252-v1":
+            if set(parameters) != {"bocpd", "price_pca", "volume_pca"}:
+                raise ValueError("invalid B252 parameter fields")
+            p = parameters["bocpd"]
+            if not isinstance(p, dict) or set(p) != {"median", "scale"}:
+                raise ValueError("invalid BOCPD parameters")
+            array(p["median"], (4,))
+            array(p["scale"], (4,), True)
+            for key, count in (("price_pca", 4), ("volume_pca", 3)):
+                p = parameters[key]
+                if not isinstance(p, dict) or set(p) != {"mean", "scale", "components"}:
+                    raise ValueError("invalid PCA parameters")
+                array(p["mean"], (4, 11))
+                array(p["scale"], (4, 11), True)
+                array(p["components"], (4, count, 11))
+        else:
+            raise ValueError("unknown feature recipe")
+        # Copy and normalize to JSON primitives, severing caller-owned aliases.
+        return json.loads(json.dumps(parameters, allow_nan=False))
+
+    def reset(self):
+        self.history = np.zeros((512, 112), np.float32)
+        self.levels = np.zeros((512, 4), np.float64)
+        self.deltas = np.zeros((272, 4), np.float32)
+        self.count = 0
+        self.averages = {h: np.zeros(112, np.float32) for h in (4, 16, 64)}
+        self.residual_mean = {h: np.zeros(4, np.float32) for h in (32, 256)}
+        self.residual_energy = {h: np.zeros(4, np.float32) for h in (32, 256)}
+        self.event_age = np.zeros(4, np.float32)
+        self.event_run = np.zeros(4, np.float32)
+        self.event_count = np.zeros(4, np.float64)
+        self.event_signed = np.zeros(4, np.float32)
+        self.event_ema = np.zeros(4, np.float32)
+        if self.recipe == "b252-v1":
+            self.base.reset()
+            self._init_bocpd()
+
+    def _init_bocpd(self):
+        from math import lgamma, pi
+
+        r = np.arange(129, dtype=np.float64)
+        self.bk = r + 2
+        self.ba = 2 + 0.5 * (r + 1)
+        self.bdf = 2 * self.ba
+        self.bscale = (self.bk + 1) / (self.ba * self.bk)
+        self.bnorm = (np.array([lgamma(x) for x in (self.bdf + 1) / 2])
+                      - np.array([lgamma(x) for x in self.bdf / 2])
+                      - 0.5 * np.log(self.bdf * pi) - 0.5 * np.log(self.bscale))
+        self.bfresh = lgamma(2.5) - lgamma(2) - 0.5 * np.log(4 * pi)
+        self.blp = np.full((4, 129), -np.inf)
+        self.bmu = np.zeros((4, 129))
+        self.bbeta = np.ones((4, 129))
+
+    @staticmethod
+    def _logsum(value):
+        maximum = value.max(axis=1)
+        return maximum + np.log(np.exp(value - maximum[:, None]).sum(axis=1))
+
+    def _bocpd(self, change):
+        p = self.parameters["bocpd"]
+        z = (change - np.asarray(p["median"])) / np.asarray(p["scale"])
+        if not self.count:
+            self.blp[:, 0] = 0
+            self.bmu[:, 0] = z / 2
+            self.bbeta[:, 0] = 1 + 0.25 * z * z
+            return np.tile([1.0, 0.0, 0.0], (4, 1)).ravel()
+        d = z[:, None] - self.bmu[:, :128]
+        beta = self.bbeta[:, :128]
+        ell = self.bnorm[:128] - 0.5 * np.log(beta) - ((self.bdf[:128] + 1) / 2) * np.log1p(d*d / (beta * self.bscale[:128] * self.bdf[:128]))
+        lw = np.empty_like(self.blp)
+        hazard = np.r_[np.full(128, np.log(1/128)), 0.0]
+        lw[:, 0] = self.bfresh - 2.5 * np.log1p(z*z/4) + self._logsum(self.blp + hazard)
+        lw[:, 1:] = self.blp[:, :128] + np.log(127/128) + ell
+        self.blp = lw - self._logsum(lw)[:, None]
+        self.bmu[:, 1:] = (self.bk[:128] * self.bmu[:, :128] + z[:, None]) / (self.bk[:128] + 1)
+        self.bbeta[:, 1:] = beta + 0.5 * (self.bk[:128] / (self.bk[:128] + 1)) * d*d
+        self.bmu[:, 0] = z / 2
+        self.bbeta[:, 0] = 1 + 0.25 * z*z
+        prob = np.exp(self.blp)
+        ent = np.zeros_like(prob)
+        np.multiply(prob, self.blp, out=ent, where=prob > 0)
+        return np.column_stack((prob[:, :5].sum(1), prob @ np.arange(129), -ent.sum(1))).ravel()
+
+    def _pca(self, current, key, kind):
+        p = self.parameters[key]
+        return np.concatenate([
+            ((current[g] - np.asarray(m, np.float32)) / np.asarray(s, np.float32)) @ np.asarray(c, np.float32).T
+            for g, m, s, c in zip(self.groups(kind), p["mean"], p["scale"], p["components"])
+        ])
+
+    def _lead(self):
+        out = []
+        n = min(self.count + 1, 272)
+        ds = self.deltas[(np.arange(self.count + 1 - n, self.count + 1)) % 272]
+        for left, right in ((0, 2), (1, 3)):
+            directions = []
+            for source, target in ((right, left), (left, right)):
+                correlations = []
+                for lag in (1, 2, 4, 8, 16):
+                    if self.count + 1 < 256 + lag:
+                        correlations.append(0.0)
+                        continue
+                    x, y = ds[-256-lag:-lag, source], ds[-256:, target]
+                    sx, sy = x.sum(dtype=np.float64), y.sum(dtype=np.float64)
+                    vx = (x*x).sum(dtype=np.float64) - sx*sx/256
+                    vy = (y*y).sum(dtype=np.float64) - sy*sy/256
+                    cov = (x*y).sum(dtype=np.float64) - sx*sy/256
+                    correlations.append(cov / np.sqrt(max(vx*vy, 1e-6)) if vx > 1e-6 and vy > 1e-6 else 0.0)
+                best = int(np.argmax(np.abs(correlations)))
+                directions.append((correlations[best], (1,2,4,8,16)[best]))
+            out.extend((directions[0][0], directions[0][1], abs(directions[0][0])-abs(directions[1][0]), float(self.count >= 271)))
+        return out
+
+    def _detrend(self):
+        if self.count < 511:
+            return np.zeros(4)
+        rms = []
+        for w in (64, 512):
+            x = self.levels[np.arange(self.count-w+1, self.count+1) % 512]
+            j = np.arange(w, dtype=np.float64)
+            a, b, c = x.sum(0), (x*x).sum(0), j @ x
+            sj, sj2 = j.sum(), (j*j).sum()
+            slope = (w*c-sj*a)/(w*sj2-sj*sj)
+            intercept = (a-slope*sj)/w
+            sse = b-2*intercept*a-2*slope*c+w*intercept*intercept+2*intercept*slope*sj+slope*slope*sj2
+            rms.append(np.sqrt(np.maximum(sse/w, 0)))
+        return rms[0] / (rms[1] + np.float32(1e-6))
+
+    def update(self, features):
+        current = np.asarray(features, np.float32)
+        if current.shape != (112,) or not np.isfinite(current).all():
+            raise ValueError("expected 112 finite features")
+        previous = self.history[(self.count-1) % 512]
+        change = current - previous if self.count else np.zeros(112, np.float32)
+        for h in self.averages:
+            alpha = np.float32(2/(h+1))
+            self.averages[h] = alpha*change + (np.float32(1)-alpha)*self.averages[h]
+        if self.recipe == "micro4-b-v1":
+            parts = [current]
+            for h in (1,4,16,64):
+                parts.append(current[self.price] - self.history[(self.count-h)%512, self.price] if self.count >= h else np.zeros(44, np.float32))
+            parts.extend(self.averages[h][self.price] for h in (4,16,64))
+            for h in (4,16):
+                parts.append(current[self.other] - self.history[(self.count-h)%512, self.other] if self.count >= h else np.zeros(68, np.float32))
+            parts.extend(self.averages[h][self.other] for h in (4,16))
+            params = self.parameters
+            groups = self.groups("micro4")
+            parts.append(np.concatenate([(current[g]-np.asarray(m,np.float32))@np.asarray(c,np.float32).T for g,m,c in zip(groups,params["means"],params["components"])]))
+            events = []
+            signed = np.asarray([change[g].mean() for g in groups], np.float32)
+            alpha = np.float32(2/33)
+            self.event_ema = alpha*(signed-self.event_signed if self.count else np.zeros(4,np.float32)) + (np.float32(1)-alpha)*self.event_ema
+            for i,g in enumerate(groups):
+                hit = (np.abs(change[g]) > np.asarray(params["event_scale"],np.float32)[g]).mean() > 0.25
+                self.event_age[i] = 0 if hit else (self.event_age[i]+1 if self.count else 0)
+                self.event_run[i] = self.event_run[i]+1 if hit and self.count else float(hit)
+                self.event_count[i] = 0.95*self.event_count[i] + float(hit)
+                events.extend((self.event_age[i],self.event_run[i],self.event_count[i],np.abs(change[g]).mean(),signed[i],self.event_ema[i]))
+            self.event_signed = signed
+            parts.append(events)
+        else:
+            level = np.asarray([np.median(current[g]) for g in self.groups("price")],np.float32)
+            oldlevel = self.levels[(self.count-1)%512].copy()
+            self.levels[self.count%512] = level
+            self.deltas[self.count%272] = level-oldlevel.astype(np.float32) if self.count else 0
+            residual = []
+            for h in (32,256):
+                alpha = np.float32(2/(h+1))
+                self.residual_mean[h] = (np.float32(1)-alpha)*self.residual_mean[h] + alpha*level
+                r = level-self.residual_mean[h]
+                self.residual_energy[h] = (np.float32(1)-alpha)*self.residual_energy[h] + alpha*r*r
+                residual.append(r/(np.sqrt(self.residual_energy[h])+np.float32(1e-6)))
+            parts = [self.base.update(current),np.stack(residual,axis=1).ravel(),self._lead(),self._detrend(),self._bocpd(level.astype(np.float64)-oldlevel if self.count else np.zeros(4)),self._pca(current,"volume_pca","volume"),self._pca(current,"price_pca","price")]
+        result = np.concatenate([np.asarray(p,np.float32).ravel() for p in parts])
+        if not np.isfinite(result).all():
+            raise ValueError("nonfinite generated features")
+        self.history[self.count%512] = current
+        self.count += 1
+        return result
+
+    def transform(self, features):
+        values = np.asarray(features,np.float32)
+        if values.ndim != 2 or values.shape[1] != 112 or not np.isfinite(values).all():
+            raise ValueError("expected [N,112] finite features")
+        return np.asarray([self.update(row) for row in values],np.float32).reshape(len(values),len(self.feature_names))
+
+

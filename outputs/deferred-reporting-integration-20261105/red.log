@@ -1,0 +1,172 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___________ test_cuda_reporting_transfers_are_bounded_per_group[gru] ___________
+
+write_sequences = <function write_sequences.<locals>.write at 0x76c14b9a0040>
+family = 'gru'
+
+    @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+    @pytest.mark.parametrize("family", ["gru", "deeplob"])
+    def test_cuda_reporting_transfers_are_bounded_per_group(write_sequences, family):
+        # Arrange
+        import logging
+    
+        from torch.utils._python_dispatch import TorchDispatchMode
+    
+        from hft.models import DeepLOBModel, GRUModel
+        from hft.models.training import fit_recurrent_batch
+    
+        class Transfers(TorchDispatchMode):
+            def __init__(self):
+                self.copies = self.scalars = 0
+    
+            def __torch_dispatch__(self, function, types, args=(), kwargs=None):
+                kwargs = kwargs or {}
+                if args and isinstance(args[0], torch.Tensor) and args[0].device.type == "cuda":
+                    if (
+                        function == torch.ops.aten._to_copy.default
+                        and str(kwargs.get("device")) == "cpu"
+                    ):
+                        self.copies += 1
+                    if function == torch.ops.aten._local_scalar_dense.default:
+                        self.scalars += 1
+                return function(*args, **kwargs)
+    
+        batches = tuple(SequenceDataset(write_sequences(ids=(11,))))
+        results, transfers = [], []
+        previous = logging.getLogger("hft.models.training").level
+        logging.getLogger("hft.models.training").setLevel(logging.WARNING)
+    
+        # Act
+        try:
+            for chunk in (1000, 5000):
+                model = (
+                    GRUModel(hidden_size=2, num_layers=1)
+                    if family == "gru"
+                    else DeepLOBModel(
+                        conv_channels=2,
+                        instrument_channels=2,
+                        auxiliary_channels=2,
+                        inception_channels=2,
+                        hidden_size=2,
+                        early_temporal_layers=0,
+                        late_temporal_layers=1,
+                        auxiliary_encoder="mlp",
+                        grouped_instruments=True,
+                        extra_feature_names=["p_ema_4_i0_p0"],
+                        feature_compile="off",
+                    )
+                )
+                model.network.cuda().train()
+                optimizer = torch.optim.AdamW(model.network.parameters())
+                counter = Transfers()
+                with counter:
+                    result = fit_recurrent_batch(
+                        model.network,
+                        batches,
+                        optimizer=optimizer,
+                        training=TrainingConfig(device="cuda", chunk_length=chunk),
+                    )
+                results.append(result)
+                transfers.append((counter.copies, counter.scalars, 20000 // chunk))
+        finally:
+            logging.getLogger("hft.models.training").setLevel(previous)
+    
+        # Assert
+        for result, (copies, scalars, chunks) in zip(results, transfers, strict=True):
+            assert result.statistics.elements == 39802
+            assert result.statistics.updates == chunks
+            assert result.predictions[0].shape == (20000, 2)
+            assert np.isfinite(result.predictions[0]).all()
+>           assert copies <= 4, transfers
+E           AssertionError: [(20, 140, 20), (4, 28, 4)]
+E           assert 20 <= 4
+
+tests/test_training.py:325: AssertionError
+_________ test_cuda_reporting_transfers_are_bounded_per_group[deeplob] _________
+
+write_sequences = <function write_sequences.<locals>.write at 0x76c020769260>
+family = 'deeplob'
+
+    @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+    @pytest.mark.parametrize("family", ["gru", "deeplob"])
+    def test_cuda_reporting_transfers_are_bounded_per_group(write_sequences, family):
+        # Arrange
+        import logging
+    
+        from torch.utils._python_dispatch import TorchDispatchMode
+    
+        from hft.models import DeepLOBModel, GRUModel
+        from hft.models.training import fit_recurrent_batch
+    
+        class Transfers(TorchDispatchMode):
+            def __init__(self):
+                self.copies = self.scalars = 0
+    
+            def __torch_dispatch__(self, function, types, args=(), kwargs=None):
+                kwargs = kwargs or {}
+                if args and isinstance(args[0], torch.Tensor) and args[0].device.type == "cuda":
+                    if (
+                        function == torch.ops.aten._to_copy.default
+                        and str(kwargs.get("device")) == "cpu"
+                    ):
+                        self.copies += 1
+                    if function == torch.ops.aten._local_scalar_dense.default:
+                        self.scalars += 1
+                return function(*args, **kwargs)
+    
+        batches = tuple(SequenceDataset(write_sequences(ids=(11,))))
+        results, transfers = [], []
+        previous = logging.getLogger("hft.models.training").level
+        logging.getLogger("hft.models.training").setLevel(logging.WARNING)
+    
+        # Act
+        try:
+            for chunk in (1000, 5000):
+                model = (
+                    GRUModel(hidden_size=2, num_layers=1)
+                    if family == "gru"
+                    else DeepLOBModel(
+                        conv_channels=2,
+                        instrument_channels=2,
+                        auxiliary_channels=2,
+                        inception_channels=2,
+                        hidden_size=2,
+                        early_temporal_layers=0,
+                        late_temporal_layers=1,
+                        auxiliary_encoder="mlp",
+                        grouped_instruments=True,
+                        extra_feature_names=["p_ema_4_i0_p0"],
+                        feature_compile="off",
+                    )
+                )
+                model.network.cuda().train()
+                optimizer = torch.optim.AdamW(model.network.parameters())
+                counter = Transfers()
+                with counter:
+                    result = fit_recurrent_batch(
+                        model.network,
+                        batches,
+                        optimizer=optimizer,
+                        training=TrainingConfig(device="cuda", chunk_length=chunk),
+                    )
+                results.append(result)
+                transfers.append((counter.copies, counter.scalars, 20000 // chunk))
+        finally:
+            logging.getLogger("hft.models.training").setLevel(previous)
+    
+        # Assert
+        for result, (copies, scalars, chunks) in zip(results, transfers, strict=True):
+            assert result.statistics.elements == 39802
+            assert result.statistics.updates == chunks
+            assert result.predictions[0].shape == (20000, 2)
+            assert np.isfinite(result.predictions[0]).all()
+>           assert copies <= 4, transfers
+E           AssertionError: [(20, 140, 20), (4, 28, 4)]
+E           assert 20 <= 4
+
+tests/test_training.py:325: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_training.py::test_cuda_reporting_transfers_are_bounded_per_group[gru]
+FAILED tests/test_training.py::test_cuda_reporting_transfers_are_bounded_per_group[deeplob]
+2 failed, 16 deselected in 8.77s

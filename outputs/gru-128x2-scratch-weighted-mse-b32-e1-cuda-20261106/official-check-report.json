@@ -1,0 +1,11 @@
+{
+  "structural_warmup_order_reset_ownership_check": true,
+  "processed_steps": 80000,
+  "python": "3.11",
+  "onnxruntime": "1.23.2",
+  "strict_prediction_allclose_passed": false,
+  "max_absolute_error": 9.40561294555664e-05,
+  "real_batch_wp_difference": -1.0777092862568338e-06,
+  "full_validation_cpu_ort_scored": false,
+  "diagnostic": "Long recurrent float32 paths differ. ORT vs float64 reference RMS3.15e-6; CUDA vs ORT RMS1.48e-5. No model or runtime was modified to hide differences."
+}

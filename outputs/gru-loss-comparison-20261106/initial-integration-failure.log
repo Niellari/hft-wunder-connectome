@@ -1,0 +1,23 @@
+Traceback (most recent call last):
+  File "/home/andrey/Documents/wunder-connectome/outputs/gru-loss-comparison-20261106/run.py", line 312, in <module>
+    main()
+  File "/home/andrey/Documents/wunder-connectome/outputs/gru-loss-comparison-20261106/run.py", line 297, in main
+    run_variant(name, cfg, train, valid, reference, check["initial_weights_sha256"])
+  File "/home/andrey/Documents/wunder-connectome/outputs/gru-loss-comparison-20261106/run.py", line 211, in run_variant
+    model.fit(train, training=TrainingConfig(**OmegaConf.to_container(cfg.training)))
+  File "/home/andrey/Documents/wunder-connectome/outputs/gru-loss-comparison-20261106/source_snapshot/hft/models/base.py", line 177, in fit
+    return fit(
+           ^^^^
+  File "/home/andrey/Documents/wunder-connectome/outputs/gru-loss-comparison-20261106/source_snapshot/hft/models/training.py", line 901, in fit
+    result = model.fit_batch(
+             ^^^^^^^^^^^^^^^^
+  File "/home/andrey/Documents/wunder-connectome/outputs/gru-loss-comparison-20261106/run.py", line 187, in tracked_fit_batch
+    result = original_fit_batch(batches, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/andrey/Documents/wunder-connectome/outputs/gru-loss-comparison-20261106/source_snapshot/hft/models/gru.py", line 104, in fit_batch
+    return fit_recurrent_batch(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/andrey/Documents/wunder-connectome/outputs/gru-loss-comparison-20261106/source_snapshot/hft/models/training.py", line 665, in fit_recurrent_batch
+    deferred_statistics.append((mse.detach(), selected.sum(), gradient_norm.detach()))
+                                ^^^
+NameError: name 'mse' is not defined

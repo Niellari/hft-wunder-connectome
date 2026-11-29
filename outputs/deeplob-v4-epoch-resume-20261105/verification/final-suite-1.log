@@ -1,0 +1,14 @@
+....sss...............................                                   [100%]
+=============================== warnings summary ===============================
+tests/test_training_resume.py::test_group_checkpoint_resume
+tests/test_training_resume.py::test_resume_keeps_loaded_weights_and_uses_fresh_adamw
+tests/test_training_resume.py::test_resume_zero_mid_and_epoch_end[0]
+tests/test_training_resume.py::test_resume_zero_mid_and_epoch_end[2]
+tests/test_training_resume.py::test_resume_restores_partial_epoch_statistics[0]
+tests/test_training_resume.py::test_resume_restores_partial_epoch_statistics[5]
+tests/test_training_monitoring.py::test_custom_batch_recipe_checkpoints_and_resumes[1]
+  /home/andrey/Documents/wunder-connectome/src/hft/models/base.py:174: RuntimeWarning: Checkpoint has no optimizer/RNG state; continuing with fresh AdamW
+    return fit(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+35 passed, 3 skipped, 7 warnings in 205.78s (0:03:25)

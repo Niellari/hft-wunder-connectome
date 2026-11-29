@@ -1,0 +1,80 @@
+In file included from /home/andrey/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/include/python3.11/Python.h:12,
+                 from /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/triton/backends/nvidia/driver.c:9:
+/home/andrey/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/include/python3.11/pyconfig.h:1796:9: warning: ‘_POSIX_C_SOURCE’ redefined
+ 1796 | #define _POSIX_C_SOURCE 200809L
+      |         ^~~~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/bits/libc-header-start.h:33,
+                 from /usr/include/stdlib.h:26,
+                 from /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/triton/backends/nvidia/include/cuda.h:56,
+                 from /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/triton/backends/nvidia/driver.c:1:
+/usr/include/features.h:319:10: note: this is the location of the previous definition
+  319 | # define _POSIX_C_SOURCE        202405L
+      |          ^~~~~~~~~~~~~~~
+PROBE cuda original {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+PROBE cuda deferred_stats {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+PROBE cuda deferred_predictions {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+PROBE cuda deferred_both {'steps': 79, 'exact_step_gradients_weights_adamw': True, 'exact_predictions': True, 'exact_statistics': True, 'prediction_max_abs': 0.0}
+WARMED original
+WARMED deferred_stats
+WARMED deferred_predictions
+WARMED deferred_both
+GROUP 0 0 original 2.1664924349970534
+GROUP 0 0 deferred_stats 2.100702386997
+GROUP 0 0 deferred_predictions 2.084877736000635
+GROUP 0 0 deferred_both 2.052654929997516
+GROUP 0 1 deferred_stats 2.0860347900015768
+GROUP 0 1 deferred_predictions 2.073485023996909
+GROUP 0 1 deferred_both 2.045950397994602
+GROUP 0 1 original 2.0513208049960667
+GROUP 0 2 deferred_predictions 2.038940516002185
+GROUP 0 2 deferred_both 2.033644508999714
+GROUP 0 2 original 2.0573662919996423
+GROUP 0 2 deferred_stats 2.0476730709997355
+GROUP 0 3 deferred_both 2.0796305910043884
+GROUP 0 3 original 2.1029458539996995
+GROUP 0 3 deferred_stats 2.0959011259983527
+GROUP 0 3 deferred_predictions 2.0811330910000834
+GROUP 0 4 original 2.0963293470049393
+GROUP 0 4 deferred_stats 2.093407261003449
+GROUP 0 4 deferred_predictions 2.0652134520059917
+GROUP 0 4 deferred_both 2.084230464999564
+GROUP 1 0 deferred_stats 2.1553116099967156
+GROUP 1 0 deferred_predictions 2.1198107919990434
+GROUP 1 0 deferred_both 2.1380507219946594
+GROUP 1 0 original 2.1244495390055818
+GROUP 1 1 deferred_predictions 2.045003215993347
+GROUP 1 1 deferred_both 2.0399765129986918
+GROUP 1 1 original 2.063063689995033
+GROUP 1 1 deferred_stats 2.060954304994084
+GROUP 1 2 deferred_both 2.052257205999922
+GROUP 1 2 original 2.0641710620038793
+GROUP 1 2 deferred_stats 2.058634474997234
+GROUP 1 2 deferred_predictions 2.04183930799627
+GROUP 1 3 original 2.0630113719962537
+GROUP 1 3 deferred_stats 2.0608251730009215
+GROUP 1 3 deferred_predictions 2.061705279003945
+GROUP 1 3 deferred_both 2.047488265001448
+GROUP 1 4 deferred_stats 2.057456871996692
+GROUP 1 4 deferred_predictions 2.051860874002159
+GROUP 1 4 deferred_both 2.0414331880019745
+GROUP 1 4 original 2.0623492950035143
+GROUP 2 0 deferred_predictions 2.046487753999827
+GROUP 2 0 deferred_both 2.0430057999983546
+GROUP 2 0 original 2.096422681999684
+GROUP 2 0 deferred_stats 2.094464027999493
+GROUP 2 1 deferred_both 2.070985329002724
+GROUP 2 1 original 2.0783662449975964
+GROUP 2 1 deferred_stats 2.123724363002111
+GROUP 2 1 deferred_predictions 2.0632787619979354
+GROUP 2 2 original 2.0715477210032986
+GROUP 2 2 deferred_stats 2.0571387669988326
+GROUP 2 2 deferred_predictions 2.049374842994439
+GROUP 2 2 deferred_both 2.0463309090046096
+GROUP 2 3 deferred_stats 2.068811682998785
+GROUP 2 3 deferred_predictions 2.1912207920031506
+GROUP 2 3 deferred_both 2.1429057830027887
+GROUP 2 3 original 2.2607074240004295
+GROUP 2 4 deferred_predictions 2.2527414630021667
+GROUP 2 4 deferred_both 2.2799488570017274
+GROUP 2 4 original 2.2661562860012054
+GROUP 2 4 deferred_stats 2.169566014999873

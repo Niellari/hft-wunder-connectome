@@ -1,0 +1,14 @@
+In file included from /home/andrey/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/include/python3.11/Python.h:12,
+                 from /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/triton/backends/nvidia/driver.c:9:
+/home/andrey/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/include/python3.11/pyconfig.h:1796:9: warning: ‘_POSIX_C_SOURCE’ redefined
+ 1796 | #define _POSIX_C_SOURCE 200809L
+      |         ^~~~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/bits/libc-header-start.h:33,
+                 from /usr/include/stdlib.h:26,
+                 from /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/triton/backends/nvidia/include/cuda.h:56,
+                 from /home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/triton/backends/nvidia/driver.c:1:
+/usr/include/features.h:319:10: note: this is the location of the previous definition
+  319 | # define _POSIX_C_SOURCE        202405L
+      |          ^~~~~~~~~~~~~~~
+FIRST CALL reduce-overhead 11.467428306001239
+PROBE PASSED reduce-overhead {"features": 2.384185791015625e-07, "state": 1.1920928955078125e-07, "prediction": 2.384185791015625e-07, "gradient": 1.4901161193847656e-08, "parameter": 6.705522537231445e-08, "loss": 0.0}

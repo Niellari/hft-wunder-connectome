@@ -1,0 +1,60 @@
+WAITING FOR GPU: epoch=1/1 seq=9184 | loss=0.873603 wp_t0=0.328308 wp_t1=0.349186 weighted_pearson=0.338747 | grad_norm_max=1.50407 clipped=7.6% | elapsed=00:43:56
+WAITING FOR GPU: epoch=1/1 seq=9280 | loss=0.912192 wp_t0=0.405343 wp_t1=0.471064 weighted_pearson=0.438204 | grad_norm_max=1.98946 clipped=11.4% | elapsed=00:44:29
+WAITING FOR GPU: epoch=1/1 seq=9344 | loss=1.01004 wp_t0=0.396060 wp_t1=0.392392 weighted_pearson=0.394226 | grad_norm_max=3.38706 clipped=13.9% | elapsed=00:44:53
+WAITING FOR GPU: epoch=1/1 seq=9440 | loss=0.852013 wp_t0=0.407553 wp_t1=0.383588 weighted_pearson=0.395570 | grad_norm_max=0.887306 clipped=0.0% | elapsed=00:45:30
+WAITING FOR GPU: epoch=1/1 seq=9568 | loss=1.01602 wp_t0=0.418441 wp_t1=0.357477 weighted_pearson=0.387959 | grad_norm_max=1.34009 clipped=15.2% | elapsed=00:46:02
+WAITING FOR GPU: epoch=1/1 seq=9696 | loss=0.814557 wp_t0=0.339540 wp_t1=0.435201 weighted_pearson=0.387371 | grad_norm_max=1.46932 clipped=5.1% | elapsed=00:46:31
+WAITING FOR GPU: epoch=1/1 seq=9824 | loss=0.832505 wp_t0=0.384490 wp_t1=0.398661 weighted_pearson=0.391576 | grad_norm_max=1.20583 clipped=2.5% | elapsed=00:47:01
+WAITING FOR GPU: epoch=1/1 seq=9952 | loss=0.912105 wp_t0=0.334062 wp_t1=0.356688 weighted_pearson=0.345375 | grad_norm_max=0.984909 clipped=0.0% | elapsed=00:47:31
+WAITING FOR GPU: epoch=1/1 seq=10080 | loss=0.818734 wp_t0=0.431956 wp_t1=0.377687 weighted_pearson=0.404822 | grad_norm_max=1.3766 clipped=2.5% | elapsed=00:48:01
+WAITING FOR GPU: epoch=1/1 seq=10208 | loss=0.858311 wp_t0=0.355980 wp_t1=0.345601 weighted_pearson=0.350791 | grad_norm_max=1.41718 clipped=3.8% | elapsed=00:48:31
+WAITING FOR GPU: epoch=1/1 seq=10336 | loss=0.881288 wp_t0=0.378967 wp_t1=0.353577 weighted_pearson=0.366272 | grad_norm_max=2.40771 clipped=6.3% | elapsed=00:49:01
+WAITING FOR GPU: epoch=1/1 seq=10464 | loss=0.940411 wp_t0=0.479500 wp_t1=0.396505 weighted_pearson=0.438003 | grad_norm_max=1.1409 clipped=5.1% | elapsed=00:49:30
+WAITING FOR GPU: epoch=1/1 seq=10592 | loss=0.850996 wp_t0=0.397051 wp_t1=0.473493 weighted_pearson=0.435272 | grad_norm_max=2.61477 clipped=7.6% | elapsed=00:49:59
+GPU TRAINING FINISHED; STARTING BENCHMARK
+CUDA VERIFIED {"prediction": 1.7881393432617188e-07, "gradient": 7.450580596923828e-09, "parameter": 7.450580596923828e-08, "loss": 0.0}
+TRAIN 0 0 original 7.018947944998217
+TRAIN 0 0 vectorized 2.119326241001545
+TRAIN 0 0 hybrid 2.0866890320030507
+TRAIN 0 1 vectorized 2.0663082269966253
+TRAIN 0 1 hybrid 2.122749329995713
+TRAIN 0 1 original 7.146038003003923
+TRAIN 0 2 hybrid 2.142418153001927
+TRAIN 0 2 original 6.948268601998279
+TRAIN 0 2 vectorized 2.0892093729999033
+TRAIN 0 3 original 7.028462674003094
+TRAIN 0 3 vectorized 2.1172098639945034
+TRAIN 0 3 hybrid 2.159537781000836
+TRAIN 0 4 vectorized 2.185521430001245
+TRAIN 0 4 hybrid 2.2622528879946913
+TRAIN 0 4 original 7.096425017000001
+TRAIN 1 0 vectorized 2.083138804002374
+TRAIN 1 0 hybrid 2.091378288998385
+TRAIN 1 0 original 6.941706443998555
+TRAIN 1 1 hybrid 2.1285035490000155
+TRAIN 1 1 original 6.856124548998196
+TRAIN 1 1 vectorized 2.118396802994539
+TRAIN 1 2 original 7.099964805005584
+TRAIN 1 2 vectorized 2.078943361004349
+TRAIN 1 2 hybrid 2.17364248100057
+TRAIN 1 3 vectorized 2.120156102006149
+TRAIN 1 3 hybrid 2.0881818830021075
+TRAIN 1 3 original 6.991622096000356
+TRAIN 1 4 hybrid 2.130905599005928
+TRAIN 1 4 original 6.906793991001905
+TRAIN 1 4 vectorized 2.179810952999105
+TRAIN 2 0 hybrid 2.2014720809966093
+TRAIN 2 0 original 6.959204206003051
+TRAIN 2 0 vectorized 2.1375140719974297
+TRAIN 2 1 original 7.098144165996928
+TRAIN 2 1 vectorized 2.14422843799548
+TRAIN 2 1 hybrid 2.1073337380003068
+TRAIN 2 2 vectorized 2.2562499129999196
+TRAIN 2 2 hybrid 2.2073048849997576
+TRAIN 2 2 original 6.91362607699557
+TRAIN 2 3 hybrid 2.1434834610045073
+TRAIN 2 3 original 6.876661446993239
+TRAIN 2 3 vectorized 2.219763758999761
+TRAIN 2 4 original 7.219492543998058
+TRAIN 2 4 vectorized 2.269576863000111
+TRAIN 2 4 hybrid 2.1340827599997283

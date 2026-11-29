@@ -1,0 +1,56 @@
+E501 Line too long (112 > 100)
+   --> src/hft/models/artifacts.py:908:101
+    |
+906 |                     or deployment.get("engine") != "xgboost_onnx"
+907 |                     or not isinstance(names,list)
+908 |                     or _schema_hash(names) != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
+    |                                                                                                     ^^^^^^^^^^^^
+909 |                     or deployment.get("feature_schema_sha256") != _schema_hash(names)):
+910 |                 raise ValueError("invalid boosting deployment schema")
+    |
+
+E501 Line too long (173 > 100)
+   --> src/hft/models/artifacts.py:940:101
+    |
+938 | …
+939 | …oyment")
+940 | … else [1, 1, width]) or outputs["prediction"].shape != (["N",2] if kind == "boosting" else [1, 1, 2]):
+    |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+941 | … match deployment")
+942 | …
+    |
+
+E501 Line too long (142 > 100)
+  --> src/hft/submission/builder.py:85:101
+   |
+83 | …
+84 | …
+85 | …0000 if isinstance(model, XGBoostModel) else 128, model.input_size)).astype(np.float32)
+   |                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+86 | …
+87 | …pickle=False)
+   |
+
+E501 Line too long (132 > 100)
+  --> src/hft/submission/runtime.py:32:101
+   |
+30 |                     or hashlib.sha256(json.dumps(names,separators=(",", ":")).encode()).hexdigest()
+31 |                        != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
+32 |                     or metadata.get("feature_schema_sha256") != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"):
+   |                                                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+33 |                 raise ValueError("invalid boosting deployment schema")
+34 |             self.feature_state = A192FeatureState(names)
+   |
+
+E501 Line too long (114 > 100)
+   --> src/hft/submission/runtime.py:190:101
+    |
+188 |             features = self.feature_state.update(state)
+189 |             if data_point.need_prediction:
+190 |                 value = np.asarray(self.session.run(["prediction"], {"features":features[None]})[0][0],np.float32)
+    |                                                                                                     ^^^^^^^^^^^^^^
+191 |                 if value.shape != (2,) or not np.isfinite(value).all():
+192 |                     raise ValueError("invalid boosting prediction")
+    |
+
+Found 9 errors (4 fixed, 5 remaining).

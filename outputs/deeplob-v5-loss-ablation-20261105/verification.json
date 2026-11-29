@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "variants": 4,
+  "updates_per_variant": 2528,
+  "full_validation_sequences": 1873,
+  "full_validation_scored_rows": 3528273,
+  "saved_weights_match_validated": true,
+  "source_data_unchanged": true,
+  "submission_crc_ok": true,
+  "submission_sha256": "170a7ff2bec87af3c39fb0eb6f50f6250b1ad9701bcc9a1d45ecf5c5dd9c1889"
+}

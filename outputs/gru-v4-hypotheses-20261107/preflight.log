@@ -1,0 +1,49 @@
+/home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/torch/nn/modules/rnn.py:1440: UserWarning: RNN module weights are not part of single contiguous chunk of memory. This means they need to be compacted at every call, possibly greatly increasing memory usage. To compact weights again call flatten_parameters(). (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/native/cudnn/RNN.cpp:1481.)
+  result = _VF.gru(
+/home/andrey/Documents/wunder-connectome/outputs/gru-v4-hypotheses-20261107/preflight.py:88: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  float((a - b).abs().max())
+{
+  "status": "passed",
+  "real_train_batches": 2,
+  "checks": [
+    {
+      "variant": "baseline",
+      "optimizer_steps": 79,
+      "status": "passed"
+    },
+    {
+      "variant": "cosine_lr",
+      "optimizer_steps": 79,
+      "status": "passed"
+    },
+    {
+      "variant": "clipped_target",
+      "optimizer_steps": 79,
+      "status": "passed"
+    },
+    {
+      "variant": "chunk256_accum4",
+      "optimizer_steps": 20,
+      "status": "passed"
+    },
+    {
+      "variant": "chunk512_accum2",
+      "optimizer_steps": 20,
+      "status": "passed"
+    },
+    {
+      "variant": "chunk1024",
+      "optimizer_steps": 20,
+      "status": "passed"
+    }
+  ],
+  "baseline_weight_max_error": 0.0,
+  "grouped_prediction_max_error": 1.7881393432617188e-07,
+  "accumulated_loss_and_gradient_match": true,
+  "equal_chunk_optimizer_steps_per_epoch": [
+    6640,
+    6640,
+    6640
+  ]
+}

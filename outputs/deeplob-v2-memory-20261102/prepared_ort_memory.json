@@ -1,0 +1,13 @@
+{
+  "variant": "prepared_ort",
+  "mode": "memory",
+  "passed": true,
+  "max_absolute_error": 0.0,
+  "full_pass_seconds": 7.165715188006288,
+  "init_seconds": 0.00783624700125074,
+  "rss_before_bytes": 129781760,
+  "rss_after_bytes": 141705216,
+  "session_warm_rss_increment_bytes": 11923456,
+  "peak_rss_bytes": 150528000,
+  "callback_numpy_buffer_bytes": 14280
+}

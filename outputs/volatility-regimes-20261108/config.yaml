@@ -1,0 +1,11 @@
+data:
+  train: data/train.parquet
+  valid: data/valid.parquet
+reference: outputs/gru-v4-hypotheses-20261107
+window: 256
+threshold_stride: 32
+quantiles: [0.3333333333333333, 0.6666666666666666]
+columns: [i0_p0, i0_p1, i0_p2, i0_p3, i0_p4, i0_p5, i0_p6, i0_p7, i0_p8, i0_p9, i0_p10, i0_p11, i0_p12, i0_p13, i0_p14, i0_p15, i0_p16, i0_p17, i0_p18, i0_p19, i0_p20, i0_p21]
+variants: [baseline, clipped_target, chunk256_accum4]
+seeds: [42, 43, 44]
+arrow_threads: 4

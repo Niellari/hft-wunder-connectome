@@ -1,0 +1,25 @@
+project_root: /home/andrey/Documents/wunder-connectome
+output_dir: outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106
+runtime:
+  torch_threads: 4
+  torch_interop_threads: 1
+  arrow_cpu_threads: 4
+  arrow_io_threads: 2
+  allow_tf32: false
+overrides:
+- models/gru@model=v1
+- training=gpu
+- training.epochs=1
+- training.learning_rate=0.001
+- training.batch_size=4
+- training.chunk_length=256
+- training.seed=42
+- training.log_every_sequences=128
+- training.validation_every_batches=1024
+- training.validation_sample_batches=50
+- data.valid_mask=data/valid_mask.parquet
+- outputs.artifact=outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/artifact
+- outputs.checkpoints=outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/checkpoints
+- outputs.report=outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/validation.json
+- training.loss.name=weighted_mse
+reference_report: outputs/gru-v3-calibrated-20261106/report.json

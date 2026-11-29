@@ -1,0 +1,6 @@
+{
+  "launcher_pid": 83079,
+  "started_msk": "2026-11-06T04:00:44.277571+03:00",
+  "run_dir": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-2048x1024-cuda-20261106",
+  "same_train_selection_as_a192": true
+}

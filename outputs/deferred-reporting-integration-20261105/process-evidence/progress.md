@@ -1,0 +1,9 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-11-05-deferred-reporting.md
+Pre-flight: Task1 produces unchanged BatchTrainingResult consumed by Task2 continuation/progress checks; Task3 documents the same CUDA scope. No shared-interface conflict.
+Execution: inline in existing AK_research checkout under preserved user preference. Existing uncommitted changes snapshotted; no commits, installs or new core modules.
+Task 1: complete — CUDA regression RED2 failures:20 D2H copies and140 CUDA scalar reads for20 chunks. GREEN2 passed after local buffers; scalar bound preserves4 safety/control reads per chunk. Core training arithmetic unchanged.
+Task 2: CPU real-data parity exact across79 optimizer steps. GPU training-file run25 passed/1 device-availability skip; covers collect off/on, warmup, tails, owned arrays, nonfinite loss/gradient and optimizer exceptions. Added CUDA DEBUG case afterwards; run separately before completion. Real CUDA parity and short isolated timing now running.
+Task 2: real CUDA integrated helper vs frozen original passed exact predictions/statistics/step hashes on32 full real batches and79 AdamW updates. Short timing smoke (64 batches perpass,3repeats) completed; source hashes verified. Full CPU suite and CUDA compatibility selection now running. No source edits planned pending review.
+
+Task 2 complete: full CPU retry386 passed/25 CUDA skipped, CUDA selection30 passed; GRU exact real-data probe added after reviewer Minor finding, all79 AdamW steps/predictions/statistics exact on32 batches. Initial CPU process exited143 with no failures; repeat exited0. Source hashes verified.
+Task 3 complete: docs describe automatic CUDA scope and memory; Ruff/format/diff checks passed. Review no Critical/Important; Minor coverage gap resolved. Final choice: keep current branch and changes uncommitted per agreed task scope; no merge/push.

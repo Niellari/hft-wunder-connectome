@@ -1,0 +1,8 @@
+{
+  "state": "failed",
+  "phase": "error",
+  "pid": 32939,
+  "started_msk": "2026-11-05T12:37:30.580781+03:00",
+  "updated_msk": "2026-11-05T12:54:00.831268+03:00",
+  "error": "ValueError('invalid training state')"
+}

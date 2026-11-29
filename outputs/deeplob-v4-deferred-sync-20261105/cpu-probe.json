@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "variants": {
+    "original": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    },
+    "deferred_stats": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    },
+    "deferred_predictions": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    },
+    "deferred_both": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    }
+  },
+  "real_batch_ids": [
+    17032544
+  ]
+}

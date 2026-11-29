@@ -1,0 +1,193 @@
+..............................F........                                  [100%]
+=================================== FAILURES ===================================
+_______________________ test_boosting_hydra_composition ________________________
+
+_target_ = <class 'hft.models.boosting.XGBoostModel'>, _partial_ = False
+args = ()
+kwargs = {'input_size': None, 'output_size': 2, 'max_depth': 5, 'min_child_weight': 19.74076879748695, ...}
+full_key = 'model'
+
+    def _call_target(
+        _target_: Callable[..., Any],
+        _partial_: bool,
+        args: Tuple[Any, ...],
+        kwargs: Dict[str, Any],
+        full_key: str,
+    ) -> Any:
+        """Call target (type) with args and kwargs."""
+        try:
+            args, kwargs = _extract_pos_args(args, kwargs)
+            # detaching configs from parent.
+            # At this time, everything is resolved and the parent link can cause
+            # issues when serializing objects in some scenarios.
+            for arg in args:
+                if OmegaConf.is_config(arg):
+                    arg._set_parent(None)
+            for v in kwargs.values():
+                if OmegaConf.is_config(v):
+                    v._set_parent(None)
+        except Exception as e:
+            msg = (
+                f"Error in collecting args and kwargs for '{_convert_target_to_string(_target_)}':"
+                + f"\n{repr(e)}"
+            )
+            if full_key:
+                msg += f"\nfull_key: {full_key}"
+    
+            raise InstantiationException(msg) from e
+    
+        resolved_target_name = _get_resolved_target_name_for_check(_target_)
+        effective_target, effective_args, effective_kwargs = _authorize_target_invocation(
+            _target_,
+            args,
+            kwargs,
+            full_key,
+            allow_incomplete_partial=_partial_,
+        )
+        discovery_path = _authorize_discovery_path(
+            effective_target, effective_args, effective_kwargs, full_key
+        )
+    
+        try:
+            if _partial_:
+                deferred = _DeferredTarget(_target_, *args, **kwargs)
+                deferred._hydra_resolved_from = discovery_path or resolved_target_name
+                deferred._hydra_full_key = full_key
+                return deferred
+>           result = _target_(*args, **kwargs)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/instantiate/_instantiate2.py:129: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <hft.models.boosting.XGBoostModel object at 0x74532dd87ad0>
+feature_names = ['i0_p3', 'i0_v4', 'i0_v21', 'i0_v0', 'a6', 'i0_v19', 'vt_ema_16_i0_v4', 'i0_v15', 'i0_v9', 'i0_v20', 'vt_ema_4_i0_dv0... 'i1_p7', 'vt_ema_4_i0_dv3', 'vt_ema_16_i0_v14', 'p_ema_4_i0_p2', 'p_ema_64_i0_p13', 'p_ema_64_i0_p0', 'p_ema_4_i0_p8']
+input_size = None, output_size = 2, max_depth = 5
+min_child_weight = 19.74076879748695, subsample = 0.887847801371473
+colsample_bytree = 0.6003939968101376, reg_lambda = 0.1755360591963206
+reg_alpha = 0.13997797105735274, gamma = 2.728581516007416
+
+    def __init__(
+        self,
+        feature_names,
+        *,
+        input_size=112,
+        output_size=2,
+        max_depth=5,
+        min_child_weight=19.74076879748695,
+        subsample=0.887847801371473,
+        colsample_bytree=0.6003939968101376,
+        reg_lambda=0.1755360591963206,
+        reg_alpha=0.13997797105735274,
+        gamma=2.728581516007416,
+    ):
+        from hft.utils import FEATURE_COLUMNS
+    
+        A192FeatureState(feature_names)
+        if input_size != 112 or type(input_size) is not int or output_size != 2:
+>           raise ValueError("boosting requires canonical 112 inputs and two outputs")
+E           ValueError: boosting requires canonical 112 inputs and two outputs
+
+src/hft/models/boosting.py:272: ValueError
+
+The above exception was the direct cause of the following exception:
+
+    def test_boosting_hydra_composition():
+        # Arrange
+        from hydra.utils import instantiate
+    
+        from hft.configuration import compose_notebook_config
+    
+        root = Path(__file__).parents[1]
+        # Act
+        cfg = compose_notebook_config(
+            root / "src/hft/configs",
+            "workflow",
+            project_root=root,
+            overrides=["training=boosting", "~models/gru@model", "+models/boosting@model=v1"],
+        )
+>       model = instantiate(cfg.model)
+                ^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_boosting.py:332: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/instantiate/_instantiate2.py:251: in instantiate
+    return _instantiate_impl(config, args, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/instantiate/_instantiate2.py:299: in _instantiate_impl
+    return instantiate_node(
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/instantiate/_instantiate2.py:420: in instantiate_node
+    return _call_target(_target_, partial, args, kwargs, full_key)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+_target_ = <class 'hft.models.boosting.XGBoostModel'>, _partial_ = False
+args = ()
+kwargs = {'input_size': None, 'output_size': 2, 'max_depth': 5, 'min_child_weight': 19.74076879748695, ...}
+full_key = 'model'
+
+    def _call_target(
+        _target_: Callable[..., Any],
+        _partial_: bool,
+        args: Tuple[Any, ...],
+        kwargs: Dict[str, Any],
+        full_key: str,
+    ) -> Any:
+        """Call target (type) with args and kwargs."""
+        try:
+            args, kwargs = _extract_pos_args(args, kwargs)
+            # detaching configs from parent.
+            # At this time, everything is resolved and the parent link can cause
+            # issues when serializing objects in some scenarios.
+            for arg in args:
+                if OmegaConf.is_config(arg):
+                    arg._set_parent(None)
+            for v in kwargs.values():
+                if OmegaConf.is_config(v):
+                    v._set_parent(None)
+        except Exception as e:
+            msg = (
+                f"Error in collecting args and kwargs for '{_convert_target_to_string(_target_)}':"
+                + f"\n{repr(e)}"
+            )
+            if full_key:
+                msg += f"\nfull_key: {full_key}"
+    
+            raise InstantiationException(msg) from e
+    
+        resolved_target_name = _get_resolved_target_name_for_check(_target_)
+        effective_target, effective_args, effective_kwargs = _authorize_target_invocation(
+            _target_,
+            args,
+            kwargs,
+            full_key,
+            allow_incomplete_partial=_partial_,
+        )
+        discovery_path = _authorize_discovery_path(
+            effective_target, effective_args, effective_kwargs, full_key
+        )
+    
+        try:
+            if _partial_:
+                deferred = _DeferredTarget(_target_, *args, **kwargs)
+                deferred._hydra_resolved_from = discovery_path or resolved_target_name
+                deferred._hydra_full_key = full_key
+                return deferred
+            result = _target_(*args, **kwargs)
+        except Exception as e:
+            if _partial_:
+                msg = (
+                    f"Error in creating partial({_convert_target_to_string(_target_)}, ...) object:"
+                    + f"\n{repr(e)}"
+                )
+            else:
+                msg = f"Error in call to target '{_convert_target_to_string(_target_)}':\n{repr(e)}"
+>           raise InstantiationException(_with_full_key(msg, full_key)) from e
+E           hydra.errors.InstantiationException: Error in call to target 'hft.models.boosting.XGBoostModel':
+E           ValueError('boosting requires canonical 112 inputs and two outputs')
+E           full_key: model
+
+../../.cache/connectome-boosting-py312/lib/python3.12/site-packages/hydra/_internal/instantiate/_instantiate2.py:138: InstantiationException
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_boosting_hydra_composition - hydra.errors...
+1 failed, 38 passed in 17.77s

@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "max_errors": {
+    "prediction": 1.7881393432617188e-07,
+    "gradient": 7.450580596923828e-09,
+    "parameter": 7.450580596923828e-08,
+    "loss": 0.0
+  },
+  "chunks": 3,
+  "group_size": 32
+}

@@ -1,0 +1,22 @@
+defaults:
+  - /models/base@_here_
+  - _self_
+
+_target_: hft.models.deeplob.DeepLOBModel
+input_size: 112 # Fixed canonical schema; other widths are unsupported.
+conv_channels: 16 # Positive integer: intermediate channels per instrument.
+instrument_channels: 32 # Positive integer: output channels per instrument.
+auxiliary_channels: 16 # Positive integer: output channels of a.
+inception_channels: 64 # Positive integer: channels per Inception path.
+hidden_size: 64 # Positive integer: LSTM state width.
+use_projection: true
+negative_slope: 0.01 # Finite number >=0; LeakyReLU coefficient.
+early_temporal_layers: 2 # Integer >=0, after EACH of the first two spatial Conv.
+late_temporal_layers: 2 # Integer >=0, after the spatial Conv across full width.
+auxiliary_encoder: cnn # cnn | mlp; MLP has no separate temporal state.
+grouped_instruments: false # true | false; independent weights in groups=2.
+
+# Optional causal history branch; empty keeps legacy architectures unchanged.
+extra_feature_names: []
+extra_hidden_size: 32
+extra_output_size: 16

@@ -1,0 +1,60 @@
+[
+  {
+    "version": "v2",
+    "recipe": "b252-v1",
+    "train_batches": 1,
+    "train_rows": 64,
+    "rounds": 3,
+    "fit_seconds": 18.11345229699873,
+    "actual_device": "cuda:0",
+    "zip_size": 14870,
+    "synthetic_zip_check": {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v2-v3-integration-20261106-r2/v2/artifact",
+      "output": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v2-v3-integration-20261106-r2/v2/submission.zip",
+      "size_bytes": 14870,
+      "isolated_check": true,
+      "max_absolute_error": 1.4901161193847656e-08,
+      "probe_steps": 80000,
+      "probe_steps_per_second": 1387.6842499968254,
+      "full_test_runtime_verified": false,
+      "target_linux_verified": false
+    },
+    "real_runtime": {
+      "events": 40000,
+      "seconds": 28.673809596002684,
+      "events_per_second": 1395.0012420245778,
+      "max_abs_error": 1.4901161193847656e-08,
+      "inherited_ru_maxrss_mib": 1667.69140625,
+      "memory_note": "ru_maxrss inherits parent fork high-water mark; do not interpret as runtime peak RAM. See ../boosting-v2-v3-integration-20261106-final/result.json for VmHWM."
+    }
+  },
+  {
+    "version": "v3",
+    "recipe": "micro4-b-v1",
+    "train_batches": 1,
+    "train_rows": 64,
+    "rounds": 3,
+    "fit_seconds": 6.335420714000065,
+    "actual_device": "cuda:0",
+    "zip_size": 17635,
+    "synthetic_zip_check": {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v2-v3-integration-20261106-r2/v3/artifact",
+      "output": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v2-v3-integration-20261106-r2/v3/submission.zip",
+      "size_bytes": 17635,
+      "isolated_check": true,
+      "max_absolute_error": 1.4901161193847656e-08,
+      "probe_steps": 80000,
+      "probe_steps_per_second": 5372.210241003544,
+      "full_test_runtime_verified": false,
+      "target_linux_verified": false
+    },
+    "real_runtime": {
+      "events": 40000,
+      "seconds": 7.639544483998179,
+      "events_per_second": 5235.914272609337,
+      "max_abs_error": 1.4901161193847656e-08,
+      "inherited_ru_maxrss_mib": 1845.1796875,
+      "memory_note": "ru_maxrss inherits parent fork high-water mark; do not interpret as runtime peak RAM. See ../boosting-v2-v3-integration-20261106-final/result.json for VmHWM."
+    }
+  }
+]

@@ -1,0 +1,86 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_____________ test_chunk_feature_operation_growth_is_sublinear[v4] _____________
+
+version = 'v4'
+
+    @pytest.mark.parametrize("version", ["v4", "v5"])
+    def test_chunk_feature_operation_growth_is_sublinear(version):
+        # Arrange
+        from torch.utils._python_dispatch import TorchDispatchMode
+    
+        from hft.models.deeplob import _CausalFeatureBranch
+    
+        class OperationCounter(TorchDispatchMode):
+            def __init__(self):
+                super().__init__()
+                self.count = 0
+    
+            def __torch_dispatch__(self, function, types, args=(), kwargs=None):
+                self.count += 1
+                return function(*args, **(kwargs or {}))
+    
+        branch = _CausalFeatureBranch(list(preset(version).extra_feature_names))
+        raw = torch.from_numpy(np.random.default_rng(19).normal(size=(2, 512, 112)).astype(np.float32))
+        counts = []
+    
+        # Act
+        for length in (64, 512):
+            state = branch.initial_state(2)
+            counter = OperationCounter()
+            with counter:
+                branch.features(raw[:, :length], state)
+            counts.append(counter.count)
+    
+        # Assert
+        # An 8x longer chunk must not cause an 8x longer sequence of dispatched
+        # operators. This guards vectorization without timing-dependent assertions.
+>       assert counts[1] < 3 * counts[0], counts
+E       AssertionError: [1490, 11794]
+E       assert 11794 < (3 * 1490)
+
+tests/test_deeplob_features.py:74: AssertionError
+_____________ test_chunk_feature_operation_growth_is_sublinear[v5] _____________
+
+version = 'v5'
+
+    @pytest.mark.parametrize("version", ["v4", "v5"])
+    def test_chunk_feature_operation_growth_is_sublinear(version):
+        # Arrange
+        from torch.utils._python_dispatch import TorchDispatchMode
+    
+        from hft.models.deeplob import _CausalFeatureBranch
+    
+        class OperationCounter(TorchDispatchMode):
+            def __init__(self):
+                super().__init__()
+                self.count = 0
+    
+            def __torch_dispatch__(self, function, types, args=(), kwargs=None):
+                self.count += 1
+                return function(*args, **(kwargs or {}))
+    
+        branch = _CausalFeatureBranch(list(preset(version).extra_feature_names))
+        raw = torch.from_numpy(np.random.default_rng(19).normal(size=(2, 512, 112)).astype(np.float32))
+        counts = []
+    
+        # Act
+        for length in (64, 512):
+            state = branch.initial_state(2)
+            counter = OperationCounter()
+            with counter:
+                branch.features(raw[:, :length], state)
+            counts.append(counter.count)
+    
+        # Assert
+        # An 8x longer chunk must not cause an 8x longer sequence of dispatched
+        # operators. This guards vectorization without timing-dependent assertions.
+>       assert counts[1] < 3 * counts[0], counts
+E       AssertionError: [1490, 11794]
+E       assert 11794 < (3 * 1490)
+
+tests/test_deeplob_features.py:74: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_deeplob_features.py::test_chunk_feature_operation_growth_is_sublinear[v4]
+FAILED tests/test_deeplob_features.py::test_chunk_feature_operation_growth_is_sublinear[v5]
+2 failed, 23 deselected in 2.89s

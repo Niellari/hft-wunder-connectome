@@ -1,0 +1,11 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-runtime-probe-20261106/artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/micro4-cache-benchmark-20261106/candidate.zip",
+  "size_bytes": 231842,
+  "isolated_check": true,
+  "max_absolute_error": 3.8743019104003906e-07,
+  "probe_steps": 80000,
+  "probe_steps_per_second": 5704.202873206098,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false
+}

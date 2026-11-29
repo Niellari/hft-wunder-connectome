@@ -1,0 +1,158 @@
+{
+  "before": {
+    "t0": 0.18273905921423608,
+    "t1": -0.004110955098073757,
+    "weighted_pearson": 0.08931405205808116,
+    "blocks": 8,
+    "blocks_with_scored_rows": 8,
+    "selected_rows": 14104,
+    "effective_scored_rows": 14104,
+    "metric_clip": [
+      -2.0,
+      2.0
+    ],
+    "metric_specification": "global_wp",
+    "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+    "split": "valid",
+    "scoring_policy": "official",
+    "max_sequences": null,
+    "artifact": null,
+    "elapsed_seconds": 11.535274396002933,
+    "rows_seen": 160000,
+    "scope": "limited",
+    "epoch": 0,
+    "train_batches_seen": 0,
+    "validation_seq_ids": [
+      44346154,
+      76519709,
+      588396927,
+      862422078,
+      1076040639,
+      1244303139,
+      1415815547,
+      1800296747
+    ],
+    "validation_sample_batches": 8,
+    "duration_seconds": 11.535274396002933
+  },
+  "after": {
+    "t0": 0.32775031678495514,
+    "t1": 0.40623987363847125,
+    "weighted_pearson": 0.3669950952117132,
+    "blocks": 8,
+    "blocks_with_scored_rows": 8,
+    "selected_rows": 14104,
+    "effective_scored_rows": 14104,
+    "metric_clip": [
+      -2.0,
+      2.0
+    ],
+    "metric_specification": "global_wp",
+    "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+    "split": "valid",
+    "scoring_policy": "official",
+    "max_sequences": null,
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-train-20261105/artifact",
+    "elapsed_seconds": 12.224407355002768,
+    "rows_seen": 160000
+  },
+  "training_seconds": 88.93992336099473,
+  "selected_epoch": 2,
+  "history": [
+    {
+      "epoch": 1,
+      "training_mse": 0.9091234746258104,
+      "validation": {
+        "t0": 0.1981222793244056,
+        "t1": 0.29265681277505656,
+        "weighted_pearson": 0.24538954604973107,
+        "blocks": 8,
+        "blocks_with_scored_rows": 8,
+        "selected_rows": 14104,
+        "effective_scored_rows": 14104,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+        "split": "valid",
+        "scoring_policy": "official",
+        "max_sequences": null,
+        "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-train-20261105/checkpoints/batch-0000000032",
+        "elapsed_seconds": 11.360924626998894,
+        "rows_seen": 160000,
+        "scope": "full",
+        "epoch": 1,
+        "train_batches_seen": 32,
+        "validation_seq_ids": [
+          44346154,
+          76519709,
+          588396927,
+          862422078,
+          1076040639,
+          1244303139,
+          1415815547,
+          1800296747
+        ],
+        "validation_sample_batches": 8,
+        "duration_seconds": 11.360924626998894
+      },
+      "optimizer_steps": 632
+    },
+    {
+      "epoch": 2,
+      "training_mse": 0.8848163253152673,
+      "validation": {
+        "t0": 0.32775031678495514,
+        "t1": 0.40623987363847125,
+        "weighted_pearson": 0.3669950952117132,
+        "blocks": 8,
+        "blocks_with_scored_rows": 8,
+        "selected_rows": 14104,
+        "effective_scored_rows": 14104,
+        "metric_clip": [
+          -2.0,
+          2.0
+        ],
+        "metric_specification": "global_wp",
+        "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+        "split": "valid",
+        "scoring_policy": "official",
+        "max_sequences": null,
+        "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-train-20261105/checkpoints/batch-0000000064",
+        "elapsed_seconds": 11.565057681000326,
+        "rows_seen": 160000,
+        "scope": "full",
+        "epoch": 2,
+        "train_batches_seen": 64,
+        "validation_seq_ids": [
+          44346154,
+          76519709,
+          588396927,
+          862422078,
+          1076040639,
+          1244303139,
+          1415815547,
+          1800296747
+        ],
+        "validation_sample_batches": 8,
+        "duration_seconds": 11.565057681000326
+      },
+      "optimizer_steps": 1264
+    }
+  ],
+  "delta_weighted_pearson": 0.27768104315363207,
+  "submission": {
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-train-20261105/artifact",
+    "output": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-train-20261105/submission.zip",
+    "size_bytes": 349630,
+    "isolated_check": true,
+    "max_absolute_error": 1.043081283569336e-07,
+    "probe_steps": 512,
+    "probe_steps_per_second": 4672.011813011261,
+    "full_test_runtime_verified": false,
+    "target_linux_verified": false
+  },
+  "limitations": "32 train batches,8 fixed validation batches,2 epochs; one seed; no full dataset training or hidden-test guarantee"
+}

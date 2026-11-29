@@ -1,0 +1,99 @@
+{
+  "passed": true,
+  "events": 40000,
+  "batches": [
+    256678,
+    751005
+  ],
+  "repeats": 3,
+  "feature_state_and_prediction_equality": "bitwise exact",
+  "global_wp": {
+    "t0": -0.011665004135084598,
+    "t1": -0.04516661843707032,
+    "weighted_pearson": -0.02841581128607746,
+    "blocks": 2,
+    "blocks_with_scored_rows": 2,
+    "selected_rows": 3210,
+    "effective_scored_rows": 3210,
+    "metric_clip": [
+      -2.0,
+      2.0
+    ],
+    "metric_specification": "global_wp",
+    "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+  },
+  "peak_process_rss": "VmHWM:\t 1058484 kB",
+  "process_rss_mib": 797.0390625,
+  "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+  "numpy": "2.5.4",
+  "xgboost": "3.4.1",
+  "threads": 1,
+  "baseline": "Frozen code with parameter cache and feature buffer; excludes submission-only I/O binding",
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v3-micro4-b-runtime-probe-20261106/artifact",
+  "weights_sha256": "bcab96ad39d2727517110c2d61b1379e9878468992f654ecec4b87bbd54a7756",
+  "scope": "Two full real validation batches; runtime probe weights with synthetic training targets; concurrent validation; WP is only parity proof, not model quality",
+  "results": {
+    "features": {
+      "stepper": {
+        "seconds": [
+          6.424876367997058,
+          5.511796924001828,
+          5.920209771000373
+        ],
+        "median_seconds": 5.920209771000373,
+        "events_per_second": 6756.51734435771,
+        "cpu_seconds": [
+          6.398106995999999,
+          5.505935433999998,
+          5.913594542999995
+        ]
+      },
+      "batch": {
+        "seconds": [
+          1.1718032879980456,
+          1.1106885000008333,
+          1.1105717919999734
+        ],
+        "median_seconds": 1.1106885000008333,
+        "events_per_second": 36013.697809935,
+        "cpu_seconds": [
+          1.170506463999999,
+          1.1095537290000017,
+          1.1095383680000026
+        ]
+      },
+      "speedup": 5.330216141605797
+    },
+    "features_and_trees": {
+      "stepper": {
+        "seconds": [
+          5.714594590997876,
+          6.718807843000832,
+          6.6619173220024095
+        ],
+        "median_seconds": 6.6619173220024095,
+        "events_per_second": 6004.277457465801,
+        "cpu_seconds": [
+          5.7085694769999975,
+          6.707213240999998,
+          6.62953401
+        ]
+      },
+      "batch": {
+        "seconds": [
+          1.430841910001618,
+          1.585576547000528,
+          1.8651544079984888
+        ],
+        "median_seconds": 1.585576547000528,
+        "events_per_second": 25227.416535435597,
+        "cpu_seconds": [
+          1.4293500019999996,
+          1.5793772660000016,
+          1.8528257220000057
+        ]
+      },
+      "speedup": 4.201574080169711
+    }
+  }
+}

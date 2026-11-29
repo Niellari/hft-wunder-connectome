@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "losses": {
+    "mse": 2.503333330154419,
+    "weighted_mse": 4.190714359283447,
+    "mixed_50": 3.3470239639282227,
+    "mse_then_weighted": 2.503333330154419
+  },
+  "initial_weights_sha256": "60515af62ec0a28e72477fc51ac68a573cb310a78391beec8c7d00e781c8fabf"
+}

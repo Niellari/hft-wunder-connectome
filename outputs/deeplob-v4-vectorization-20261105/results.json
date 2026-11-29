@@ -1,0 +1,833 @@
+{
+  "completed": true,
+  "configuration": {
+    "project_root": "/home/andrey/Documents/wunder-connectome",
+    "artifact": "outputs/deeplob-v4-train-20261105/artifact",
+    "data": "data/train.parquet",
+    "full_run": "outputs/deeplob-v4-full-e1-cuda-20261105",
+    "seed": 42,
+    "threads": 2,
+    "inference_cpu": 8,
+    "inference_threads": 1,
+    "training_threads": 4,
+    "arrow_threads": 2,
+    "inference_batches": 5,
+    "pytorch_inference_batches": 1,
+    "repeats": 3,
+    "warmup_events": 256,
+    "training_groups": 5,
+    "training_group_size": 32,
+    "chunk_length": 256,
+    "offline_chunk_length": 512,
+    "learning_rate": 0.0003,
+    "gradient_clip": 1.0,
+    "allow_tf32": false,
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": false,
+    "feature_rtol": 1e-05,
+    "feature_atol": 2e-06,
+    "prediction_rtol": 0.0001,
+    "prediction_atol": 1e-05
+  },
+  "comparisons": {
+    "training": {
+      "original": {
+        "seconds": 35.067128439986845,
+        "speedup": 1.0,
+        "time_reduction_percent": 0.0
+      },
+      "vectorized": {
+        "seconds": 10.580446023006516,
+        "speedup": 3.3143336645483163,
+        "time_reduction_percent": 69.82802272757043
+      },
+      "hybrid": {
+        "seconds": 10.773647183996218,
+        "speedup": 3.2548985353889752,
+        "time_reduction_percent": 69.27707610152906
+      }
+    },
+    "onnx": {
+      "original": {
+        "seconds": 14.583555058001366,
+        "speedup": 1.0,
+        "time_reduction_percent": 0.0
+      },
+      "vectorized": {
+        "seconds": 16.395476491998124,
+        "speedup": 0.8894865034949686,
+        "time_reduction_percent": -12.424415218308749
+      },
+      "hybrid": {
+        "seconds": 17.08043927601102,
+        "speedup": 0.853816159077568,
+        "time_reduction_percent": -17.121231469824096
+      }
+    },
+    "pytorch": {
+      "original": {
+        "seconds": 32.441822979999415,
+        "speedup": 1.0,
+        "time_reduction_percent": 0.0
+      },
+      "vectorized": {
+        "seconds": 32.22529357500025,
+        "speedup": 1.006719237622932,
+        "time_reduction_percent": 0.6674390805123886
+      },
+      "hybrid": {
+        "seconds": 34.528008209999825,
+        "speedup": 0.9395799138684108,
+        "time_reduction_percent": -6.430542547767915
+      }
+    },
+    "chunked": {
+      "original": {
+        "seconds": 10.08606913100084,
+        "speedup": 1.0,
+        "time_reduction_percent": 0.0
+      },
+      "vectorized": {
+        "seconds": 1.5214450970015605,
+        "speedup": 6.629269206544688,
+        "time_reduction_percent": 84.91538103456774
+      },
+      "hybrid": {
+        "seconds": 1.825870392996876,
+        "speedup": 5.523978684185881,
+        "time_reduction_percent": 81.89710610464857
+      }
+    }
+  },
+  "reports": {
+    "verification": {
+      "passed": true,
+      "real_batch_ids": [
+        196413200,
+        938738064,
+        949500827,
+        1421339281,
+        1675922704
+      ],
+      "events": 100000,
+      "max_errors": {
+        "features": 3.5762786865234375e-07,
+        "state": 1.1920928955078125e-07,
+        "prediction": 5.960464477539063e-08,
+        "gradient": 1.4901161193847656e-08
+      }
+    },
+    "cuda-verification": {
+      "passed": true,
+      "max_errors": {
+        "prediction": 1.7881393432617188e-07,
+        "gradient": 7.450580596923828e-09,
+        "parameter": 7.450580596923828e-08,
+        "loss": 0.0
+      },
+      "chunks": 3,
+      "group_size": 32
+    },
+    "exports": {
+      "original": "d1517746c1388816653fc73dd5cf087f732eec5adbb6c41d79c8923489a87072",
+      "vectorized": "d2b549bed73947fbcc4d99b7bd816c55f17eab68eec97bcc11309bace6185459",
+      "hybrid": "d1517746c1388816653fc73dd5cf087f732eec5adbb6c41d79c8923489a87072"
+    },
+    "training": {
+      "device": "cuda",
+      "torch": "2.14.1+cu126",
+      "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+      "real_batch_ids": [
+        17032544,
+        69272950,
+        79046070,
+        83537741,
+        98340092,
+        134578136,
+        145962654,
+        154950102,
+        171775870,
+        177921498,
+        188445571,
+        194536256,
+        199342354,
+        201528260,
+        206810145,
+        216686057,
+        255731094,
+        280970196,
+        280982137,
+        287502910,
+        310399649,
+        310680558,
+        339120001,
+        352605177,
+        360022885,
+        401256010,
+        417813885,
+        427054813,
+        439399751,
+        439478712,
+        472839109,
+        495296937,
+        496837474,
+        514227336,
+        524043769,
+        536766395,
+        596641976,
+        600755387,
+        601562078,
+        613118207,
+        626047764,
+        641608031,
+        664325076,
+        675958302,
+        701827010,
+        711175665,
+        754287955,
+        761525779,
+        781401610,
+        787294343,
+        793759958,
+        797017877,
+        835781232,
+        863697493,
+        885468001,
+        886694766,
+        923439850,
+        936931172,
+        939737926,
+        940092424,
+        942776239,
+        947618747,
+        953565304,
+        962654762,
+        963686572,
+        994369099,
+        999716462,
+        1006411244,
+        1013780354,
+        1022378441,
+        1022604624,
+        1026493930,
+        1075404358,
+        1076739265,
+        1096588132,
+        1100297577,
+        1102079172,
+        1129290175,
+        1173457973,
+        1179643117,
+        1199457280,
+        1209973071,
+        1211917944,
+        1218909003,
+        1220714295,
+        1224677593,
+        1231904474,
+        1232303671,
+        1237341919,
+        1250288530,
+        1309933858,
+        1361515046,
+        1362839115,
+        1377339955,
+        1377659719,
+        1382105909,
+        1400844830,
+        1416847061,
+        1435879890,
+        1435892152,
+        1443851265,
+        1446042248,
+        1456129696,
+        1468137502,
+        1475590962,
+        1481696702,
+        1495700983,
+        1507050739,
+        1513138566,
+        1527081147,
+        1540284065,
+        1572440345,
+        1598333554,
+        1601513296,
+        1624075977,
+        1626077834,
+        1629092802,
+        1652504529,
+        1653077037,
+        1653141687,
+        1668580120,
+        1671795387,
+        1679603058,
+        1681357589,
+        1684339932,
+        1696566183,
+        1699069392,
+        1711168400,
+        1721051311,
+        1721314324,
+        1733578274,
+        1735117746,
+        1760622569,
+        1772895943,
+        1779870023,
+        1794940977,
+        1795359159,
+        1797987541,
+        1799452860,
+        1815490159,
+        1836011728,
+        1840745009,
+        1849439673,
+        1849489262,
+        1854446783,
+        1896588675,
+        1912228545,
+        1928197375,
+        1939997673,
+        1972153861,
+        1973945709,
+        1979121808,
+        2008615174,
+        2066075093,
+        2070173514,
+        2073384029,
+        2108315581,
+        2127993464,
+        2132198494,
+        2140642306
+      ],
+      "events_per_pass": 3200000,
+      "repeats": 3,
+      "groups": 5,
+      "group_size": 32,
+      "chunk": 256,
+      "seconds": {
+        "original": [
+          35.238142241003516,
+          34.796211885004595,
+          35.067128439986845
+        ],
+        "vectorized": [
+          10.577575134993822,
+          10.580446023006516,
+          11.027333044992702
+        ],
+        "hybrid": [
+          10.773647183996218,
+          10.612611801007006,
+          10.79367692500091
+        ]
+      },
+      "medians": {
+        "original": 35.067128439986845,
+        "vectorized": 10.580446023006516,
+        "hybrid": 10.773647183996218
+      },
+      "group_mean_losses": {
+        "original": [
+          1.0022387771230625,
+          1.0022418572746217,
+          1.0022412524963824
+        ],
+        "vectorized": [
+          1.0022400475049713,
+          1.0022475931543924,
+          1.0022383264426424
+        ],
+        "hybrid": [
+          1.0022379230050658,
+          1.0022430229328378,
+          1.00222894014752
+        ]
+      },
+      "max_prediction_trajectory_difference": {
+        "vectorized": 0.015419289469718933,
+        "hybrid": 0.017631299793720245
+      },
+      "peak_allocated_mib": {
+        "original": [
+          231.61767578125,
+          231.61767578125,
+          231.61767578125
+        ],
+        "vectorized": [
+          231.64111328125,
+          231.64111328125,
+          231.64111328125
+        ],
+        "hybrid": [
+          231.64111328125,
+          231.64111328125,
+          231.64111328125
+        ]
+      },
+      "concurrent_full_run_status": {
+        "state": "running",
+        "phase": "training",
+        "pid": 138171,
+        "started_msk": "2026-11-05T02:41:04.342720+03:00",
+        "updated_msk": "2026-11-05T02:41:07.376603+03:00",
+        "train_batches": 10607,
+        "valid_batches": 1873
+      },
+      "concurrent_cpu_validation": true
+    },
+    "original-control": {
+      "max_prediction_difference": 0.012354463338851929,
+      "groups": [
+        {
+          "group": 0,
+          "max_prediction_difference": 7.954239845275879e-05,
+          "mean_loss": [
+            1.0166502454958815,
+            1.0166501890450326
+          ]
+        },
+        {
+          "group": 1,
+          "max_prediction_difference": 0.0028380006551742554,
+          "mean_loss": [
+            1.0255078266184627,
+            1.0255060385210504
+          ]
+        },
+        {
+          "group": 2,
+          "max_prediction_difference": 0.003169998526573181,
+          "mean_loss": [
+            1.0689370275789707,
+            1.0689385582481723
+          ]
+        },
+        {
+          "group": 3,
+          "max_prediction_difference": 0.012067735195159912,
+          "mean_loss": [
+            0.8200195502452554,
+            0.8199873610115741
+          ]
+        },
+        {
+          "group": 4,
+          "max_prediction_difference": 0.012354463338851929,
+          "mean_loss": [
+            1.0800908423118223,
+            1.080076933814607
+          ]
+        }
+      ],
+      "identical_initial_weights": true,
+      "matched_rng_before_each_group": true,
+      "cudnn_deterministic": false
+    },
+    "onnx": {
+      "runtime": "onnx",
+      "events_per_pass": 100000,
+      "repeats": 3,
+      "real_batch_ids": [
+        196413200,
+        938738064,
+        949500827,
+        1421339281,
+        1675922704
+      ],
+      "seconds": {
+        "original": [
+          14.583555058001366,
+          12.655243851993873,
+          15.452740497996274
+        ],
+        "vectorized": [
+          16.879730808002932,
+          13.762560992006911,
+          16.395476491998124
+        ],
+        "hybrid": [
+          17.08043927601102,
+          14.582995923992712,
+          17.149648380000144
+        ]
+      },
+      "medians": {
+        "original": 14.583555058001366,
+        "vectorized": 16.395476491998124,
+        "hybrid": 17.08043927601102
+      },
+      "max_prediction_errors": {
+        "original": 0.0,
+        "vectorized": 0.0,
+        "hybrid": 0.0
+      },
+      "max_final_state_errors": {
+        "original": 0.0,
+        "vectorized": 0.0,
+        "hybrid": 0.0
+      },
+      "cpu_seconds": {
+        "original": [
+          14.581617578999996,
+          12.653213408000028,
+          15.449529647000006
+        ],
+        "vectorized": [
+          16.876811694999997,
+          13.757188487,
+          16.392704322
+        ],
+        "hybrid": [
+          17.077661421000002,
+          14.580453662000018,
+          17.146506659999986
+        ]
+      },
+      "cpu_affinity": [
+        8
+      ],
+      "per_batch_times": [
+        {
+          "repeat": 0,
+          "seq_ix": 196413200,
+          "seconds": {
+            "original": 2.2624337550005293,
+            "vectorized": 2.4506273430015426,
+            "hybrid": 2.252823187998729
+          },
+          "cpu_seconds": {
+            "original": 2.2621936080000005,
+            "vectorized": 2.450325186999999,
+            "hybrid": 2.25264565
+          }
+        },
+        {
+          "repeat": 0,
+          "seq_ix": 938738064,
+          "seconds": {
+            "vectorized": 2.4241962879968924,
+            "hybrid": 2.28874936500506,
+            "original": 2.77264375800587
+          },
+          "cpu_seconds": {
+            "vectorized": 2.4238679550000004,
+            "hybrid": 2.2884398940000015,
+            "original": 2.772285190999998
+          }
+        },
+        {
+          "repeat": 0,
+          "seq_ix": 949500827,
+          "seconds": {
+            "hybrid": 5.807752173001063,
+            "original": 2.6043586609957856,
+            "vectorized": 4.67858796800283
+          },
+          "cpu_seconds": {
+            "hybrid": 5.806364478999999,
+            "original": 2.604064702999999,
+            "vectorized": 4.677284014000001
+          }
+        },
+        {
+          "repeat": 0,
+          "seq_ix": 1421339281,
+          "seconds": {
+            "original": 4.473568932997296,
+            "vectorized": 4.613129837001907,
+            "hybrid": 4.2905005470020114
+          },
+          "cpu_seconds": {
+            "original": 4.4729503269999995,
+            "vectorized": 4.612592200999998,
+            "hybrid": 4.289927405
+          }
+        },
+        {
+          "repeat": 0,
+          "seq_ix": 1675922704,
+          "seconds": {
+            "vectorized": 2.7131893719997606,
+            "hybrid": 2.440614003004157,
+            "original": 2.4705499510018853
+          },
+          "cpu_seconds": {
+            "vectorized": 2.712742337999998,
+            "hybrid": 2.4402839930000013,
+            "original": 2.470123749999999
+          }
+        },
+        {
+          "repeat": 1,
+          "seq_ix": 196413200,
+          "seconds": {
+            "vectorized": 3.855174877004174,
+            "hybrid": 2.8197123990030377,
+            "original": 2.844359488997725
+          },
+          "cpu_seconds": {
+            "vectorized": 3.8544524100000004,
+            "hybrid": 2.819295271999998,
+            "original": 2.843650875999998
+          }
+        },
+        {
+          "repeat": 1,
+          "seq_ix": 938738064,
+          "seconds": {
+            "hybrid": 4.314784627997142,
+            "original": 2.806324047000089,
+            "vectorized": 2.4824016700003995
+          },
+          "cpu_seconds": {
+            "hybrid": 4.313999058999997,
+            "original": 2.8059658510000105,
+            "vectorized": 2.478852773
+          }
+        },
+        {
+          "repeat": 1,
+          "seq_ix": 949500827,
+          "seconds": {
+            "original": 2.3135389819944976,
+            "vectorized": 2.5462318569989293,
+            "hybrid": 2.6657959949952783
+          },
+          "cpu_seconds": {
+            "original": 2.3132655380000102,
+            "vectorized": 2.545778784999996,
+            "hybrid": 2.665360322000012
+          }
+        },
+        {
+          "repeat": 1,
+          "seq_ix": 1421339281,
+          "seconds": {
+            "vectorized": 2.442604725001729,
+            "hybrid": 2.4578729400018346,
+            "original": 2.385626978997607
+          },
+          "cpu_seconds": {
+            "vectorized": 2.442278212000005,
+            "hybrid": 2.457391201000007,
+            "original": 2.3853363940000065
+          }
+        },
+        {
+          "repeat": 1,
+          "seq_ix": 1675922704,
+          "seconds": {
+            "hybrid": 2.3248299619954196,
+            "original": 2.305394355003955,
+            "vectorized": 2.436147863001679
+          },
+          "cpu_seconds": {
+            "hybrid": 2.3244078080000037,
+            "original": 2.3049947490000022,
+            "vectorized": 2.4358263069999992
+          }
+        },
+        {
+          "repeat": 2,
+          "seq_ix": 196413200,
+          "seconds": {
+            "hybrid": 2.349969544004125,
+            "original": 2.3483040099963546,
+            "vectorized": 2.4741197260009358
+          },
+          "cpu_seconds": {
+            "hybrid": 2.3496231900000026,
+            "original": 2.347944886999997,
+            "vectorized": 2.4736691129999997
+          }
+        },
+        {
+          "repeat": 2,
+          "seq_ix": 938738064,
+          "seconds": {
+            "original": 2.6470113649993436,
+            "vectorized": 2.5369410759958555,
+            "hybrid": 3.5369659819989465
+          },
+          "cpu_seconds": {
+            "original": 2.646449433000001,
+            "vectorized": 2.5365955249999956,
+            "hybrid": 3.536361086999989
+          }
+        },
+        {
+          "repeat": 2,
+          "seq_ix": 949500827,
+          "seconds": {
+            "vectorized": 3.9490290579997236,
+            "hybrid": 3.178749426995637,
+            "original": 4.565307118005876
+          },
+          "cpu_seconds": {
+            "vectorized": 3.948263842000003,
+            "hybrid": 3.1779728509999927,
+            "original": 4.5643967110000006
+          }
+        },
+        {
+          "repeat": 2,
+          "seq_ix": 1421339281,
+          "seconds": {
+            "hybrid": 3.3781313830040745,
+            "original": 2.5145396449952386,
+            "vectorized": 4.777018394001061
+          },
+          "cpu_seconds": {
+            "hybrid": 3.377559636000001,
+            "original": 2.5142190140000054,
+            "vectorized": 4.776130778999999
+          }
+        },
+        {
+          "repeat": 2,
+          "seq_ix": 1675922704,
+          "seconds": {
+            "original": 3.377578359999461,
+            "vectorized": 2.6583682380005484,
+            "hybrid": 4.705832043997361
+          },
+          "cpu_seconds": {
+            "original": 3.376519602000002,
+            "vectorized": 2.658045063000003,
+            "hybrid": 4.704989896000001
+          }
+        }
+      ]
+    },
+    "pytorch": {
+      "runtime": "pytorch",
+      "events_per_pass": 20000,
+      "repeats": 3,
+      "real_batch_ids": [
+        196413200
+      ],
+      "seconds": {
+        "original": [
+          31.64386193500104,
+          36.54053150999971,
+          32.441822979999415
+        ],
+        "vectorized": [
+          32.22529357500025,
+          33.37181966899516,
+          27.35362093299773
+        ],
+        "hybrid": [
+          29.338808667002013,
+          37.18362744699698,
+          34.528008209999825
+        ]
+      },
+      "medians": {
+        "original": 32.441822979999415,
+        "vectorized": 32.22529357500025,
+        "hybrid": 34.528008209999825
+      },
+      "max_prediction_errors": {
+        "original": 0.0,
+        "vectorized": 0.0,
+        "hybrid": 0.0
+      },
+      "cpu_affinity": [
+        8
+      ],
+      "per_batch_times": [
+        {
+          "repeat": 0,
+          "seq_ix": 196413200,
+          "seconds": {
+            "original": 31.64386193500104,
+            "vectorized": 32.22529357500025,
+            "hybrid": 29.338808667002013
+          }
+        },
+        {
+          "repeat": 1,
+          "seq_ix": 196413200,
+          "seconds": {
+            "vectorized": 33.37181966899516,
+            "hybrid": 37.18362744699698,
+            "original": 36.54053150999971
+          }
+        },
+        {
+          "repeat": 2,
+          "seq_ix": 196413200,
+          "seconds": {
+            "hybrid": 34.528008209999825,
+            "original": 32.441822979999415,
+            "vectorized": 27.35362093299773
+          }
+        }
+      ]
+    },
+    "chunked": {
+      "events_per_pass": 100000,
+      "repeats": 3,
+      "chunk_length": 512,
+      "seconds": {
+        "original": [
+          10.08606913100084,
+          10.24664410299738,
+          8.007498658000259
+        ],
+        "vectorized": [
+          1.4380388900026446,
+          1.6712851889969897,
+          1.5214450970015605
+        ],
+        "hybrid": [
+          1.825870392996876,
+          1.4524169510041247,
+          3.503004547004821
+        ]
+      },
+      "medians": {
+        "original": 10.08606913100084,
+        "vectorized": 1.5214450970015605,
+        "hybrid": 1.825870392996876
+      },
+      "max_prediction_errors": {
+        "original": 0.0,
+        "vectorized": 1.1920928955078125e-07,
+        "hybrid": 1.1920928955078125e-07
+      },
+      "cpu_affinity": [
+        8
+      ]
+    }
+  },
+  "final_source_snapshot_sha256": {
+    "src/hft/models/deeplob.py": "5158c8ef72a2f05e724af321cf0d12faee9ef63e151e2ce851e68bcbb59c1f30",
+    "src/hft/models/training.py": "f6680e7b505d150a7ac3317e049d6d57e82ebd5de1442ef190994869cd8cf1fc",
+    "src/hft/models/base.py": "dc35f2125a7f2a5c538320aa08dfc9679beb5cf7b0885c6a95965cda4fc9b54f",
+    "src/hft/submission/runtime.py": "fdd061284f8580e4efe946f9cb93c5c2b2c0d6ef91127fc7654f8193b2e6cbc4",
+    "src/hft/submission/export.py": "e6efde9c74668637cc6beab073de0e071e755d9abae364c922a27b72135df7e8",
+    "outputs/deeplob-v4-vectorization-20261105/experiment.py": "bf5e48e8cf1cae70707a4090c64e40aca67dc9d4d184fb35d772137eef7f703c"
+  },
+  "original_artifact_sha256": {
+    "weights.pt": "2f9eb8531c30e344485bfa52207aa8de50ab094ee16c340238bd05252f33e9a6",
+    "metadata.yaml": "7243902a3dd790e273cf05a1cf64aff9ea6e41e630eb84bb1e5438c9c9ccc219"
+  },
+  "versions": {
+    "torch": "2.14.1+cu126",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.31.1",
+    "numpy": "2.4.6",
+    "pyarrow": "26.0.1"
+  },
+  "git_head": "b69639616213cc5ea615b633f234f13317994bc7",
+  "limitations": [
+    "Separate throwaway prototype; hft and original training run unchanged.",
+    "GPU benchmark excludes Parquet I/O, outer WP accumulation, validation, checkpoints and warmup.",
+    "Original CPU validation continued during GPU benchmark; CPU inference timings are noisy under background load.",
+    "CUDA training is not bitwise reproducible even for original vs original with matched RNG.",
+    "No held-out quality comparison after full retraining; no hidden-test runtime guarantee.",
+    "Peak memory is PyTorch allocated tensor memory, excludes CUDA context and the other process."
+  ]
+}

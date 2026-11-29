@@ -1,0 +1,75 @@
+{
+  "data": {
+    "train": {
+      "path": "/home/andrey/Documents/wunder-connectome/data/train.parquet",
+      "batches": 10607,
+      "events": 212140000,
+      "file_bytes": 29240219011,
+      "mtime_ns": 1793569592392111834
+    },
+    "valid": {
+      "path": "/home/andrey/Documents/wunder-connectome/data/valid.parquet",
+      "batches": 1873,
+      "events": 37460000,
+      "file_bytes": 5615509128,
+      "mtime_ns": 1793569622304914506
+    }
+  },
+  "resume_from": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e1-cuda-20261105/checkpoints/batch-0000010607",
+  "torch": "2.14.1+cu126",
+  "cuda": "12.6",
+  "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "torch_threads": 4,
+  "configuration": {
+    "data": {
+      "train": "data/train.parquet",
+      "valid": "data/valid.parquet",
+      "valid_mask": null,
+      "split": "valid",
+      "scoring_policy": "official",
+      "max_sequences": null,
+      "feature_columns": null
+    },
+    "training": {
+      "epochs": 2,
+      "chunk_length": 256,
+      "batch_size": 32,
+      "learning_rate": 0.0003,
+      "weight_decay": 0.0,
+      "gradient_clip": 1.0,
+      "device": "cuda",
+      "seed": 42,
+      "log_every_sequences": 32,
+      "validation_every_batches": 0,
+      "validation_sample_batches": 50,
+      "validation_sample_seed": 42
+    },
+    "project_root": "/home/andrey/Documents/wunder-connectome",
+    "outputs": {
+      "checkpoints": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e2-cuda-20261105/checkpoints",
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e2-cuda-20261105/artifact",
+      "report": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e2-cuda-20261105/validation.json",
+      "submission": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e2-cuda-20261105/submission.zip"
+    },
+    "model": {
+      "_target_": "hft.models.load_model",
+      "path": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-full-e1-cuda-20261105/checkpoints/batch-0000010607"
+    }
+  },
+  "runtime": {
+    "torch_threads": 4,
+    "torch_interop_threads": 1,
+    "arrow_cpu_threads": 4,
+    "arrow_io_threads": 2,
+    "allow_tf32": false
+  },
+  "git_head": "b69639616213cc5ea615b633f234f13317994bc7",
+  "git_branch": "AK_research",
+  "source_sha256": {
+    "src/hft/models/deeplob.py": "91a1f0f20c7d2b03ce4b357d97e6facdf3ce4acf0cc41c273b0840d6c79080a0",
+    "src/hft/models/base.py": "a1447767ee4dcbd09cb217a80f0acb258b6153ba8e8a9a72b49ab176ef252915",
+    "src/hft/models/training.py": "f6680e7b505d150a7ac3317e049d6d57e82ebd5de1442ef190994869cd8cf1fc",
+    "src/hft/models/artifacts.py": "7f441f868df829a55457cbde346426a884a49395c78f07fe1aeec841a2d688d2",
+    "src/hft/scripts/workflows.py": "ab34b60d54ee52cae99ecae805b43f1a31c12c0a66155bf2ef029158aad972e0"
+  }
+}

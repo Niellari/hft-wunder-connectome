@@ -1,0 +1,40 @@
+WAITING 19830
+WAITING 19830
+WAITING 19830
+WAITING 19830
+WAITING 19830
+WAITING 19830
+WAITING 19830
+CORRECTNESS v4 {'1': {'prediction_max_abs': 0.0, 'prediction_mean_abs': 0.0, 'exact_predictions': True, 'weighted_pearson': 0.5900536792060576, 'weighted_pearson_delta': 0.0, 'final_group_size': 1}, '4': {'prediction_max_abs': 3.5762786865234375e-07, 'prediction_mean_abs': 5.545123388239759e-11, 'exact_predictions': False, 'weighted_pearson': 0.5900536792042326, 'weighted_pearson_delta': -1.8249846078788323e-12, 'final_group_size': 1}, '8': {'prediction_max_abs': 2.384185791015625e-07, 'prediction_mean_abs': 5.60223013812422e-11, 'exact_predictions': False, 'weighted_pearson': 0.5900536792018936, 'weighted_pearson_delta': -4.164002476159112e-12, 'final_group_size': 1}, '16': {'prediction_max_abs': 4.76837158203125e-07, 'prediction_mean_abs': 8.940480300534404e-11, 'exact_predictions': False, 'weighted_pearson': 0.5900536792089252, 'weighted_pearson_delta': 2.867595050304317e-12, 'final_group_size': 1}, '32': {'prediction_max_abs': 4.76837158203125e-07, 'prediction_mean_abs': 8.940480300534404e-11, 'exact_predictions': False, 'weighted_pearson': 0.5900536792089252, 'weighted_pearson_delta': 2.867595050304317e-12, 'final_group_size': 1}}
+TIMING 0 0 13.0493
+TIMING 0 4 5.9576
+TIMING 0 8 4.4814
+TIMING 0 16 4.1408
+TIMING 0 32 4.1348
+TIMING 1 4 5.688
+TIMING 1 8 5.5678
+TIMING 1 16 4.3621
+TIMING 1 32 3.6288
+TIMING 1 0 12.6992
+TIMING 2 8 4.4133
+TIMING 2 16 4.3514
+TIMING 2 32 4.1961
+TIMING 2 0 13.1508
+TIMING 2 4 5.402
+CORRECTNESS v5 {'1': {'prediction_max_abs': 0.0, 'prediction_mean_abs': 0.0, 'exact_predictions': True, 'weighted_pearson': 0.5928469428265919, 'weighted_pearson_delta': 0.0, 'final_group_size': 1}, '4': {'prediction_max_abs': 1.4901161193847656e-06, 'prediction_mean_abs': 2.8117710826336406e-08, 'exact_predictions': False, 'weighted_pearson': 0.5928469424762106, 'weighted_pearson_delta': -3.5038127954578613e-10, 'final_group_size': 1}, '8': {'prediction_max_abs': 1.4901161193847656e-06, 'prediction_mean_abs': 2.811914612266264e-08, 'exact_predictions': False, 'weighted_pearson': 0.5928469424765759, 'weighted_pearson_delta': -3.5001601617068445e-10, 'final_group_size': 1}, '16': {'prediction_max_abs': 1.4901161193847656e-06, 'prediction_mean_abs': 2.8151120545771846e-08, 'exact_predictions': False, 'weighted_pearson': 0.5928469424638974, 'weighted_pearson_delta': -3.626945410672988e-10, 'final_group_size': 1}, '32': {'prediction_max_abs': 1.4901161193847656e-06, 'prediction_mean_abs': 2.8151120545771846e-08, 'exact_predictions': False, 'weighted_pearson': 0.5928469424638974, 'weighted_pearson_delta': -3.626945410672988e-10, 'final_group_size': 1}}
+TIMING 0 0 12.5114
+TIMING 0 4 5.344
+TIMING 0 8 4.4565
+TIMING 0 16 4.2594
+TIMING 0 32 3.7681
+TIMING 1 4 5.3649
+TIMING 1 8 4.4896
+TIMING 1 16 4.2789
+TIMING 1 32 3.7567
+TIMING 1 0 12.7329
+TIMING 2 8 4.7366
+TIMING 2 16 4.7086
+TIMING 2 32 3.9548
+TIMING 2 0 13.4133
+TIMING 2 4 5.5847
+COMPLETE; SOURCE AND WEIGHTS HASHES VERIFIED

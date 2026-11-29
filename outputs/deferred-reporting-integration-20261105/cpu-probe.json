@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "variants": {
+    "original": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    },
+    "integrated": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    }
+  },
+  "real_batch_ids": [
+    101260699
+  ]
+}

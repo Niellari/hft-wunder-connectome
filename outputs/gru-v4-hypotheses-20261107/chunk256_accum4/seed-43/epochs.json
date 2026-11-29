@@ -1,0 +1,127 @@
+{
+  "epochs": [
+    {
+      "epoch": 1,
+      "discovery_wp": 0.6605090528398041,
+      "best_epoch": 1,
+      "cumulative_optimizer_steps": 6640,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 383.4302048590034,
+      "validation_seconds": 23.739231718005612,
+      "group_compute_seconds": 213.6267918060039,
+      "lr_last": 0.001,
+      "peak_cuda_allocated_mib": 463.73046875
+    },
+    {
+      "epoch": 2,
+      "discovery_wp": 0.6724626057746373,
+      "best_epoch": 2,
+      "cumulative_optimizer_steps": 13280,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 386.1443924429914,
+      "validation_seconds": 23.35661447000166,
+      "group_compute_seconds": 213.75925845601887,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 463.73046875
+    },
+    {
+      "epoch": 3,
+      "discovery_wp": 0.6736421745071866,
+      "best_epoch": 3,
+      "cumulative_optimizer_steps": 19920,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 375.2504010929988,
+      "validation_seconds": 23.79015524100396,
+      "group_compute_seconds": 211.4825332969922,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 463.73046875
+    },
+    {
+      "epoch": 4,
+      "discovery_wp": 0.6747706768734865,
+      "best_epoch": 4,
+      "cumulative_optimizer_steps": 26560,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 385.3662219090038,
+      "validation_seconds": 23.742428104000282,
+      "group_compute_seconds": 217.952206050948,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 463.73046875
+    },
+    {
+      "epoch": 5,
+      "discovery_wp": 0.6756411435294497,
+      "best_epoch": 5,
+      "cumulative_optimizer_steps": 33200,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 375.98431497499405,
+      "validation_seconds": 23.858418497999082,
+      "group_compute_seconds": 211.09435553585354,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 463.73046875
+    },
+    {
+      "epoch": 6,
+      "discovery_wp": 0.676282699483963,
+      "best_epoch": 6,
+      "cumulative_optimizer_steps": 39840,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 399.60797945200466,
+      "validation_seconds": 23.39044511699467,
+      "group_compute_seconds": 232.9828990130045,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 463.73046875
+    },
+    {
+      "epoch": 7,
+      "discovery_wp": 0.6766882230417901,
+      "best_epoch": 7,
+      "cumulative_optimizer_steps": 46480,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 405.5772058930015,
+      "validation_seconds": 23.529979440005263,
+      "group_compute_seconds": 236.8391420388216,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 463.73046875
+    },
+    {
+      "epoch": 8,
+      "discovery_wp": 0.6769335318908521,
+      "best_epoch": 8,
+      "cumulative_optimizer_steps": 53120,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 409.4658546420105,
+      "validation_seconds": 23.412301017000573,
+      "group_compute_seconds": 243.91142287709226,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 463.73046875
+    },
+    {
+      "epoch": 9,
+      "discovery_wp": 0.6770480568168,
+      "best_epoch": 9,
+      "cumulative_optimizer_steps": 59760,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 411.09946559299715,
+      "validation_seconds": 23.85706232499797,
+      "group_compute_seconds": 236.85816160972172,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 463.73046875
+    },
+    {
+      "epoch": 10,
+      "discovery_wp": 0.6770612461579122,
+      "best_epoch": 10,
+      "cumulative_optimizer_steps": 66400,
+      "epoch_optimizer_steps": 6640,
+      "epoch_wall_seconds": 401.73550971600343,
+      "validation_seconds": 23.68486346800637,
+      "group_compute_seconds": 234.5584979649284,
+      "lr_last": 0.0001,
+      "peak_cuda_allocated_mib": 463.73046875
+    }
+  ],
+  "best_significant": 0.6770480568168,
+  "bad_epochs": 1,
+  "stop_reason": "maximum_epochs_reached"
+}

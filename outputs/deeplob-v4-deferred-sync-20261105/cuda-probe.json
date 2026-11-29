@@ -1,0 +1,67 @@
+{
+  "passed": true,
+  "variants": {
+    "original": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    },
+    "deferred_stats": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    },
+    "deferred_predictions": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    },
+    "deferred_both": {
+      "steps": 79,
+      "exact_step_gradients_weights_adamw": true,
+      "exact_predictions": true,
+      "exact_statistics": true,
+      "prediction_max_abs": 0.0
+    }
+  },
+  "real_batch_ids": [
+    17032544,
+    69272950,
+    79046070,
+    83537741,
+    98340092,
+    134578136,
+    145962654,
+    154950102,
+    171775870,
+    177921498,
+    188445571,
+    194536256,
+    199342354,
+    201528260,
+    206810145,
+    216686057,
+    255731094,
+    280970196,
+    280982137,
+    287502910,
+    310399649,
+    310680558,
+    339120001,
+    352605177,
+    360022885,
+    401256010,
+    417813885,
+    427054813,
+    439399751,
+    439478712,
+    472839109,
+    495296937
+  ]
+}

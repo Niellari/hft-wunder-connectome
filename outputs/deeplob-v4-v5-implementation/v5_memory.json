@@ -1,0 +1,13 @@
+{
+  "variant": "v5",
+  "mode": "memory",
+  "passed": true,
+  "max_absolute_error": 0.0,
+  "full_pass_seconds": 11.848075105001044,
+  "init_seconds": 0.018335490000026766,
+  "rss_before_bytes": 150102016,
+  "rss_after_bytes": 163635200,
+  "session_warm_rss_increment_bytes": 13533184,
+  "peak_rss_bytes": 163471360,
+  "callback_numpy_buffer_bytes": 19680
+}

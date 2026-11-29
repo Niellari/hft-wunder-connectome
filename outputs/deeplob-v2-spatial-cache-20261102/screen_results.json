@@ -1,0 +1,23 @@
+[
+  {
+    "variant": "baseline",
+    "mode": "screen",
+    "passed": true,
+    "max_absolute_error": 0.0,
+    "seconds": 0.0882630859996425
+  },
+  {
+    "variant": "split_control",
+    "mode": "screen",
+    "passed": true,
+    "max_absolute_error": 0.0,
+    "seconds": 0.09244960000069113
+  },
+  {
+    "variant": "spatial_cache",
+    "mode": "screen",
+    "passed": true,
+    "max_absolute_error": 1.4901161193847656e-08,
+    "seconds": 0.11509262799518183
+  }
+]

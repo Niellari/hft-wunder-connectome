@@ -1,0 +1,215 @@
+I001 [*] Import block is un-sorted or un-formatted
+  --> participants/nikita/notebooks/analysis_baseline.ipynb:cell 1:1:1
+   |
+ 1 | / from omegaconf import OmegaConf
+ 2 | | import polars as pl
+ 3 | | from pathlib import Path
+ 4 | | import matplotlib.pyplot as plt
+ 5 | | import onnxruntime as ort
+ 6 | | import onnx
+ 7 | | import netron
+ 8 | | import numpy as np
+ 9 | |
+10 | | from hft import FEATURE_COLUMNS, weighted_pearson
+   | |_________________________________________________^
+help: Organize imports
+  ::: cell 1
+   |
+   - from omegaconf import OmegaConf
+   - import polars as pl
+1  | from pathlib import Path
+2  +
+3  | import matplotlib.pyplot as plt
+   - import onnxruntime as ort
+   - import onnx
+4  | import netron
+5  | import numpy as np
+6  + import onnx
+7  + import onnxruntime as ort
+8  + import polars as pl
+9  + from omegaconf import OmegaConf
+10 |
+   |
+
+F811 [*] Redefinition of unused `Path` from cell 1, line 3
+ --> participants/nikita/notebooks/analysis_baseline.ipynb:cell 2:1:21
+  |
+1 | from pathlib import Path
+  |                     ^^^^ `Path` redefined here
+2 |
+3 | project_root = next(
+  |
+ ::: participants/nikita/notebooks/analysis_baseline.ipynb:cell 1:3:21
+  |
+1 | from omegaconf import OmegaConf
+2 | import polars as pl
+3 | from pathlib import Path
+  |                     ---- previous definition of `Path` here
+4 | import matplotlib.pyplot as plt
+5 | import onnxruntime as ort
+  |
+help: Remove definition: `Path`
+ ::: cell 2
+  |
+  - from pathlib import Path
+1 |
+  |
+
+E501 Line too long (110 > 100)
+ --> participants/nikita/notebooks/analysis_baseline.ipynb:cell 3:1:101
+  |
+1 | project_root = next(path for path in (Path.cwd(), *Path.cwd().parents) if (path / "pyproject.toml").is_file())
+  |                                                                                                     ^^^^^^^^^^
+2 | train_path = project_root / cfg.data_path.train
+3 | valid_path = project_root / cfg.data_path.valid
+  |
+
+E501 Line too long (106 > 100)
+  --> participants/nikita/notebooks/model_deeplob.ipynb:cell 2:30:101
+   |
+28 | overrides = ["data=debug", "training.epochs=1", "training.validation_sample_batches=1"]
+29 | overrides += json.loads(os.environ.get("DEEPLOB_OVERRIDES", "[]"))
+30 | cfg = compose_notebook_config(config_dir, "model_deeplob", project_root=project_root, overrides=overrides)
+   |                                                                                                     ^^^^^^
+31 | if os.environ.get("HFT_DATA_ROOT"):
+32 |     data_root = Path(os.environ["HFT_DATA_ROOT"]).resolve()
+   |
+
+E501 Line too long (103 > 100)
+  --> participants/nikita/notebooks/model_deeplob.ipynb:cell 2:33:101
+   |
+31 | if os.environ.get("HFT_DATA_ROOT"):
+32 |     data_root = Path(os.environ["HFT_DATA_ROOT"]).resolve()
+33 |     cfg.data.train, cfg.data.valid = str(data_root / "train.parquet"), str(data_root / "valid.parquet")
+   |                                                                                                     ^^^
+34 | run_name = f"{cfg.experiment.name}-{datetime.now():%Y%m%d-%H%M%S}-{uuid4().hex[:8]}"
+35 | cfg.experiment.name = run_name
+   |
+
+E501 Line too long (120 > 100)
+ --> participants/nikita/notebooks/model_deeplob.ipynb:cell 6:4:101
+  |
+2 |                              max_sequences=cfg.data.max_sequences)
+3 | valid_data = SequenceDataset(resolve_path(project_root, cfg.data.valid),
+4 |                              mask_path=resolve_path(project_root, cfg.data.valid_mask) if cfg.data.valid_mask else None,
+  |                                                                                                     ^^^^^^^^^^^^^^^^^^^^
+5 |                              max_sequences=cfg.data.max_sequences)
+6 | if cfg.data.max_sequences == 1 and cfg.training.validation_every_batches:
+  |
+
+E501 Line too long (106 > 100)
+  --> participants/nikita/notebooks/model_deeplob.ipynb:cell 12:25:101
+   |
+23 | np.testing.assert_allclose(actual, expected, rtol=1e-4, atol=1e-5)
+24 | smoke_report = dict(run_name=run_name, config=OmegaConf.to_container(cfg, resolve=True),
+25 |                     train_ids=list(train_data.sequence_ids), validation_ids=list(valid_data.sequence_ids),
+   |                                                                                                     ^^^^^^
+26 |                     training_seconds=training_seconds, validation=report, submission=build_report,
+27 |                     real_probe_steps=len(real_features), real_steps_per_second=len(real_features)/runtime_seconds,
+   |
+
+E501 Line too long (114 > 100)
+  --> participants/nikita/notebooks/model_deeplob.ipynb:cell 12:27:101
+   |
+25 |                     train_ids=list(train_data.sequence_ids), validation_ids=list(valid_data.sequence_ids),
+26 |                     training_seconds=training_seconds, validation=report, submission=build_report,
+27 |                     real_probe_steps=len(real_features), real_steps_per_second=len(real_features)/runtime_seconds,
+   |                                                                                                     ^^^^^^^^^^^^^^
+28 |                     real_max_absolute_error=float(np.max(np.abs(actual - expected))),
+29 |                     full_validation_verified=False, target_linux_verified=False)
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> src/hft/solution.py:2:1
+  |
+1 |   """Inference-only stateful ONNX baseline for the public competition kit."""
+2 | / from pathlib import Path
+3 | | import os
+  | |_________^
+4 |
+5 |   # These environment limits cover common numerical runtimes.  ONNX Runtime is
+  |
+help: Organize imports
+  |
+1 | """Inference-only stateful ONNX baseline for the public competition kit."""
+2 + import os
+3 | from pathlib import Path
+  - import os
+4 |
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> src/hft/utils.py:2:1
+  |
+1 |   """Competition callback and masked, dataset-global Weighted Pearson scorer."""
+2 | / from __future__ import annotations
+3 | |
+4 | | from dataclasses import dataclass
+5 | | from pathlib import Path
+6 | | import numpy as np
+7 | | import pyarrow.parquet as pq
+  | |____________________________^
+8 |
+9 |   SEQUENCE_LENGTH = 20_000
+  |
+help: Organize imports
+  |
+5 | from pathlib import Path
+6 +
+7 | import numpy as np
+  |
+
+E501 Line too long (123 > 100)
+  --> src/hft/utils.py:77:101
+   |
+75 |         predictions = np.asarray(predictions, dtype=np.float32)
+76 |         mask = np.asarray(mask, dtype=bool)
+77 |         if targets.shape != (SEQUENCE_LENGTH, 2) or predictions.shape != targets.shape or mask.shape != (SEQUENCE_LENGTH,):
+   |                                                                                                     ^^^^^^^^^^^^^^^^^^^^^^^
+78 |             raise ValueError('one accumulator call must contain exactly one complete 20k block')
+79 |         if np.any(mask[:WARMUP]):
+   |
+
+E501 Line too long (123 > 100)
+   --> src/hft/utils.py:127:101
+    |
+125 |                 'metric_clip': [-METRIC_CLIP, METRIC_CLIP],
+126 |                 'metric_specification': METRIC_SPECIFICATION,
+127 |                 'aggregation': 'mean of two target-wise global clipped Weighted Pearson correlations over all masked rows'}
+    |                                                                                                     ^^^^^^^^^^^^^^^^^^^^^^^
+
+E501 Line too long (111 > 100)
+   --> src/hft/utils.py:147:101
+    |
+145 |     def __init__(self, dataset_path: str | Path):
+146 |         self.parquet = pq.ParquetFile(dataset_path)
+147 |         expected = ['seq_ix', 'step_in_seq', 'need_prediction', 'is_scored', *FEATURE_COLUMNS, *TARGET_COLUMNS]
+    |                                                                                                     ^^^^^^^^^^^
+148 |         if self.parquet.schema_arrow.names != expected:
+149 |             raise ValueError('local scoring requires the labeled validation schema')
+    |
+
+E501 Line too long (105 > 100)
+   --> src/hft/utils.py:160:101
+    |
+158 |                 raise ValueError('duplicate sequence ID')
+159 |             seen.add(seq)
+160 |             features = np.column_stack([table[c].to_numpy() for c in FEATURE_COLUMNS]).astype(np.float32)
+    |                                                                                                     ^^^^^
+161 |             targets = np.column_stack([table[c].to_numpy() for c in TARGET_COLUMNS]).astype(np.float32)
+162 |             predictions = np.full((SEQUENCE_LENGTH, 2), np.nan, dtype=np.float32)
+    |
+
+E501 Line too long (103 > 100)
+   --> src/hft/utils.py:161:101
+    |
+159 |             seen.add(seq)
+160 |             features = np.column_stack([table[c].to_numpy() for c in FEATURE_COLUMNS]).astype(np.float32)
+161 |             targets = np.column_stack([table[c].to_numpy() for c in TARGET_COLUMNS]).astype(np.float32)
+    |                                                                                                     ^^^
+162 |             predictions = np.full((SEQUENCE_LENGTH, 2), np.nan, dtype=np.float32)
+163 |             for step in range(SEQUENCE_LENGTH):
+    |
+
+Found 15 errors.
+[*] 4 fixable with `--fix`.

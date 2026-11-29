@@ -1,0 +1,36 @@
+{
+  "t0": 0.18273905921423608,
+  "t1": -0.004110955098073757,
+  "weighted_pearson": 0.08931405205808116,
+  "blocks": 8,
+  "blocks_with_scored_rows": 8,
+  "selected_rows": 14104,
+  "effective_scored_rows": 14104,
+  "metric_clip": [
+    -2.0,
+    2.0
+  ],
+  "metric_specification": "global_wp",
+  "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+  "split": "valid",
+  "scoring_policy": "official",
+  "max_sequences": null,
+  "artifact": null,
+  "elapsed_seconds": 11.535274396002933,
+  "rows_seen": 160000,
+  "scope": "limited",
+  "epoch": 0,
+  "train_batches_seen": 0,
+  "validation_seq_ids": [
+    44346154,
+    76519709,
+    588396927,
+    862422078,
+    1076040639,
+    1244303139,
+    1415815547,
+    1800296747
+  ],
+  "validation_sample_batches": 8,
+  "duration_seconds": 11.535274396002933
+}

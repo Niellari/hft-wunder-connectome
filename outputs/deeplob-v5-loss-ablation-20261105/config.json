@@ -1,0 +1,38 @@
+{
+  "project_root": "/home/andrey/Documents/wunder-connectome",
+  "parent_checkpoint": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-full-e1-cuda-20261105/checkpoints/batch-0000010607",
+  "parent_results": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-full-e1-cuda-20261105/results.json",
+  "train_batches": 1024,
+  "selection_batches": 256,
+  "train_seed": 20261105,
+  "selection_seed": 731,
+  "variants": [
+    "mse",
+    "weighted_mse",
+    "mse_corr_0_1",
+    "mse_corr_0_5"
+  ],
+  "training": {
+    "epochs": 1,
+    "chunk_length": 256,
+    "batch_size": 32,
+    "learning_rate": 0.0003,
+    "weight_decay": 0.0,
+    "gradient_clip": 1.0,
+    "device": "cuda",
+    "seed": 42,
+    "log_every_sequences": 0,
+    "validation_every_batches": 0,
+    "validation_sample_batches": 50,
+    "validation_sample_seed": 42
+  },
+  "runtime": {
+    "threads": 4,
+    "feature_compile": "off",
+    "allow_tf32": false,
+    "deterministic_algorithms": true
+  },
+  "bootstrap_repetitions": 1000,
+  "bootstrap_seed": 1142,
+  "scope": "Matched short fine-tuning from trained v5 epoch1, with identical AdamW and RNG states; not a from-scratch/full-second-epoch comparison."
+}

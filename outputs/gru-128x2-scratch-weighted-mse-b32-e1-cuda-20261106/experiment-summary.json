@@ -1,0 +1,51 @@
+{
+  "batch_size": 32,
+  "chunk_length": 256,
+  "loss": "weighted_mse",
+  "epochs": 1,
+  "seed": 42,
+  "training_seconds": {
+    "group4": 883,
+    "group32": 389,
+    "speedup": 2.269922879177378
+  },
+  "full_workflow_seconds": {
+    "group4": 1041.6254975419997,
+    "group32": 548.9860998860004,
+    "speedup": 1.8973622424289036
+  },
+  "final_epoch_validation_wp": {
+    "group4": 0.6289107374332917,
+    "group32": 0.6536360165826254
+  },
+  "final_epoch_verification_wp": {
+    "group4": 0.6277778239885587,
+    "group32": 0.6520694638159041
+  },
+  "best_checkpoint": {
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-b32-e1-cuda-20261106/checkpoints/batch-0000009216",
+    "mini_wp": 0.687380728669458,
+    "train_batches": 9216
+  },
+  "best_checkpoint_raw_wp": 0.6576359035003465,
+  "best_checkpoint_calibrated_wp": 0.6576065633158863,
+  "weighted_group4_best_raw_wp": 0.644498798996118,
+  "weighted_group4_best_calibrated_wp": 0.6445781453220504,
+  "calibrated_baseline_wp": 0.6722043599220189,
+  "verification_batches": 937,
+  "selected_variant": "raw GRU, no posthoc calibration",
+  "native_artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-b32-e1-cuda-20261106/best-mini-artifact",
+  "core_code_changed": false,
+  "benchmark_report": "outputs/gru-batch-size-benchmark-20261106/report.json",
+  "deployment_check": {
+    "structural_warmup_order_reset_ownership_check": true,
+    "processed_steps": 80000,
+    "python": "3.11",
+    "onnxruntime": "1.23.2",
+    "strict_prediction_allclose_passed": false,
+    "max_absolute_error": 9.40561294555664e-05,
+    "real_batch_wp_difference": -1.0777092862568338e-06,
+    "full_validation_cpu_ort_scored": false,
+    "diagnostic": "Long recurrent float32 paths differ. ORT vs float64 reference RMS3.15e-6; CUDA vs ORT RMS1.48e-5. No model or runtime was modified to hide differences."
+  }
+}

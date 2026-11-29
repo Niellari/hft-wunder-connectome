@@ -1,0 +1,7 @@
+{
+  "benchmark": "outputs/gru-batch-size-benchmark-20261106/report.json",
+  "fastest_group": 64,
+  "chosen_group": 32,
+  "reason": "32 is only5.7percent slower than64 but has twice as many optimizer updates per epoch;2.06x faster than4",
+  "other_training_settings": "same as weighted-MSE group4 control"
+}

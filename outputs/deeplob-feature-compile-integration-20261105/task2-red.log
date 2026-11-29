@@ -1,0 +1,84 @@
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+_______ test_adapter_keeps_graph_outputs_owned_and_routes_tails[compile] _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75f11ce0f010>
+mode = 'compile'
+
+    @pytest.mark.parametrize("mode", ["compile", "compile_cuda_graphs"])
+    def test_adapter_keeps_graph_outputs_owned_and_routes_tails(monkeypatch, mode):
+        # Arrange
+>       from hft.models.deeplob import _CompiledFeatureChunk
+E       ImportError: cannot import name '_CompiledFeatureChunk' from 'hft.models.deeplob' (/home/andrey/Documents/wunder-connectome/src/hft/models/deeplob.py)
+
+tests/test_deeplob_compile.py:132: ImportError
+_ test_adapter_keeps_graph_outputs_owned_and_routes_tails[compile_cuda_graphs] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75f11bde06d0>
+mode = 'compile_cuda_graphs'
+
+    @pytest.mark.parametrize("mode", ["compile", "compile_cuda_graphs"])
+    def test_adapter_keeps_graph_outputs_owned_and_routes_tails(monkeypatch, mode):
+        # Arrange
+>       from hft.models.deeplob import _CompiledFeatureChunk
+E       ImportError: cannot import name '_CompiledFeatureChunk' from 'hft.models.deeplob' (/home/andrey/Documents/wunder-connectome/src/hft/models/deeplob.py)
+
+tests/test_deeplob_compile.py:132: ImportError
+___________ test_adapter_failure_is_safe_sticky_and_visible[create] ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75f11bc05450>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x75f11bc05650>
+stage = 'create'
+
+    @pytest.mark.parametrize("stage", ["create", "execute"])
+    def test_adapter_failure_is_safe_sticky_and_visible(monkeypatch, caplog, stage):
+        # Arrange
+>       from hft.models.deeplob import _CompiledFeatureChunk
+E       ImportError: cannot import name '_CompiledFeatureChunk' from 'hft.models.deeplob' (/home/andrey/Documents/wunder-connectome/src/hft/models/deeplob.py)
+
+tests/test_deeplob_compile.py:178: ImportError
+___________ test_adapter_failure_is_safe_sticky_and_visible[execute] ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75f11c32bad0>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x75f11bdb0690>
+stage = 'execute'
+
+    @pytest.mark.parametrize("stage", ["create", "execute"])
+    def test_adapter_failure_is_safe_sticky_and_visible(monkeypatch, caplog, stage):
+        # Arrange
+>       from hft.models.deeplob import _CompiledFeatureChunk
+E       ImportError: cannot import name '_CompiledFeatureChunk' from 'hft.models.deeplob' (/home/andrey/Documents/wunder-connectome/src/hft/models/deeplob.py)
+
+tests/test_deeplob_compile.py:178: ImportError
+_________________ test_adapter_propagates_cuda_faults[error0] __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75f11bdfa950>
+error = OutOfMemoryError('test OOM')
+
+    @pytest.mark.parametrize("error", [torch.cuda.OutOfMemoryError("test OOM"), RuntimeError("CUDA error: device-side assert triggered")])
+    def test_adapter_propagates_cuda_faults(monkeypatch, error):
+        # Arrange
+>       from hft.models.deeplob import _CompiledFeatureChunk
+E       ImportError: cannot import name '_CompiledFeatureChunk' from 'hft.models.deeplob' (/home/andrey/Documents/wunder-connectome/src/hft/models/deeplob.py)
+
+tests/test_deeplob_compile.py:211: ImportError
+_________________ test_adapter_propagates_cuda_faults[error1] __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75f11bda4450>
+error = RuntimeError('CUDA error: device-side assert triggered')
+
+    @pytest.mark.parametrize("error", [torch.cuda.OutOfMemoryError("test OOM"), RuntimeError("CUDA error: device-side assert triggered")])
+    def test_adapter_propagates_cuda_faults(monkeypatch, error):
+        # Arrange
+>       from hft.models.deeplob import _CompiledFeatureChunk
+E       ImportError: cannot import name '_CompiledFeatureChunk' from 'hft.models.deeplob' (/home/andrey/Documents/wunder-connectome/src/hft/models/deeplob.py)
+
+tests/test_deeplob_compile.py:211: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_deeplob_compile.py::test_adapter_keeps_graph_outputs_owned_and_routes_tails[compile]
+FAILED tests/test_deeplob_compile.py::test_adapter_keeps_graph_outputs_owned_and_routes_tails[compile_cuda_graphs]
+FAILED tests/test_deeplob_compile.py::test_adapter_failure_is_safe_sticky_and_visible[create]
+FAILED tests/test_deeplob_compile.py::test_adapter_failure_is_safe_sticky_and_visible[execute]
+FAILED tests/test_deeplob_compile.py::test_adapter_propagates_cuda_faults[error0]
+FAILED tests/test_deeplob_compile.py::test_adapter_propagates_cuda_faults[error1]
+6 failed, 21 deselected in 1.37s

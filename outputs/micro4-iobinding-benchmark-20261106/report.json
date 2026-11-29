@@ -1,0 +1,57 @@
+{
+  "passed": true,
+  "experiment": "MICRO4 ONNX I/O binding with fixed input and output buffers; baseline includes calibration cache and feature scratch buffer",
+  "events": 40000,
+  "seq_ids": [
+    256678,
+    751005
+  ],
+  "repeats": 5,
+  "warmup": "Both complete pipelines before timed trials",
+  "feature_equality": "bitwise exact",
+  "prediction_equality": "bitwise exact",
+  "max_absolute_prediction_error": 0.0,
+  "model_onnx_sha256": "126453dfa842b3a130a6b89fdeca9017020d924da0cd6df1703606c23ef0f0c3",
+  "calibration_and_model_unchanged": true,
+  "cpu_affinity": [
+    11
+  ],
+  "python": "3.11.18 (main, Oct 26 2026, 14:05:07) [Clang 23.1.3 ]",
+  "numpy": "2.2.6",
+  "onnxruntime": "1.23.2",
+  "machine": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
+  "scope": "2 real validation batches, 300-tree runtime probe with synthetic targets; concurrent MICRO4 training; full hidden-test speed not established",
+  "results": {
+    "full_submission": {
+      "baseline": {
+        "seconds": [
+          7.165406949996395,
+          7.2312690270009625,
+          7.079214444001991,
+          7.533466236000095,
+          7.311444144001143
+        ],
+        "median_seconds": 7.2312690270009625,
+        "events_per_second": 5531.532549908363
+      },
+      "candidate": {
+        "seconds": [
+          6.5953652240023075,
+          6.743120122999244,
+          6.819530225999188,
+          6.949427351999475,
+          6.878011845001311
+        ],
+        "median_seconds": 6.819530225999188,
+        "events_per_second": 5865.506666060603
+      },
+      "speedup_ratio": 1.0603764170487928,
+      "paired_speedup_range": [
+        1.0380794877941544,
+        1.0864306534412307
+      ]
+    }
+  },
+  "decision": "Adopted for MICRO4 B only: faster in all five paired full-submission trials",
+  "additional_checks": "Invalid input and unchanged history on rejection; retained outputs unaffected by later calls or caller mutations"
+}

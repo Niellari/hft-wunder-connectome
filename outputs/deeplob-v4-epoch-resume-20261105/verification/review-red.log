@@ -1,0 +1,134 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+______________ test_epoch_payload_rejects_corruption[empty_state] ______________
+
+write_sequences = <function write_sequences.<locals>.write at 0x718f21dc4680>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-28/test_epoch_payload_rejects_cor0')
+fault = 'empty_state'
+
+    @pytest.mark.parametrize(
+        "fault", ["optimizer", "rng", "names", "shape", "step", "nan", "rng_value", "empty_state", "cuda_rng_length"]
+    )
+    def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+        # Arrange
+        model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+        payload = deepcopy(payload)
+        moment = next(iter(payload["optimizer"]["state"].values()))
+        if fault in {"optimizer", "rng"}:
+            payload.pop(fault)
+        elif fault == "names":
+            payload["parameter_names"].reverse()
+        elif fault == "shape":
+            moment["exp_avg"] = torch.zeros(987)
+        elif fault == "step":
+            moment["step"].fill_(-1)
+        elif fault == "nan":
+            moment["exp_avg_sq"].fill_(float("nan"))
+        elif fault == "empty_state":
+            payload["optimizer"]["state"].clear()
+        elif fault == "cuda_rng_length":
+            payload["device"] = dict(type="cuda", index=0, cuda_count=1)
+            payload["rng"]["cuda"] = [torch.tensor([1], dtype=torch.uint8)]
+        else:
+            payload["rng"]["torch"] = torch.tensor([1, 2], dtype=torch.uint8)
+    
+        # Act / Assert
+>       with pytest.raises(ValueError):
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_checkpoints.py:109: Failed
+____________ test_epoch_payload_rejects_corruption[cuda_rng_length] ____________
+
+write_sequences = <function write_sequences.<locals>.write at 0x718f1c214400>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-28/test_epoch_payload_rejects_cor1')
+fault = 'cuda_rng_length'
+
+    @pytest.mark.parametrize(
+        "fault", ["optimizer", "rng", "names", "shape", "step", "nan", "rng_value", "empty_state", "cuda_rng_length"]
+    )
+    def test_epoch_payload_rejects_corruption(write_sequences, tmp_path, fault):
+        # Arrange
+        model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+        payload = deepcopy(payload)
+        moment = next(iter(payload["optimizer"]["state"].values()))
+        if fault in {"optimizer", "rng"}:
+            payload.pop(fault)
+        elif fault == "names":
+            payload["parameter_names"].reverse()
+        elif fault == "shape":
+            moment["exp_avg"] = torch.zeros(987)
+        elif fault == "step":
+            moment["step"].fill_(-1)
+        elif fault == "nan":
+            moment["exp_avg_sq"].fill_(float("nan"))
+        elif fault == "empty_state":
+            payload["optimizer"]["state"].clear()
+        elif fault == "cuda_rng_length":
+            payload["device"] = dict(type="cuda", index=0, cuda_count=1)
+            payload["rng"]["cuda"] = [torch.tensor([1], dtype=torch.uint8)]
+        else:
+            payload["rng"]["torch"] = torch.tensor([1, 2], dtype=torch.uint8)
+    
+        # Act / Assert
+>       with pytest.raises(ValueError):
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_checkpoints.py:109: Failed
+___________ test_corrupted_epoch_file_cannot_be_loaded[empty_state] ____________
+
+write_sequences = <function write_sequences.<locals>.write at 0x718f1c217740>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-28/test_corrupted_epoch_file_cann0')
+fault = 'empty_state'
+
+    @pytest.mark.parametrize("fault", ["empty_state", "cuda_rng_length"])
+    def test_corrupted_epoch_file_cannot_be_loaded(write_sequences, tmp_path, fault):
+        # Arrange
+        model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+        path = tmp_path / "epoch"
+        artifacts.save_model(model, path, training_state=state,
+                             best_weights=model.network.state_dict(), resume_payload=payload)
+        weights = torch.load(path / "weights.pt", weights_only=True)
+        if fault == "empty_state":
+            weights["resume"]["optimizer"]["state"].clear()
+        else:
+            weights["resume"]["device"] = dict(type="cuda", index=0, cuda_count=1)
+            weights["resume"]["rng"]["cuda"] = [torch.tensor([1], dtype=torch.uint8)]
+        torch.save(weights, path / "weights.pt")
+    
+        # Act / Assert
+>       with pytest.raises(ValueError):
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_checkpoints.py:136: Failed
+_________ test_corrupted_epoch_file_cannot_be_loaded[cuda_rng_length] __________
+
+write_sequences = <function write_sequences.<locals>.write at 0x718f1c216480>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-28/test_corrupted_epoch_file_cann1')
+fault = 'cuda_rng_length'
+
+    @pytest.mark.parametrize("fault", ["empty_state", "cuda_rng_length"])
+    def test_corrupted_epoch_file_cannot_be_loaded(write_sequences, tmp_path, fault):
+        # Arrange
+        model, state, _, payload = epoch_checkpoint_parts(write_sequences)
+        path = tmp_path / "epoch"
+        artifacts.save_model(model, path, training_state=state,
+                             best_weights=model.network.state_dict(), resume_payload=payload)
+        weights = torch.load(path / "weights.pt", weights_only=True)
+        if fault == "empty_state":
+            weights["resume"]["optimizer"]["state"].clear()
+        else:
+            weights["resume"]["device"] = dict(type="cuda", index=0, cuda_count=1)
+            weights["resume"]["rng"]["cuda"] = [torch.tensor([1], dtype=torch.uint8)]
+        torch.save(weights, path / "weights.pt")
+    
+        # Act / Assert
+>       with pytest.raises(ValueError):
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_checkpoints.py:136: Failed
+=========================== short test summary info ============================
+FAILED tests/test_checkpoints.py::test_epoch_payload_rejects_corruption[empty_state]
+FAILED tests/test_checkpoints.py::test_epoch_payload_rejects_corruption[cuda_rng_length]
+FAILED tests/test_checkpoints.py::test_corrupted_epoch_file_cannot_be_loaded[empty_state]
+FAILED tests/test_checkpoints.py::test_corrupted_epoch_file_cannot_be_loaded[cuda_rng_length]
+4 failed, 26 deselected in 3.03s

@@ -1,0 +1,51 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/best-mini-artifact",
+  "weights_sha256": "507e9da2038c0e907106dbe45b9dd71dd48b0cb6a9b2a1c621296d0a3140c715",
+  "raw": {
+    "t0": 0.6419278766072863,
+    "t1": 0.6470697213849497,
+    "weighted_pearson": 0.644498798996118,
+    "blocks": 937,
+    "blocks_with_scored_rows": 937,
+    "selected_rows": 1781904,
+    "effective_scored_rows": 1781904,
+    "metric_clip": [
+      -2.0,
+      2.0
+    ],
+    "metric_specification": "global_wp",
+    "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+  },
+  "calibrated": {
+    "t0": 0.6419214188214525,
+    "t1": 0.6472348718226483,
+    "weighted_pearson": 0.6445781453220504,
+    "blocks": 937,
+    "blocks_with_scored_rows": 937,
+    "selected_rows": 1781904,
+    "effective_scored_rows": 1781904,
+    "metric_clip": [
+      -2.0,
+      2.0
+    ],
+    "metric_specification": "global_wp",
+    "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"
+  },
+  "calibration": {
+    "a": [
+      0.9691794514656067,
+      1.2009844779968262
+    ],
+    "b": [
+      -0.1654236763715744,
+      0.2584306299686432
+    ]
+  },
+  "discovery_batches": 936,
+  "verification_batches": 937,
+  "reference_report": "/home/andrey/Documents/wunder-connectome/outputs/gru-v3-calibrated-20261106/report.json",
+  "reference_raw_wp": 0.6166867104167428,
+  "reference_calibrated_wp": 0.6722043599220189,
+  "elapsed_seconds": 100.9699424950004,
+  "calibration_storage": "Analysis only: native artifact remains the raw trained network; coefficients are stored in this report."
+}

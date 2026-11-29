@@ -1,0 +1,57 @@
+[
+  {
+    "repeat": 1,
+    "order": [
+      "baseline",
+      "reuse_masks"
+    ],
+    "baseline_seconds": 7.503987224998127,
+    "candidate_seconds": 7.5515912269984256,
+    "ratio": 1.0063438276975891,
+    "max_absolute_error": 0.0
+  },
+  {
+    "repeat": 2,
+    "order": [
+      "reuse_masks",
+      "baseline"
+    ],
+    "baseline_seconds": 7.671132517003571,
+    "candidate_seconds": 7.816339703000267,
+    "ratio": 1.0189290415300263,
+    "max_absolute_error": 0.0
+  },
+  {
+    "repeat": 3,
+    "order": [
+      "baseline",
+      "reuse_masks"
+    ],
+    "baseline_seconds": 7.568434321001405,
+    "candidate_seconds": 7.817401526997855,
+    "ratio": 1.0328954702435085,
+    "max_absolute_error": 0.0
+  },
+  {
+    "repeat": 4,
+    "order": [
+      "reuse_masks",
+      "baseline"
+    ],
+    "baseline_seconds": 7.718570109005668,
+    "candidate_seconds": 7.818973025001469,
+    "ratio": 1.0130079683902404,
+    "max_absolute_error": 0.0
+  },
+  {
+    "repeat": 5,
+    "order": [
+      "baseline",
+      "reuse_masks"
+    ],
+    "baseline_seconds": 7.6737258349967306,
+    "candidate_seconds": 7.8264459330021054,
+    "ratio": 1.0199016880833665,
+    "max_absolute_error": 0.0
+  }
+]

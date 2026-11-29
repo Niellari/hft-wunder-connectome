@@ -1,0 +1,173 @@
+format_version: 3
+kind: deeplob
+architecture:
+  conv_channels: 16
+  instrument_channels: 32
+  auxiliary_channels: 16
+  inception_channels: 32
+  hidden_size: 64
+  use_projection: true
+  negative_slope: 0.01
+  input_size: 112
+  early_temporal_layers: 0
+  late_temporal_layers: 1
+  auxiliary_encoder: mlp
+  grouped_instruments: true
+  output_size: 2
+input_schema:
+  input_size: 112
+  feature_columns:
+  - i0_p0
+  - i0_p1
+  - i0_p2
+  - i0_p3
+  - i0_p4
+  - i0_p5
+  - i0_p6
+  - i0_p7
+  - i0_p8
+  - i0_p9
+  - i0_p10
+  - i0_p11
+  - i0_p12
+  - i0_p13
+  - i0_p14
+  - i0_p15
+  - i0_p16
+  - i0_p17
+  - i0_p18
+  - i0_p19
+  - i0_p20
+  - i0_p21
+  - i0_v0
+  - i0_v1
+  - i0_v2
+  - i0_v3
+  - i0_v4
+  - i0_v5
+  - i0_v6
+  - i0_v7
+  - i0_v8
+  - i0_v9
+  - i0_v10
+  - i0_v11
+  - i0_v12
+  - i0_v13
+  - i0_v14
+  - i0_v15
+  - i0_v16
+  - i0_v17
+  - i0_v18
+  - i0_v19
+  - i0_v20
+  - i0_v21
+  - i0_dp0
+  - i0_dp1
+  - i0_dp2
+  - i0_dp3
+  - i0_dv0
+  - i0_dv1
+  - i0_dv2
+  - i0_dv3
+  - i1_p0
+  - i1_p1
+  - i1_p2
+  - i1_p3
+  - i1_p4
+  - i1_p5
+  - i1_p6
+  - i1_p7
+  - i1_p8
+  - i1_p9
+  - i1_p10
+  - i1_p11
+  - i1_p12
+  - i1_p13
+  - i1_p14
+  - i1_p15
+  - i1_p16
+  - i1_p17
+  - i1_p18
+  - i1_p19
+  - i1_p20
+  - i1_p21
+  - i1_v0
+  - i1_v1
+  - i1_v2
+  - i1_v3
+  - i1_v4
+  - i1_v5
+  - i1_v6
+  - i1_v7
+  - i1_v8
+  - i1_v9
+  - i1_v10
+  - i1_v11
+  - i1_v12
+  - i1_v13
+  - i1_v14
+  - i1_v15
+  - i1_v16
+  - i1_v17
+  - i1_v18
+  - i1_v19
+  - i1_v20
+  - i1_v21
+  - i1_dp0
+  - i1_dp1
+  - i1_dp2
+  - i1_dp3
+  - i1_dv0
+  - i1_dv1
+  - i1_dv2
+  - i1_dv3
+  - a0
+  - a1
+  - a2
+  - a3
+  - a4
+  - a5
+  - a6
+  - a7
+target_columns:
+- t0
+- t1
+weights: weights.pt
+resolved_config:
+  model:
+    _target_: hft.models.deeplob.DeepLOBModel
+    conv_channels: 16
+    instrument_channels: 32
+    auxiliary_channels: 16
+    inception_channels: 32
+    hidden_size: 64
+    use_projection: true
+    negative_slope: 0.01
+    input_size: 112
+    early_temporal_layers: 0
+    late_temporal_layers: 1
+    auxiliary_encoder: mlp
+    grouped_instruments: true
+    output_size: 2
+  training:
+    epochs: 1
+    chunk_length: 1000
+    batch_size: 1
+    learning_rate: 0.001
+    weight_decay: 0.0
+    gradient_clip: 1.0
+    device: cpu
+    seed: 42
+    log_every_sequences: 0
+    validation_every_batches: 0
+    validation_sample_batches: 50
+    validation_sample_seed: 42
+selected_epoch: 1
+history:
+- epoch: 1
+  training_mse: 0.5463723171285023
+  validation: null
+  optimizer_steps: 20
+training_state: null
+validation: null
+full_validation: null

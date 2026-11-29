@@ -1,0 +1,17 @@
+project_root: /home/andrey/Documents/wunder-connectome
+training_source: outputs/gru-128x2-scratch-weighted-mse-e1-cuda-20261106/source_snapshot
+train: data/train.parquet
+sample_batches: 64
+orders:
+  - [4, 8, 16, 32, 64]
+  - [64, 32, 16, 8, 4]
+  - [16, 4, 64, 8, 32]
+chunk_length: 256
+learning_rate: 0.001
+loss: weighted_mse
+seed: 42
+runtime:
+  torch_threads: 4
+  torch_interop_threads: 1
+  arrow_cpu_threads: 4
+  arrow_io_threads: 2

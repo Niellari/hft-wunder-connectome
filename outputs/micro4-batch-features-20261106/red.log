@@ -1,0 +1,175 @@
+FFF....                                                                  [100%]
+=================================== FAILURES ===================================
+______________ test_micro4_batch_matches_steps_and_mixed_state[0] ______________
+
+warmup = 0
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x769a2b1cb380>
+
+    @pytest.mark.parametrize("warmup", [0, 37, 600])
+    def test_micro4_batch_matches_steps_and_mixed_state(warmup, monkeypatch):
+        # Arrange: dense PCA also exercises rounding beyond identity components.
+        from hft.models.boosting import BoostingFeatureState, boosting_feature_names
+    
+        rng = np.random.default_rng(123)
+        parameters = fixed_feature_parameters("micro4-b-v1")
+        parameters["means"] = rng.normal(size=(4, 22)).tolist()
+        parameters["components"] = rng.normal(size=(4, 4, 22)).tolist()
+        parameters["event_scale"] = rng.uniform(0.1, 2.0, size=112).tolist()
+        names = boosting_feature_names("micro4-b-v1")
+        reference = BoostingFeatureState("micro4-b-v1", names, parameters)
+        actual = BoostingFeatureState("micro4-b-v1", names, parameters)
+        values = rng.normal(size=(warmup + 1290, 112)).astype(np.float32)
+        for row in values[:warmup]:
+            reference.update(row)
+            actual.update(row)
+        original_update = actual.update
+    
+        def forbidden_step(_):
+            raise AssertionError("transform must not dispatch each row through update")
+    
+        monkeypatch.setattr(actual, "update", forbidden_step)
+        retained = []
+        start = warmup
+        # Includes empty input, lag boundaries and multiple ring-buffer wraps.
+        for size in (0, 1, 4, 16, 64, 513, 0, 691):
+            part = values[start : start + size]
+            expected = np.asarray([reference.update(row) for row in part], np.float32).reshape(-1, 732)
+    
+            # Act
+            result = actual.transform(part)
+    
+            # Assert
+            np.testing.assert_array_equal(result, expected)
+            assert result.dtype == np.float32
+            for key in (
+                "history", "count", "event_age", "event_run", "event_count",
+                "event_signed", "event_ema", "_micro4_buffer",
+            ):
+>               np.testing.assert_array_equal(getattr(actual, key), getattr(reference, key))
+E               AssertionError: 
+E               Arrays are not equal
+E               
+E               nan location mismatch:
+E                ACTUAL: array([0.000000e+00, 0.000000e+00, 1.414552e-11, 4.254622e-41,
+E                      0.000000e+00, 0.000000e+00, 1.401298e-45, 0.000000e+00,
+E                      1.401298e-45, 0.000000e+00, 1.401298e-45, 0.000000e+00,...
+E                DESIRED: array([1.757060e-10, 4.254622e-41, 1.757060e-10, 4.254622e-41,
+E                      2.832949e-15, 0.000000e+00, 2.832949e-15, 0.000000e+00,
+E                      1.401298e-45, 0.000000e+00, 1.401298e-45, 0.000000e+00,...
+
+tests/test_boosting.py:135: AssertionError
+_____________ test_micro4_batch_matches_steps_and_mixed_state[37] ______________
+
+warmup = 37
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x769a27171bb0>
+
+    @pytest.mark.parametrize("warmup", [0, 37, 600])
+    def test_micro4_batch_matches_steps_and_mixed_state(warmup, monkeypatch):
+        # Arrange: dense PCA also exercises rounding beyond identity components.
+        from hft.models.boosting import BoostingFeatureState, boosting_feature_names
+    
+        rng = np.random.default_rng(123)
+        parameters = fixed_feature_parameters("micro4-b-v1")
+        parameters["means"] = rng.normal(size=(4, 22)).tolist()
+        parameters["components"] = rng.normal(size=(4, 4, 22)).tolist()
+        parameters["event_scale"] = rng.uniform(0.1, 2.0, size=112).tolist()
+        names = boosting_feature_names("micro4-b-v1")
+        reference = BoostingFeatureState("micro4-b-v1", names, parameters)
+        actual = BoostingFeatureState("micro4-b-v1", names, parameters)
+        values = rng.normal(size=(warmup + 1290, 112)).astype(np.float32)
+        for row in values[:warmup]:
+            reference.update(row)
+            actual.update(row)
+        original_update = actual.update
+    
+        def forbidden_step(_):
+            raise AssertionError("transform must not dispatch each row through update")
+    
+        monkeypatch.setattr(actual, "update", forbidden_step)
+        retained = []
+        start = warmup
+        # Includes empty input, lag boundaries and multiple ring-buffer wraps.
+        for size in (0, 1, 4, 16, 64, 513, 0, 691):
+            part = values[start : start + size]
+            expected = np.asarray([reference.update(row) for row in part], np.float32).reshape(-1, 732)
+    
+            # Act
+>           result = actual.transform(part)
+                     ^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_boosting.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/models/boosting.py:539: in transform
+    return np.asarray([self.update(row) for row in values], np.float32).reshape(
+                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+_ = array([ 0.409914  ,  0.72035974,  0.63187295, -1.4839463 ,  0.34645754,
+       -1.1460111 ,  0.81000614,  1.6888614 , ...      -0.25908133, -0.69783115,  0.6778015 ,  0.6452636 ,  0.33920845,
+        0.40439045, -0.40909863], dtype=float32)
+
+    def forbidden_step(_):
+>       raise AssertionError("transform must not dispatch each row through update")
+E       AssertionError: transform must not dispatch each row through update
+
+tests/test_boosting.py:115: AssertionError
+_____________ test_micro4_batch_matches_steps_and_mixed_state[600] _____________
+
+warmup = 600
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x769a043ff830>
+
+    @pytest.mark.parametrize("warmup", [0, 37, 600])
+    def test_micro4_batch_matches_steps_and_mixed_state(warmup, monkeypatch):
+        # Arrange: dense PCA also exercises rounding beyond identity components.
+        from hft.models.boosting import BoostingFeatureState, boosting_feature_names
+    
+        rng = np.random.default_rng(123)
+        parameters = fixed_feature_parameters("micro4-b-v1")
+        parameters["means"] = rng.normal(size=(4, 22)).tolist()
+        parameters["components"] = rng.normal(size=(4, 4, 22)).tolist()
+        parameters["event_scale"] = rng.uniform(0.1, 2.0, size=112).tolist()
+        names = boosting_feature_names("micro4-b-v1")
+        reference = BoostingFeatureState("micro4-b-v1", names, parameters)
+        actual = BoostingFeatureState("micro4-b-v1", names, parameters)
+        values = rng.normal(size=(warmup + 1290, 112)).astype(np.float32)
+        for row in values[:warmup]:
+            reference.update(row)
+            actual.update(row)
+        original_update = actual.update
+    
+        def forbidden_step(_):
+            raise AssertionError("transform must not dispatch each row through update")
+    
+        monkeypatch.setattr(actual, "update", forbidden_step)
+        retained = []
+        start = warmup
+        # Includes empty input, lag boundaries and multiple ring-buffer wraps.
+        for size in (0, 1, 4, 16, 64, 513, 0, 691):
+            part = values[start : start + size]
+            expected = np.asarray([reference.update(row) for row in part], np.float32).reshape(-1, 732)
+    
+            # Act
+>           result = actual.transform(part)
+                     ^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_boosting.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/hft/models/boosting.py:539: in transform
+    return np.asarray([self.update(row) for row in values], np.float32).reshape(
+                       ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+_ = array([ 1.6908658 ,  0.14152609, -1.1337466 ,  0.8051779 ,  2.242396  ,
+        1.3768275 ,  1.4605926 , -0.13595675, ...      -0.26831254, -0.3833818 ,  0.76189226, -0.70933336, -0.7836849 ,
+        0.6663451 ,  0.4868395 ], dtype=float32)
+
+    def forbidden_step(_):
+>       raise AssertionError("transform must not dispatch each row through update")
+E       AssertionError: transform must not dispatch each row through update
+
+tests/test_boosting.py:115: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_boosting.py::test_micro4_batch_matches_steps_and_mixed_state[0]
+FAILED tests/test_boosting.py::test_micro4_batch_matches_steps_and_mixed_state[37]
+FAILED tests/test_boosting.py::test_micro4_batch_matches_steps_and_mixed_state[600]
+3 failed, 4 passed, 82 deselected in 1.89s

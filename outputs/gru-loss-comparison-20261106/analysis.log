@@ -1,0 +1,66 @@
+{
+  "status": "verified",
+  "checks": 8,
+  "paired_bootstrap": [
+    {
+      "variant": "mse",
+      "kind": "raw",
+      "baseline": "weighted_mse",
+      "delta": -0.022437754227750184,
+      "ci95": [
+        -0.025694990498350053,
+        -0.018809331158755178
+      ]
+    },
+    {
+      "variant": "mixed_50",
+      "kind": "raw",
+      "baseline": "weighted_mse",
+      "delta": -0.005870905181201258,
+      "ci95": [
+        -0.009158049307273059,
+        -0.002203503479938934
+      ]
+    },
+    {
+      "variant": "mse_then_weighted",
+      "kind": "raw",
+      "baseline": "weighted_mse",
+      "delta": -0.00227475997451132,
+      "ci95": [
+        -0.004888617875902837,
+        0.0006724058276120962
+      ]
+    },
+    {
+      "variant": "mse",
+      "kind": "calibrated",
+      "baseline": "weighted_mse",
+      "delta": -0.019189735292716947,
+      "ci95": [
+        -0.022739444749507908,
+        -0.015178097230007306
+      ]
+    },
+    {
+      "variant": "mixed_50",
+      "kind": "calibrated",
+      "baseline": "weighted_mse",
+      "delta": -0.0052557732176163885,
+      "ci95": [
+        -0.008579582792078762,
+        -0.001485300407246441
+      ]
+    },
+    {
+      "variant": "mse_then_weighted",
+      "kind": "calibrated",
+      "baseline": "weighted_mse",
+      "delta": -0.0021168546354274342,
+      "ci95": [
+        -0.004663236635100254,
+        0.0007028925274726521
+      ]
+    }
+  ]
+}

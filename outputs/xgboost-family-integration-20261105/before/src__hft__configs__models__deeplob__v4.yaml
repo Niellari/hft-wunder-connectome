@@ -1,0 +1,59 @@
+defaults:
+  - /models/deeplob/base@_here_
+  - _self_
+
+# Compact CNN/Inception with a causal derivative branch before LSTM.
+late_temporal_layers: 1
+early_temporal_layers: 0
+auxiliary_encoder: mlp
+inception_channels: 32
+grouped_instruments: true
+extra_feature_names:
+  - vt_ema_16_i0_v4
+  - vt_ema_4_i0_dv0
+  - vt_ema_16_i0_v21
+  - vt_ema_16_i0_v15
+  - vt_ema_16_i0_v0
+  - p_ema_4_i1_p9
+  - vt_ema_16_i0_dv1
+  - vt_ema_16_i0_v9
+  - p_ema_4_i1_p12
+  - vt_ema_4_i0_v4
+  - vt_ema_16_i0_dv2
+  - vt_ema_16_i1_dp2
+  - vt_ema_16_i0_v17
+  - vt_ema_16_i1_dv1
+  - vt_ema_4_i0_v14
+  - p_ema_4_i1_p8
+  - vt_ema_16_i0_v13
+  - vt_delta_4_i0_v4
+  - vt_ema_4_i0_v20
+  - vt_ema_4_i0_v21
+  - p_ema_4_i1_p5
+  - vt_ema_4_i0_v5
+  - vt_ema_4_i1_dp2
+  - vt_ema_4_i0_v8
+  - p_ema_16_i0_p8
+  - vt_ema_16_i0_v6
+  - vt_delta_16_i0_v9
+  - vt_ema_4_i1_dv2
+  - vt_ema_4_i0_v13
+  - vt_delta_16_i0_v15
+  - vt_ema_4_i0_dv2
+  - vt_ema_16_i0_v19
+  - vt_ema_4_i1_dv1
+  - p_ema_4_i0_p9
+  - vt_delta_16_i0_v17
+  - vt_ema_16_i0_v5
+  - p_ema_4_i0_p17
+  - vt_ema_4_i1_dv3
+  - p_ema_64_i0_p8
+  - p_ema_16_i0_p12
+  - p_ema_16_i0_p4
+  - p_ema_4_i0_p5
+  - vt_ema_16_i1_dp0
+  - p_ema_64_i0_p5
+  - vt_delta_16_i0_v4
+  - p_ema_16_i0_p7
+  - p_ema_16_i0_p17
+  - vt_delta_4_i0_v5

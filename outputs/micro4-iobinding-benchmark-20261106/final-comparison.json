@@ -1,0 +1,42 @@
+{
+  "events": 40000,
+  "repeats": 3,
+  "prediction_equality": "bitwise exact",
+  "results": {
+    "original": {
+      "seconds": [
+        8.909431410000252,
+        9.424632369002211,
+        9.153172755999549
+      ],
+      "median_seconds": 9.153172755999549,
+      "events_per_second": 4370.069381000327
+    },
+    "first_two": {
+      "seconds": [
+        7.534773542000039,
+        7.984660238998913,
+        7.404451655998855
+      ],
+      "median_seconds": 7.534773542000039,
+      "events_per_second": 5308.719602126536
+    },
+    "with_iobinding": {
+      "seconds": [
+        7.097969524998916,
+        7.237341629002913,
+        7.027737671000068
+      ],
+      "median_seconds": 7.097969524998916,
+      "events_per_second": 5635.414446218844
+    }
+  },
+  "total_speedup": 1.2895480494474152,
+  "weights_and_calibration": "identical in all three ZIPs",
+  "model_sha256": "126453dfa842b3a130a6b89fdeca9017020d924da0cd6df1703606c23ef0f0c3",
+  "onnxruntime": "1.23.2",
+  "numpy": "2.2.6",
+  "threads": 1,
+  "order": "rotated to balance all three positions",
+  "scope": "Local runtime probe, 300 trees with synthetic targets, concurrent training; hidden-test timing not verified"
+}

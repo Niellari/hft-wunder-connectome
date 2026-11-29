@@ -1,0 +1,777 @@
+FFFFFFFFFFFFFFFFFF                                                       [100%]
+=================================== FAILURES ===================================
+_______________ test_compile_mode_roundtrip_is_runtime_only[off] _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_compile_mode_roundtrip_is0')
+mode = 'off'
+
+    @pytest.mark.parametrize("mode", MODES)
+    def test_compile_mode_roundtrip_is_runtime_only(tmp_path, mode):
+        # Arrange
+>       model = small_model(extra_feature_names=NAMES, feature_compile=mode)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_compile.py:22: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'extra_feature_names': ['p_ema_4_i0_p0', 'vt_delta_16_i1_v4'], 'feature_compile': 'off'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+_____________ test_compile_mode_roundtrip_is_runtime_only[compile] _____________
+
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_compile_mode_roundtrip_is1')
+mode = 'compile'
+
+    @pytest.mark.parametrize("mode", MODES)
+    def test_compile_mode_roundtrip_is_runtime_only(tmp_path, mode):
+        # Arrange
+>       model = small_model(extra_feature_names=NAMES, feature_compile=mode)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_compile.py:22: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'extra_feature_names': ['p_ema_4_i0_p0', 'vt_delta_16_i1_v4'], 'feature_compile': 'compile'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+_______ test_compile_mode_roundtrip_is_runtime_only[compile_cuda_graphs] _______
+
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_compile_mode_roundtrip_is2')
+mode = 'compile_cuda_graphs'
+
+    @pytest.mark.parametrize("mode", MODES)
+    def test_compile_mode_roundtrip_is_runtime_only(tmp_path, mode):
+        # Arrange
+>       model = small_model(extra_feature_names=NAMES, feature_compile=mode)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_compile.py:22: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'extra_feature_names': ['p_ema_4_i0_p0', 'vt_delta_16_i1_v4'], 'feature_compile': 'compile_cuda_graphs'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+___________________ test_compile_default_and_legacy_artifact ___________________
+
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_compile_default_and_legac0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7b4cd4d83210>
+
+    def test_compile_default_and_legacy_artifact(tmp_path, monkeypatch):
+        # Arrange
+        model = small_model(extra_feature_names=NAMES)
+        model.fitted = True
+        model.save(tmp_path / "artifact")
+        path = tmp_path / "artifact/metadata.yaml"
+        metadata = OmegaConf.load(path)
+        metadata.resolved_config.pop("runtime", None)
+        OmegaConf.save(metadata, path)
+        monkeypatch.setattr(torch, "compile", lambda *a, **k: pytest.fail("load must stay eager"))
+    
+        # Act
+        loaded = load_model(tmp_path / "artifact")
+    
+        # Assert
+>       assert model.feature_compile == "compile"
+               ^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'DeepLOBModel' object has no attribute 'feature_compile'
+
+tests/test_deeplob_compile.py:57: AttributeError
+___________________ test_compile_rejects_invalid_mode[None] ____________________
+
+mode = None
+
+    @pytest.mark.parametrize("mode", [None, True, False, "default", "reduce-overhead", "bad", 1])
+    def test_compile_rejects_invalid_mode(mode):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError, match="feature_compile"):
+>           small_model(feature_compile=mode)
+
+tests/test_deeplob_compile.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'feature_compile': None}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+___________________ test_compile_rejects_invalid_mode[True] ____________________
+
+mode = True
+
+    @pytest.mark.parametrize("mode", [None, True, False, "default", "reduce-overhead", "bad", 1])
+    def test_compile_rejects_invalid_mode(mode):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError, match="feature_compile"):
+>           small_model(feature_compile=mode)
+
+tests/test_deeplob_compile.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'feature_compile': True}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+___________________ test_compile_rejects_invalid_mode[False] ___________________
+
+mode = False
+
+    @pytest.mark.parametrize("mode", [None, True, False, "default", "reduce-overhead", "bad", 1])
+    def test_compile_rejects_invalid_mode(mode):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError, match="feature_compile"):
+>           small_model(feature_compile=mode)
+
+tests/test_deeplob_compile.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'feature_compile': False}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+__________________ test_compile_rejects_invalid_mode[default] __________________
+
+mode = 'default'
+
+    @pytest.mark.parametrize("mode", [None, True, False, "default", "reduce-overhead", "bad", 1])
+    def test_compile_rejects_invalid_mode(mode):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError, match="feature_compile"):
+>           small_model(feature_compile=mode)
+
+tests/test_deeplob_compile.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'feature_compile': 'default'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+______________ test_compile_rejects_invalid_mode[reduce-overhead] ______________
+
+mode = 'reduce-overhead'
+
+    @pytest.mark.parametrize("mode", [None, True, False, "default", "reduce-overhead", "bad", 1])
+    def test_compile_rejects_invalid_mode(mode):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError, match="feature_compile"):
+>           small_model(feature_compile=mode)
+
+tests/test_deeplob_compile.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'feature_compile': 'reduce-overhead'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+____________________ test_compile_rejects_invalid_mode[bad] ____________________
+
+mode = 'bad'
+
+    @pytest.mark.parametrize("mode", [None, True, False, "default", "reduce-overhead", "bad", 1])
+    def test_compile_rejects_invalid_mode(mode):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError, match="feature_compile"):
+>           small_model(feature_compile=mode)
+
+tests/test_deeplob_compile.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'feature_compile': 'bad'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+_____________________ test_compile_rejects_invalid_mode[1] _____________________
+
+mode = 1
+
+    @pytest.mark.parametrize("mode", [None, True, False, "default", "reduce-overhead", "bad", 1])
+    def test_compile_rejects_invalid_mode(mode):
+        # Arrange / Act / Assert
+        with pytest.raises(ValueError, match="feature_compile"):
+>           small_model(feature_compile=mode)
+
+tests/test_deeplob_compile.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'feature_compile': 1}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+_______________ test_all_deeplob_presets_inherit_compile_default _______________
+
+overrides = [Override(type=<OverrideType.CHANGE: 1>, key_or_group='model.feature_compile', value_type=<ValueType.ELEMENT: 1>, _value='off', package=None, input_line='model.feature_compile=off', config_loader=None)]
+cfg = {'hydra': {'run': {'dir': 'outputs/hydra/${now:%Y-%m-%d}/${now:%H-%M-%S}'}, 'sweep': {'dir': 'multirun/${now:%Y-%m-%d}...16_i0_v4', 'p_ema_16_i0_p7', 'p_ema_16_i0_p17', 'vt_delta_4_i0_v5'], 'extra_hidden_size': 32, 'extra_output_size': 16}}
+
+    @staticmethod
+    def _apply_overrides_to_config(overrides: List[Override], cfg: DictConfig) -> None:
+        for override in overrides:
+            if override.package is not None:
+                raise ConfigCompositionException(
+                    f"Override {override.input_line} looks like a config group"
+                    f" override, but config group '{override.key_or_group}' does not"
+                    " exist."
+                )
+    
+            key = override.key_or_group
+            value = override.value()
+            try:
+                if override.is_delete():
+                    config_val = OmegaConf.select(cfg, key, throw_on_missing=False)
+                    if config_val is None:
+                        raise ConfigCompositionException(
+                            f"Could not delete from config. '{override.key_or_group}'"
+                            " does not exist."
+                        )
+                    elif value is not None and value != config_val:
+                        raise ConfigCompositionException(
+                            "Could not delete from config. The value of"
+                            f" '{override.key_or_group}' is {config_val} and not"
+                            f" {value}."
+                        )
+    
+                    last_dot = key.rfind(".")
+                    with open_dict(cfg):
+                        if last_dot == -1:
+                            del cfg[key]
+                        else:
+                            node = OmegaConf.select(cfg, key[0:last_dot])
+                            del node[key[last_dot + 1 :]]
+    
+                elif override.is_add():
+                    if OmegaConf.select(
+                        cfg, key, throw_on_missing=False
+                    ) is None or isinstance(value, (dict, list)):
+                        OmegaConf.update(cfg, key, value, merge=True, force_add=True)
+                    else:
+                        assert override.input_line is not None
+                        raise ConfigCompositionException(
+                            dedent(
+                                f"""\
+                        Could not append to config. An item is already at '{override.key_or_group}'.
+                        Either remove + prefix: '{override.input_line[1:]}'
+                        Or add a second + to add or override '{override.key_or_group}': '+{override.input_line}'
+                        """
+                            )
+                        )
+                elif override.is_force_add():
+                    OmegaConf.update(cfg, key, value, merge=True, force_add=True)
+                else:
+                    try:
+>                       OmegaConf.update(cfg, key, value, merge=True)
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:390: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/omegaconf.py:741: in update
+    root.__setattr__(last_key, value)
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/dictconfig.py:337: in __setattr__
+    raise e
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/dictconfig.py:334: in __setattr__
+    self.__set_impl(key, value)
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/dictconfig.py:318: in __set_impl
+    self._set_item_impl(key, value)
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/basecontainer.py:549: in _set_item_impl
+    self._validate_set(key, value)
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/dictconfig.py:180: in _validate_set
+    target = self._get_node(key) if key is not None else self
+             ^^^^^^^^^^^^^^^^^^^
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/dictconfig.py:475: in _get_node
+    self._validate_get(key)
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/dictconfig.py:164: in _validate_get
+    self._format_and_raise(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/base.py:231: in _format_and_raise
+    format_and_raise(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/_utils.py:899: in format_and_raise
+    _raise(ex, cause)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ex = ConfigAttributeError("Key 'feature_compile' is not in struct\n    full_key: model.feature_compile\n    object_type=dict")
+cause = ConfigAttributeError("Key 'feature_compile' is not in struct")
+
+    def _raise(ex: Exception, cause: Exception) -> None:
+        # Set the environment variable OC_CAUSE=1 to get a stacktrace that includes the
+        # causing exception.
+        env_var = os.environ["OC_CAUSE"] if "OC_CAUSE" in os.environ else None
+        debugging = sys.gettrace() is not None
+        full_backtrace = (debugging and not env_var == "0") or (env_var == "1")
+        if full_backtrace:
+            ex.__cause__ = cause
+        else:
+            ex.__cause__ = None
+>       raise ex.with_traceback(sys.exc_info()[2])  # set env var OC_CAUSE=1 for full trace
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       omegaconf.errors.ConfigAttributeError: Key 'feature_compile' is not in struct
+E           full_key: model.feature_compile
+E           object_type=dict
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/omegaconf/_utils.py:797: ConfigAttributeError
+
+The above exception was the direct cause of the following exception:
+
+    def test_all_deeplob_presets_inherit_compile_default():
+        # Arrange
+        root = Path(__file__).resolve().parents[1] / "src/hft/configs"
+    
+        # Act
+        with initialize_config_dir(config_dir=str(root), version_base=None):
+            configs = [
+                compose("workflow", overrides=["~models/gru@model", f"+models/deeplob@model=v{i}"])
+                for i in range(1, 6)
+            ]
+>           disabled = compose(
+                "workflow",
+                overrides=["~models/gru@model", "+models/deeplob@model=v4", "model.feature_compile=off"],
+            )
+
+tests/test_deeplob_compile.py:78: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:276: in _load_configuration_impl
+    ConfigLoaderImpl._apply_overrides_to_config(config_overrides, cfg)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = [Override(type=<OverrideType.CHANGE: 1>, key_or_group='model.feature_compile', value_type=<ValueType.ELEMENT: 1>, _value='off', package=None, input_line='model.feature_compile=off', config_loader=None)]
+cfg = {'hydra': {'run': {'dir': 'outputs/hydra/${now:%Y-%m-%d}/${now:%H-%M-%S}'}, 'sweep': {'dir': 'multirun/${now:%Y-%m-%d}...16_i0_v4', 'p_ema_16_i0_p7', 'p_ema_16_i0_p17', 'vt_delta_4_i0_v5'], 'extra_hidden_size': 32, 'extra_output_size': 16}}
+
+    @staticmethod
+    def _apply_overrides_to_config(overrides: List[Override], cfg: DictConfig) -> None:
+        for override in overrides:
+            if override.package is not None:
+                raise ConfigCompositionException(
+                    f"Override {override.input_line} looks like a config group"
+                    f" override, but config group '{override.key_or_group}' does not"
+                    " exist."
+                )
+    
+            key = override.key_or_group
+            value = override.value()
+            try:
+                if override.is_delete():
+                    config_val = OmegaConf.select(cfg, key, throw_on_missing=False)
+                    if config_val is None:
+                        raise ConfigCompositionException(
+                            f"Could not delete from config. '{override.key_or_group}'"
+                            " does not exist."
+                        )
+                    elif value is not None and value != config_val:
+                        raise ConfigCompositionException(
+                            "Could not delete from config. The value of"
+                            f" '{override.key_or_group}' is {config_val} and not"
+                            f" {value}."
+                        )
+    
+                    last_dot = key.rfind(".")
+                    with open_dict(cfg):
+                        if last_dot == -1:
+                            del cfg[key]
+                        else:
+                            node = OmegaConf.select(cfg, key[0:last_dot])
+                            del node[key[last_dot + 1 :]]
+    
+                elif override.is_add():
+                    if OmegaConf.select(
+                        cfg, key, throw_on_missing=False
+                    ) is None or isinstance(value, (dict, list)):
+                        OmegaConf.update(cfg, key, value, merge=True, force_add=True)
+                    else:
+                        assert override.input_line is not None
+                        raise ConfigCompositionException(
+                            dedent(
+                                f"""\
+                        Could not append to config. An item is already at '{override.key_or_group}'.
+                        Either remove + prefix: '{override.input_line[1:]}'
+                        Or add a second + to add or override '{override.key_or_group}': '+{override.input_line}'
+                        """
+                            )
+                        )
+                elif override.is_force_add():
+                    OmegaConf.update(cfg, key, value, merge=True, force_add=True)
+                else:
+                    try:
+                        OmegaConf.update(cfg, key, value, merge=True)
+                    except (ConfigAttributeError, ConfigKeyError) as ex:
+>                       raise ConfigCompositionException(
+                            f"Could not override '{override.key_or_group}'."
+                            f"\nTo append to your config use +{override.input_line}"
+                        ) from ex
+E                       hydra.errors.ConfigCompositionException: Could not override 'model.feature_compile'.
+E                       To append to your config use +model.feature_compile=off
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:392: ConfigCompositionException
+_ test_loader_workflow_preserves_or_overrides_mode[None-hft.models.load_model] _
+
+write_sequences = <function write_sequences.<locals>.write at 0x7b4d01070a40>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_loader_workflow_preserves0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7b4cd4c80250>
+loader = 'hft.models.load_model', override = None
+
+    @pytest.mark.parametrize("loader", ["hft.models.load_model", "hft.models.DeepLOBModel.load"])
+    @pytest.mark.parametrize("override", [None, "compile", "off"])
+    def test_loader_workflow_preserves_or_overrides_mode(write_sequences, tmp_path, monkeypatch, loader, override):
+        # Arrange
+        from hft.models.deeplob import DeepLOBModel
+        from hft.scripts.workflows import train_from_config
+    
+>       model = small_model(extra_feature_names=NAMES, feature_compile="compile_cuda_graphs")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_compile.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'extra_feature_names': ['p_ema_4_i0_p0', 'vt_delta_16_i1_v4'], 'feature_compile': 'compile_cuda_graphs'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+_ test_loader_workflow_preserves_or_overrides_mode[None-hft.models.DeepLOBModel.load] _
+
+write_sequences = <function write_sequences.<locals>.write at 0x7b4cd4ef39c0>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_loader_workflow_preserves1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7b4cd4cf81d0>
+loader = 'hft.models.DeepLOBModel.load', override = None
+
+    @pytest.mark.parametrize("loader", ["hft.models.load_model", "hft.models.DeepLOBModel.load"])
+    @pytest.mark.parametrize("override", [None, "compile", "off"])
+    def test_loader_workflow_preserves_or_overrides_mode(write_sequences, tmp_path, monkeypatch, loader, override):
+        # Arrange
+        from hft.models.deeplob import DeepLOBModel
+        from hft.scripts.workflows import train_from_config
+    
+>       model = small_model(extra_feature_names=NAMES, feature_compile="compile_cuda_graphs")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_compile.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'extra_feature_names': ['p_ema_4_i0_p0', 'vt_delta_16_i1_v4'], 'feature_compile': 'compile_cuda_graphs'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+_ test_loader_workflow_preserves_or_overrides_mode[compile-hft.models.load_model] _
+
+write_sequences = <function write_sequences.<locals>.write at 0x7b4cd4dc3600>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_loader_workflow_preserves2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7b4cd4c69fd0>
+loader = 'hft.models.load_model', override = 'compile'
+
+    @pytest.mark.parametrize("loader", ["hft.models.load_model", "hft.models.DeepLOBModel.load"])
+    @pytest.mark.parametrize("override", [None, "compile", "off"])
+    def test_loader_workflow_preserves_or_overrides_mode(write_sequences, tmp_path, monkeypatch, loader, override):
+        # Arrange
+        from hft.models.deeplob import DeepLOBModel
+        from hft.scripts.workflows import train_from_config
+    
+>       model = small_model(extra_feature_names=NAMES, feature_compile="compile_cuda_graphs")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_compile.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'extra_feature_names': ['p_ema_4_i0_p0', 'vt_delta_16_i1_v4'], 'feature_compile': 'compile_cuda_graphs'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+_ test_loader_workflow_preserves_or_overrides_mode[compile-hft.models.DeepLOBModel.load] _
+
+write_sequences = <function write_sequences.<locals>.write at 0x7b4cd4dc3920>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_loader_workflow_preserves3')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7b4cd55b27d0>
+loader = 'hft.models.DeepLOBModel.load', override = 'compile'
+
+    @pytest.mark.parametrize("loader", ["hft.models.load_model", "hft.models.DeepLOBModel.load"])
+    @pytest.mark.parametrize("override", [None, "compile", "off"])
+    def test_loader_workflow_preserves_or_overrides_mode(write_sequences, tmp_path, monkeypatch, loader, override):
+        # Arrange
+        from hft.models.deeplob import DeepLOBModel
+        from hft.scripts.workflows import train_from_config
+    
+>       model = small_model(extra_feature_names=NAMES, feature_compile="compile_cuda_graphs")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_compile.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'extra_feature_names': ['p_ema_4_i0_p0', 'vt_delta_16_i1_v4'], 'feature_compile': 'compile_cuda_graphs'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+_ test_loader_workflow_preserves_or_overrides_mode[off-hft.models.load_model] __
+
+write_sequences = <function write_sequences.<locals>.write at 0x7b4cd4dc3e20>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_loader_workflow_preserves4')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7b4cd4f0c150>
+loader = 'hft.models.load_model', override = 'off'
+
+    @pytest.mark.parametrize("loader", ["hft.models.load_model", "hft.models.DeepLOBModel.load"])
+    @pytest.mark.parametrize("override", [None, "compile", "off"])
+    def test_loader_workflow_preserves_or_overrides_mode(write_sequences, tmp_path, monkeypatch, loader, override):
+        # Arrange
+        from hft.models.deeplob import DeepLOBModel
+        from hft.scripts.workflows import train_from_config
+    
+>       model = small_model(extra_feature_names=NAMES, feature_compile="compile_cuda_graphs")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_compile.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'extra_feature_names': ['p_ema_4_i0_p0', 'vt_delta_16_i1_v4'], 'feature_compile': 'compile_cuda_graphs'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+_ test_loader_workflow_preserves_or_overrides_mode[off-hft.models.DeepLOBModel.load] _
+
+write_sequences = <function write_sequences.<locals>.write at 0x7b4cd4dc3f60>
+tmp_path = PosixPath('/tmp/pytest-of-andrey/pytest-44/test_loader_workflow_preserves5')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7b4cd4cc7d10>
+loader = 'hft.models.DeepLOBModel.load', override = 'off'
+
+    @pytest.mark.parametrize("loader", ["hft.models.load_model", "hft.models.DeepLOBModel.load"])
+    @pytest.mark.parametrize("override", [None, "compile", "off"])
+    def test_loader_workflow_preserves_or_overrides_mode(write_sequences, tmp_path, monkeypatch, loader, override):
+        # Arrange
+        from hft.models.deeplob import DeepLOBModel
+        from hft.scripts.workflows import train_from_config
+    
+>       model = small_model(extra_feature_names=NAMES, feature_compile="compile_cuda_graphs")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deeplob_compile.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+overrides = {'extra_feature_names': ['p_ema_4_i0_p0', 'vt_delta_16_i1_v4'], 'feature_compile': 'compile_cuda_graphs'}
+
+    def small_model(**overrides):
+        from hft.models import DeepLOBModel
+    
+        values = dict(
+            conv_channels=2,
+            instrument_channels=4,
+            auxiliary_channels=2,
+            inception_channels=4,
+            hidden_size=4,
+        )
+>       return DeepLOBModel(**(values | overrides))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: DeepLOBModel.__init__() got an unexpected keyword argument 'feature_compile'
+
+tests/test_deeplob.py:18: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_deeplob_compile.py::test_compile_mode_roundtrip_is_runtime_only[off]
+FAILED tests/test_deeplob_compile.py::test_compile_mode_roundtrip_is_runtime_only[compile]
+FAILED tests/test_deeplob_compile.py::test_compile_mode_roundtrip_is_runtime_only[compile_cuda_graphs]
+FAILED tests/test_deeplob_compile.py::test_compile_default_and_legacy_artifact
+FAILED tests/test_deeplob_compile.py::test_compile_rejects_invalid_mode[None]
+FAILED tests/test_deeplob_compile.py::test_compile_rejects_invalid_mode[True]
+FAILED tests/test_deeplob_compile.py::test_compile_rejects_invalid_mode[False]
+FAILED tests/test_deeplob_compile.py::test_compile_rejects_invalid_mode[default]
+FAILED tests/test_deeplob_compile.py::test_compile_rejects_invalid_mode[reduce-overhead]
+FAILED tests/test_deeplob_compile.py::test_compile_rejects_invalid_mode[bad]
+FAILED tests/test_deeplob_compile.py::test_compile_rejects_invalid_mode[1] - ...
+FAILED tests/test_deeplob_compile.py::test_all_deeplob_presets_inherit_compile_default
+FAILED tests/test_deeplob_compile.py::test_loader_workflow_preserves_or_overrides_mode[None-hft.models.load_model]
+FAILED tests/test_deeplob_compile.py::test_loader_workflow_preserves_or_overrides_mode[None-hft.models.DeepLOBModel.load]
+FAILED tests/test_deeplob_compile.py::test_loader_workflow_preserves_or_overrides_mode[compile-hft.models.load_model]
+FAILED tests/test_deeplob_compile.py::test_loader_workflow_preserves_or_overrides_mode[compile-hft.models.DeepLOBModel.load]
+FAILED tests/test_deeplob_compile.py::test_loader_workflow_preserves_or_overrides_mode[off-hft.models.load_model]
+FAILED tests/test_deeplob_compile.py::test_loader_workflow_preserves_or_overrides_mode[off-hft.models.DeepLOBModel.load]
+18 failed in 2.71s

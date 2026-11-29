@@ -1,0 +1,101 @@
+........................................................................ [ 28%]
+........................................................................ [ 56%]
+........................................................................ [ 85%]
+.................................F....                                   [100%]
+=================================== FAILURES ===================================
+____________________ test_train_validate_evaluate_commands _____________________
+
+write_sequences = <function write_sequences.<locals>.write at 0x7af758358b40>
+tmp_path = PosixPath('/home/andrey/.cache/connectome-deeplob-check/v4-baseline-tests/test_train_validate_evaluate_c0')
+
+    def test_train_validate_evaluate_commands(write_sequences, tmp_path):
+        train = write_sequences("train.parquet", ids=(11,), scored=False)
+        valid = write_sequences("valid.parquet", ids=(22,))
+        artifact = tmp_path / "artifact"
+        reports = [tmp_path / "validate.json", tmp_path / "evaluate.json"]
+        env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
+        common = [
+            f"project_root={tmp_path.as_posix()}",
+            f"data.train={train.name}",
+            f"data.valid={valid.name}",
+            "model.hidden_size=2",
+            "model.num_layers=1",
+            "training.chunk_length=10000",
+            "data.max_sequences=1",
+            "outputs.artifact=artifact",
+            "hydra.run.dir=hydra",
+        ]
+        root = Path(__file__).resolve().parents[1]
+        for task, extra in [
+            ("train", ["data.valid=null"]),
+            ("validate", ["outputs.report=validate.json"]),
+            ("evaluate", ["outputs.report=evaluate.json"]),
+        ]:
+            result = subprocess.run(
+                [sys.executable, "-m", f"hft.scripts.{task}.{task}", *common, *extra],
+                cwd=tmp_path,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=90,
+            )
+>           assert result.returncode == 0, result.stdout + result.stderr
+E           AssertionError: /home/andrey/.cache/connectome-deeplob-check/bin/python: Error while finding module specification for 'hft.scripts.train.train' (ModuleNotFoundError: No module named 'hft')
+E             
+E           assert 1 == 0
+E            +  where 1 = CompletedProcess(args=['/home/andrey/.cache/connectome-deeplob-check/bin/python', '-m', 'hft.scripts.train.train', 'pr...Error while finding module specification for 'hft.scripts.train.train' (ModuleNotFoundError: No module named 'hft')\n").returncode
+
+tests/test_workflows.py:109: AssertionError
+=============================== warnings summary ===============================
+tests/test_deeplob_export.py: 16 warnings
+tests/test_workflows.py: 2 warnings
+  /home/andrey/Documents/wunder-connectome/src/hft/submission/export.py:27: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+    torch.onnx.export(
+
+tests/test_deeplob_export.py: 25 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+tests/test_workflows.py: 2 warnings
+  /home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/torch/onnx/_internal/torchscript_exporter/utils.py:218: DeprecationWarning: The feature will be removed. Please remove usage of this function
+    setup_onnx_logging(verbose) as log_ctx,
+
+tests/test_deeplob_export.py: 25 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+tests/test_workflows.py: 2 warnings
+  /home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/torch/nn/modules/rnn.py:328: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if self.input_size != input.size(-1):
+
+tests/test_deeplob_export.py: 25 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+tests/test_workflows.py: 2 warnings
+  /home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/torch/nn/modules/rnn.py:361: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if hx.size() != expected_hidden_size:
+
+tests/test_deeplob_export.py: 16 warnings
+tests/test_workflows.py: 2 warnings
+  /home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset9.py:4496: UserWarning: Exporting a model to ONNX with a batch_size other than 1, with a variable length with LSTM can cause an error when running the ONNX model with a different batch size. Make sure to save the model with a batch size of 1, or define the initial states (h0/c0) as inputs of the model. 
+    return _generic_rnn(
+
+tests/test_deeplob_export.py: 9 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+  /home/andrey/Documents/wunder-connectome/src/hft/submission/export.py:48: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+    torch.onnx.export(
+
+tests/test_deeplob_export.py: 9 warnings
+tests/test_end_to_end.py: 2 warnings
+tests/test_export.py: 3 warnings
+tests/test_submission.py: 1 warning
+  /home/andrey/.cache/connectome-deeplob-check/lib/python3.14/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset9.py:4604: UserWarning: Exporting a model to ONNX with a batch_size other than 1, with a variable length with GRU can cause an error when running the ONNX model with a different batch size. Make sure to save the model with a batch size of 1, or define the initial states (h0/c0) as inputs of the model. 
+    return _generic_rnn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_workflows.py::test_train_validate_evaluate_commands - Asser...
+1 failed, 253 passed, 165 warnings in 328.25s (0:05:28)

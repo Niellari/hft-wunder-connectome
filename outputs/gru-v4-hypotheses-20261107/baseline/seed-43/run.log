@@ -1,0 +1,217 @@
+epoch=1/10 seq=512 | loss=1.04779 wp_t0=0.280913 wp_t1=0.296692 weighted_pearson=0.288803 | grad_norm_max=6.99763 clipped=88.7% | elapsed=00:00:21
+epoch=1/10 seq=1024 | loss=0.994438 wp_t0=0.366727 wp_t1=0.370533 weighted_pearson=0.368630 | grad_norm_max=9.89751 clipped=97.8% | elapsed=00:00:38
+epoch=1/10 seq=1536 | loss=1.0685 wp_t0=0.374493 wp_t1=0.387395 weighted_pearson=0.380944 | grad_norm_max=9.04783 clipped=98.8% | elapsed=00:00:56
+epoch=1/10 seq=2048 | loss=1.03569 wp_t0=0.367811 wp_t1=0.394579 weighted_pearson=0.381195 | grad_norm_max=11.642 clipped=99.4% | elapsed=00:01:15
+epoch=1/10 seq=2560 | loss=1.16383 wp_t0=0.390570 wp_t1=0.393341 weighted_pearson=0.391955 | grad_norm_max=26.7629 clipped=99.5% | elapsed=00:01:33
+epoch=1/10 seq=3072 | loss=1.05377 wp_t0=0.386259 wp_t1=0.386695 weighted_pearson=0.386477 | grad_norm_max=9.96301 clipped=100.0% | elapsed=00:01:51
+epoch=1/10 seq=3584 | loss=1.03976 wp_t0=0.391508 wp_t1=0.397687 weighted_pearson=0.394597 | grad_norm_max=11.7659 clipped=100.0% | elapsed=00:02:09
+epoch=1/10 seq=4096 | loss=0.98734 wp_t0=0.393599 wp_t1=0.406298 weighted_pearson=0.399949 | grad_norm_max=9.52431 clipped=99.9% | elapsed=00:02:27
+epoch=1/10 seq=4608 | loss=0.992014 wp_t0=0.400198 wp_t1=0.408818 weighted_pearson=0.404508 | grad_norm_max=10.8089 clipped=99.8% | elapsed=00:02:44
+epoch=1/10 seq=5120 | loss=1.04614 wp_t0=0.398624 wp_t1=0.391482 weighted_pearson=0.395053 | grad_norm_max=12.0484 clipped=99.6% | elapsed=00:03:02
+epoch=1/10 seq=5632 | loss=1.00634 wp_t0=0.387038 wp_t1=0.381053 weighted_pearson=0.384046 | grad_norm_max=11.9444 clipped=99.9% | elapsed=00:03:20
+epoch=1/10 seq=6144 | loss=0.968725 wp_t0=0.410283 wp_t1=0.417609 weighted_pearson=0.413946 | grad_norm_max=9.66867 clipped=99.8% | elapsed=00:03:38
+epoch=1/10 seq=6656 | loss=0.991455 wp_t0=0.392664 wp_t1=0.404794 weighted_pearson=0.398729 | grad_norm_max=9.45901 clipped=100.0% | elapsed=00:03:58
+epoch=1/10 seq=7168 | loss=1.00858 wp_t0=0.378766 wp_t1=0.397943 weighted_pearson=0.388355 | grad_norm_max=9.66307 clipped=99.9% | elapsed=00:04:17
+epoch=1/10 seq=7680 | loss=1.02751 wp_t0=0.411571 wp_t1=0.417860 weighted_pearson=0.414715 | grad_norm_max=10.8823 clipped=99.9% | elapsed=00:04:35
+epoch=1/10 seq=8192 | loss=1.00257 wp_t0=0.408712 wp_t1=0.395701 weighted_pearson=0.402207 | grad_norm_max=10.0492 clipped=100.0% | elapsed=00:04:53
+epoch=1/10 seq=8704 | loss=1.02891 wp_t0=0.395858 wp_t1=0.402588 weighted_pearson=0.399223 | grad_norm_max=10.2348 clipped=99.9% | elapsed=00:05:12
+epoch=1/10 seq=9216 | loss=1.00444 wp_t0=0.405943 wp_t1=0.415738 weighted_pearson=0.410840 | grad_norm_max=15.0412 clipped=99.8% | elapsed=00:05:31
+epoch=1/10 seq=9728 | loss=1.01678 wp_t0=0.410600 wp_t1=0.411255 weighted_pearson=0.410927 | grad_norm_max=12.6415 clipped=100.0% | elapsed=00:05:50
+epoch=1/10 seq=10240 | loss=1.02952 wp_t0=0.401016 wp_t1=0.400386 weighted_pearson=0.400701 | grad_norm_max=13.5714 clipped=99.6% | elapsed=00:06:08
+epoch=1/10 seq=10607 | loss=1.01324 wp_t0=0.415030 wp_t1=0.402142 weighted_pearson=0.408586 | grad_norm_max=13.0587 clipped=100.0% | elapsed=00:06:22
+validation scope=full epoch=1 train_batches=10607 wp_t0=0.649968 wp_t1=0.662472 weighted_pearson=0.656220 duration=23.94s
+epoch=1/10 seq=10607 | epoch_end | train_loss=1.02527 train_wp_t0=0.389631 train_wp_t1=0.395052 train_weighted_pearson=0.392341 | grad_norm_max=26.7629 clipped=99.2% | valid_wp_t0=0.649968 valid_wp_t1=0.662472 valid_weighted_pearson=0.656220 | best_epoch=1 | elapsed=00:06:46
+{"event": "epoch_finished", "epoch": 1, "discovery_wp": 0.6562199288772352, "best_epoch": 1, "cumulative_optimizer_steps": 26228, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 405.2382317760057, "validation_seconds": 23.93554940899776, "group_compute_seconds": 234.67643346787372, "lr_last": 0.001, "peak_cuda_allocated_mib": 463.0546875}
+epoch=2/10 seq=512 | loss=0.984649 wp_t0=0.382844 wp_t1=0.408301 weighted_pearson=0.395573 | grad_norm_max=8.36619 clipped=99.8% | elapsed=00:07:07
+epoch=2/10 seq=1024 | loss=0.957287 wp_t0=0.428393 wp_t1=0.423548 weighted_pearson=0.425970 | grad_norm_max=10.8327 clipped=99.9% | elapsed=00:07:25
+epoch=2/10 seq=1536 | loss=1.02718 wp_t0=0.418476 wp_t1=0.428313 weighted_pearson=0.423395 | grad_norm_max=12.0792 clipped=100.0% | elapsed=00:07:43
+epoch=2/10 seq=2048 | loss=1.00261 wp_t0=0.401936 wp_t1=0.427628 weighted_pearson=0.414782 | grad_norm_max=12.3532 clipped=99.9% | elapsed=00:08:01
+epoch=2/10 seq=2560 | loss=1.12798 wp_t0=0.419678 wp_t1=0.431293 weighted_pearson=0.425485 | grad_norm_max=31.9805 clipped=99.8% | elapsed=00:08:20
+epoch=2/10 seq=3072 | loss=1.02189 wp_t0=0.415854 wp_t1=0.414220 weighted_pearson=0.415037 | grad_norm_max=9.30142 clipped=100.0% | elapsed=00:08:38
+epoch=2/10 seq=3584 | loss=1.00477 wp_t0=0.423026 wp_t1=0.426671 weighted_pearson=0.424849 | grad_norm_max=11.2324 clipped=99.9% | elapsed=00:08:57
+epoch=2/10 seq=4096 | loss=0.948635 wp_t0=0.430856 wp_t1=0.437361 weighted_pearson=0.434108 | grad_norm_max=11.817 clipped=100.0% | elapsed=00:09:15
+epoch=2/10 seq=4608 | loss=0.958244 wp_t0=0.429831 wp_t1=0.442039 weighted_pearson=0.435935 | grad_norm_max=10.2632 clipped=100.0% | elapsed=00:09:34
+epoch=2/10 seq=5120 | loss=1.00881 wp_t0=0.428930 wp_t1=0.417550 weighted_pearson=0.423240 | grad_norm_max=12.1453 clipped=99.9% | elapsed=00:09:52
+epoch=2/10 seq=5632 | loss=0.971034 wp_t0=0.415277 wp_t1=0.406984 weighted_pearson=0.411131 | grad_norm_max=12.4074 clipped=99.9% | elapsed=00:10:11
+epoch=2/10 seq=6144 | loss=0.935137 wp_t0=0.434651 wp_t1=0.443970 weighted_pearson=0.439310 | grad_norm_max=10.4941 clipped=99.9% | elapsed=00:10:30
+epoch=2/10 seq=6656 | loss=0.96091 wp_t0=0.415819 wp_t1=0.428008 weighted_pearson=0.421913 | grad_norm_max=9.65419 clipped=99.9% | elapsed=00:10:48
+epoch=2/10 seq=7168 | loss=0.973586 wp_t0=0.407509 wp_t1=0.432244 weighted_pearson=0.419876 | grad_norm_max=8.96653 clipped=100.0% | elapsed=00:11:07
+epoch=2/10 seq=7680 | loss=0.978723 wp_t0=0.441853 wp_t1=0.451469 weighted_pearson=0.446661 | grad_norm_max=9.97826 clipped=100.0% | elapsed=00:11:26
+epoch=2/10 seq=8192 | loss=0.96579 wp_t0=0.436660 wp_t1=0.424589 weighted_pearson=0.430624 | grad_norm_max=9.26327 clipped=100.0% | elapsed=00:11:44
+epoch=2/10 seq=8704 | loss=0.998866 wp_t0=0.422517 wp_t1=0.425809 weighted_pearson=0.424163 | grad_norm_max=9.20861 clipped=100.0% | elapsed=00:12:03
+epoch=2/10 seq=9216 | loss=0.968694 wp_t0=0.433991 wp_t1=0.446519 weighted_pearson=0.440255 | grad_norm_max=13.9561 clipped=99.9% | elapsed=00:12:22
+epoch=2/10 seq=9728 | loss=0.984145 wp_t0=0.441475 wp_t1=0.441761 weighted_pearson=0.441618 | grad_norm_max=9.57683 clipped=99.9% | elapsed=00:12:41
+epoch=2/10 seq=10240 | loss=0.995908 wp_t0=0.429743 wp_t1=0.421832 weighted_pearson=0.425787 | grad_norm_max=14.6186 clipped=99.9% | elapsed=00:13:00
+epoch=2/10 seq=10607 | loss=0.968353 wp_t0=0.448648 wp_t1=0.439500 weighted_pearson=0.444074 | grad_norm_max=11.9895 clipped=100.0% | elapsed=00:13:14
+validation scope=full epoch=2 train_batches=21214 wp_t0=0.665473 wp_t1=0.672595 weighted_pearson=0.669034 duration=23.63s
+epoch=2/10 seq=10607 | epoch_end | train_loss=0.988037 train_wp_t0=0.424150 train_wp_t1=0.429598 train_weighted_pearson=0.426874 | grad_norm_max=31.9805 clipped=99.9% | valid_wp_t0=0.665473 valid_wp_t1=0.672595 valid_weighted_pearson=0.669034 | best_epoch=2 | elapsed=00:13:37
+{"event": "epoch_finished", "epoch": 2, "discovery_wp": 0.6690344167227368, "best_epoch": 2, "cumulative_optimizer_steps": 52456, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 411.63707234399044, "validation_seconds": 23.629258600994945, "group_compute_seconds": 240.54296761394653, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}
+epoch=3/10 seq=512 | loss=0.977752 wp_t0=0.402177 wp_t1=0.424910 weighted_pearson=0.413543 | grad_norm_max=8.30229 clipped=99.9% | elapsed=00:14:00
+epoch=3/10 seq=1024 | loss=0.950485 wp_t0=0.441708 wp_t1=0.435223 weighted_pearson=0.438465 | grad_norm_max=10.4672 clipped=99.9% | elapsed=00:14:19
+epoch=3/10 seq=1536 | loss=1.02368 wp_t0=0.429438 wp_t1=0.439517 weighted_pearson=0.434478 | grad_norm_max=11.6874 clipped=100.0% | elapsed=00:14:37
+epoch=3/10 seq=2048 | loss=0.996523 wp_t0=0.411954 wp_t1=0.439743 weighted_pearson=0.425849 | grad_norm_max=12.1698 clipped=100.0% | elapsed=00:14:55
+epoch=3/10 seq=2560 | loss=1.12333 wp_t0=0.429458 wp_t1=0.440002 weighted_pearson=0.434730 | grad_norm_max=32.2535 clipped=99.9% | elapsed=00:15:13
+epoch=3/10 seq=3072 | loss=1.01701 wp_t0=0.426526 wp_t1=0.422981 weighted_pearson=0.424753 | grad_norm_max=9.53331 clipped=99.9% | elapsed=00:15:32
+epoch=3/10 seq=3584 | loss=0.999236 wp_t0=0.433375 wp_t1=0.436391 weighted_pearson=0.434883 | grad_norm_max=11.0701 clipped=100.0% | elapsed=00:15:50
+epoch=3/10 seq=4096 | loss=0.944566 wp_t0=0.440643 wp_t1=0.445143 weighted_pearson=0.442893 | grad_norm_max=11.6748 clipped=100.0% | elapsed=00:16:08
+epoch=3/10 seq=4608 | loss=0.955271 wp_t0=0.437987 wp_t1=0.449466 weighted_pearson=0.443726 | grad_norm_max=10.2493 clipped=100.0% | elapsed=00:16:27
+epoch=3/10 seq=5120 | loss=1.00309 wp_t0=0.437576 wp_t1=0.428656 weighted_pearson=0.433116 | grad_norm_max=12.4921 clipped=99.9% | elapsed=00:16:46
+epoch=3/10 seq=5632 | loss=0.965491 wp_t0=0.423287 wp_t1=0.416621 weighted_pearson=0.419954 | grad_norm_max=12.7333 clipped=100.0% | elapsed=00:17:04
+epoch=3/10 seq=6144 | loss=0.932722 wp_t0=0.441250 wp_t1=0.449408 weighted_pearson=0.445329 | grad_norm_max=10.5956 clipped=100.0% | elapsed=00:17:23
+epoch=3/10 seq=6656 | loss=0.95789 wp_t0=0.425610 wp_t1=0.432880 weighted_pearson=0.429245 | grad_norm_max=9.91302 clipped=99.9% | elapsed=00:17:42
+epoch=3/10 seq=7168 | loss=0.970237 wp_t0=0.414448 wp_t1=0.439321 weighted_pearson=0.426884 | grad_norm_max=8.94492 clipped=100.0% | elapsed=00:18:00
+epoch=3/10 seq=7680 | loss=0.974634 wp_t0=0.448903 wp_t1=0.457668 weighted_pearson=0.453285 | grad_norm_max=10.1194 clipped=99.9% | elapsed=00:18:19
+epoch=3/10 seq=8192 | loss=0.962649 wp_t0=0.444219 wp_t1=0.432348 weighted_pearson=0.438284 | grad_norm_max=9.35002 clipped=100.0% | elapsed=00:18:38
+epoch=3/10 seq=8704 | loss=0.996602 wp_t0=0.429331 wp_t1=0.433372 weighted_pearson=0.431352 | grad_norm_max=9.3417 clipped=100.0% | elapsed=00:18:57
+epoch=3/10 seq=9216 | loss=0.96714 wp_t0=0.439542 wp_t1=0.449789 weighted_pearson=0.444666 | grad_norm_max=13.9393 clipped=99.9% | elapsed=00:19:16
+epoch=3/10 seq=9728 | loss=0.979263 wp_t0=0.448108 wp_t1=0.450204 weighted_pearson=0.449156 | grad_norm_max=9.53761 clipped=99.9% | elapsed=00:19:35
+epoch=3/10 seq=10240 | loss=0.995262 wp_t0=0.433248 wp_t1=0.426336 weighted_pearson=0.429792 | grad_norm_max=14.7839 clipped=99.9% | elapsed=00:19:54
+epoch=3/10 seq=10607 | loss=0.967046 wp_t0=0.451056 wp_t1=0.443661 weighted_pearson=0.447358 | grad_norm_max=11.7265 clipped=100.0% | elapsed=00:20:07
+validation scope=full epoch=3 train_batches=31821 wp_t0=0.666961 wp_t1=0.672945 weighted_pearson=0.669953 duration=24.00s
+epoch=3/10 seq=10607 | epoch_end | train_loss=0.984033 train_wp_t0=0.432834 train_wp_t1=0.437933 train_weighted_pearson=0.435384 | grad_norm_max=32.2535 clipped=100.0% | valid_wp_t0=0.666961 valid_wp_t1=0.672945 valid_weighted_pearson=0.669953 | best_epoch=3 | elapsed=00:20:31
+{"event": "epoch_finished", "epoch": 3, "discovery_wp": 0.6699528416117466, "best_epoch": 3, "cumulative_optimizer_steps": 78684, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 411.31328602100257, "validation_seconds": 24.000085270003183, "group_compute_seconds": 240.37644520286995, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}
+epoch=4/10 seq=512 | loss=0.975448 wp_t0=0.408926 wp_t1=0.430161 weighted_pearson=0.419543 | grad_norm_max=8.13434 clipped=99.9% | elapsed=00:20:51
+epoch=4/10 seq=1024 | loss=0.949958 wp_t0=0.446298 wp_t1=0.440426 weighted_pearson=0.443362 | grad_norm_max=10.5053 clipped=99.9% | elapsed=00:21:10
+epoch=4/10 seq=1536 | loss=1.02172 wp_t0=0.435122 wp_t1=0.444463 weighted_pearson=0.439793 | grad_norm_max=11.6964 clipped=100.0% | elapsed=00:21:28
+epoch=4/10 seq=2048 | loss=0.995375 wp_t0=0.416913 wp_t1=0.444191 weighted_pearson=0.430552 | grad_norm_max=12.2895 clipped=100.0% | elapsed=00:21:47
+epoch=4/10 seq=2560 | loss=1.12039 wp_t0=0.435688 wp_t1=0.443816 weighted_pearson=0.439752 | grad_norm_max=32.4802 clipped=99.8% | elapsed=00:22:05
+epoch=4/10 seq=3072 | loss=1.01408 wp_t0=0.431647 wp_t1=0.428175 weighted_pearson=0.429911 | grad_norm_max=9.80197 clipped=99.9% | elapsed=00:22:24
+epoch=4/10 seq=3584 | loss=0.99588 wp_t0=0.437817 wp_t1=0.441548 weighted_pearson=0.439682 | grad_norm_max=11.0531 clipped=100.0% | elapsed=00:22:43
+epoch=4/10 seq=4096 | loss=0.942266 wp_t0=0.446405 wp_t1=0.449509 weighted_pearson=0.447957 | grad_norm_max=11.5641 clipped=100.0% | elapsed=00:23:01
+epoch=4/10 seq=4608 | loss=0.953421 wp_t0=0.443903 wp_t1=0.453252 weighted_pearson=0.448578 | grad_norm_max=10.4056 clipped=100.0% | elapsed=00:23:20
+epoch=4/10 seq=5120 | loss=1.00063 wp_t0=0.443291 wp_t1=0.434256 weighted_pearson=0.438773 | grad_norm_max=12.101 clipped=100.0% | elapsed=00:23:39
+epoch=4/10 seq=5632 | loss=0.962968 wp_t0=0.427622 wp_t1=0.422673 weighted_pearson=0.425147 | grad_norm_max=12.6013 clipped=100.0% | elapsed=00:23:59
+epoch=4/10 seq=6144 | loss=0.92987 wp_t0=0.445314 wp_t1=0.454889 weighted_pearson=0.450102 | grad_norm_max=10.5316 clipped=100.0% | elapsed=00:24:19
+epoch=4/10 seq=6656 | loss=0.955494 wp_t0=0.431750 wp_t1=0.437524 weighted_pearson=0.434637 | grad_norm_max=9.52282 clipped=99.9% | elapsed=00:24:39
+epoch=4/10 seq=7168 | loss=0.967504 wp_t0=0.419041 wp_t1=0.444377 weighted_pearson=0.431709 | grad_norm_max=8.87635 clipped=100.0% | elapsed=00:24:59
+epoch=4/10 seq=7680 | loss=0.97075 wp_t0=0.455010 wp_t1=0.464023 weighted_pearson=0.459517 | grad_norm_max=10.1241 clipped=99.9% | elapsed=00:25:18
+epoch=4/10 seq=8192 | loss=0.96101 wp_t0=0.448445 wp_t1=0.436900 weighted_pearson=0.442673 | grad_norm_max=9.43665 clipped=100.0% | elapsed=00:25:37
+epoch=4/10 seq=8704 | loss=0.994153 wp_t0=0.434109 wp_t1=0.438452 weighted_pearson=0.436280 | grad_norm_max=9.36977 clipped=100.0% | elapsed=00:25:56
+epoch=4/10 seq=9216 | loss=0.965273 wp_t0=0.443186 wp_t1=0.452841 weighted_pearson=0.448013 | grad_norm_max=13.8163 clipped=99.9% | elapsed=00:26:15
+epoch=4/10 seq=9728 | loss=0.975531 wp_t0=0.452981 wp_t1=0.455820 weighted_pearson=0.454401 | grad_norm_max=9.32496 clipped=99.9% | elapsed=00:26:33
+epoch=4/10 seq=10240 | loss=0.993972 wp_t0=0.436985 wp_t1=0.430759 weighted_pearson=0.433872 | grad_norm_max=15.1348 clipped=99.8% | elapsed=00:26:52
+epoch=4/10 seq=10607 | loss=0.966034 wp_t0=0.454310 wp_t1=0.446990 weighted_pearson=0.450650 | grad_norm_max=11.7358 clipped=100.0% | elapsed=00:27:05
+validation scope=full epoch=4 train_batches=42428 wp_t0=0.667547 wp_t1=0.673432 weighted_pearson=0.670490 duration=24.23s
+epoch=4/10 seq=10607 | epoch_end | train_loss=0.981722 train_wp_t0=0.437847 train_wp_t1=0.442781 train_weighted_pearson=0.440314 | grad_norm_max=32.4802 clipped=100.0% | valid_wp_t0=0.667547 valid_wp_t1=0.673432 valid_weighted_pearson=0.670490 | best_epoch=4 | elapsed=00:27:29
+{"event": "epoch_finished", "epoch": 4, "discovery_wp": 0.670489675374917, "best_epoch": 4, "cumulative_optimizer_steps": 104912, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 418.6048465930071, "validation_seconds": 24.23349357099505, "group_compute_seconds": 246.28218099511287, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}
+epoch=5/10 seq=512 | loss=0.973063 wp_t0=0.413498 wp_t1=0.433004 weighted_pearson=0.423251 | grad_norm_max=8.16073 clipped=99.9% | elapsed=00:27:51
+epoch=5/10 seq=1024 | loss=0.949345 wp_t0=0.449298 wp_t1=0.444983 weighted_pearson=0.447141 | grad_norm_max=10.5789 clipped=99.9% | elapsed=00:28:10
+epoch=5/10 seq=1536 | loss=1.02002 wp_t0=0.439605 wp_t1=0.448485 weighted_pearson=0.444045 | grad_norm_max=11.6643 clipped=100.0% | elapsed=00:28:28
+epoch=5/10 seq=2048 | loss=0.993501 wp_t0=0.420393 wp_t1=0.448110 weighted_pearson=0.434252 | grad_norm_max=12.4912 clipped=100.0% | elapsed=00:28:47
+epoch=5/10 seq=2560 | loss=1.11753 wp_t0=0.441089 wp_t1=0.447337 weighted_pearson=0.444213 | grad_norm_max=32.7752 clipped=99.8% | elapsed=00:29:06
+epoch=5/10 seq=3072 | loss=1.01242 wp_t0=0.436099 wp_t1=0.431145 weighted_pearson=0.433622 | grad_norm_max=9.53938 clipped=99.9% | elapsed=00:29:25
+epoch=5/10 seq=3584 | loss=0.993039 wp_t0=0.441052 wp_t1=0.445300 weighted_pearson=0.443176 | grad_norm_max=10.9879 clipped=100.0% | elapsed=00:29:44
+epoch=5/10 seq=4096 | loss=0.940726 wp_t0=0.450901 wp_t1=0.453841 weighted_pearson=0.452371 | grad_norm_max=11.4792 clipped=100.0% | elapsed=00:30:03
+epoch=5/10 seq=4608 | loss=0.952463 wp_t0=0.447362 wp_t1=0.456703 weighted_pearson=0.452032 | grad_norm_max=36.7425 clipped=100.0% | elapsed=00:30:21
+epoch=5/10 seq=5120 | loss=0.999549 wp_t0=0.447859 wp_t1=0.439544 weighted_pearson=0.443702 | grad_norm_max=11.993 clipped=100.0% | elapsed=00:30:39
+epoch=5/10 seq=5632 | loss=0.961531 wp_t0=0.431490 wp_t1=0.427320 weighted_pearson=0.429405 | grad_norm_max=12.37 clipped=100.0% | elapsed=00:30:58
+epoch=5/10 seq=6144 | loss=0.929063 wp_t0=0.448039 wp_t1=0.458739 weighted_pearson=0.453389 | grad_norm_max=10.463 clipped=100.0% | elapsed=00:31:16
+epoch=5/10 seq=6656 | loss=0.954213 wp_t0=0.435949 wp_t1=0.441505 weighted_pearson=0.438727 | grad_norm_max=9.69893 clipped=100.0% | elapsed=00:31:35
+epoch=5/10 seq=7168 | loss=0.965901 wp_t0=0.423227 wp_t1=0.448088 weighted_pearson=0.435658 | grad_norm_max=8.84539 clipped=100.0% | elapsed=00:31:54
+epoch=5/10 seq=7680 | loss=0.968747 wp_t0=0.458679 wp_t1=0.467268 weighted_pearson=0.462973 | grad_norm_max=9.91503 clipped=99.9% | elapsed=00:32:12
+epoch=5/10 seq=8192 | loss=0.95881 wp_t0=0.451856 wp_t1=0.441612 weighted_pearson=0.446734 | grad_norm_max=9.47968 clipped=100.0% | elapsed=00:32:31
+epoch=5/10 seq=8704 | loss=0.992607 wp_t0=0.437269 wp_t1=0.443393 weighted_pearson=0.440331 | grad_norm_max=9.23244 clipped=100.0% | elapsed=00:32:49
+epoch=5/10 seq=9216 | loss=0.963947 wp_t0=0.446813 wp_t1=0.455485 weighted_pearson=0.451149 | grad_norm_max=13.6996 clipped=100.0% | elapsed=00:33:08
+epoch=5/10 seq=9728 | loss=0.973285 wp_t0=0.456574 wp_t1=0.460647 weighted_pearson=0.458611 | grad_norm_max=9.35961 clipped=99.9% | elapsed=00:33:27
+epoch=5/10 seq=10240 | loss=0.992976 wp_t0=0.440186 wp_t1=0.434644 weighted_pearson=0.437415 | grad_norm_max=15.6673 clipped=100.0% | elapsed=00:33:45
+epoch=5/10 seq=10607 | loss=0.96503 wp_t0=0.457778 wp_t1=0.449688 weighted_pearson=0.453733 | grad_norm_max=11.7726 clipped=100.0% | elapsed=00:33:59
+validation scope=full epoch=5 train_batches=53035 wp_t0=0.667978 wp_t1=0.673590 weighted_pearson=0.670784 duration=24.01s
+epoch=5/10 seq=10607 | epoch_end | train_loss=0.980097 train_wp_t0=0.441676 train_wp_t1=0.446687 train_weighted_pearson=0.444182 | grad_norm_max=36.7425 clipped=100.0% | valid_wp_t0=0.667978 valid_wp_t1=0.673590 valid_weighted_pearson=0.670784 | best_epoch=5 | elapsed=00:34:23
+{"event": "epoch_finished", "epoch": 5, "discovery_wp": 0.6707843130525738, "best_epoch": 5, "cumulative_optimizer_steps": 131140, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 412.1065864819975, "validation_seconds": 24.008996413991554, "group_compute_seconds": 241.17831141204806, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}
+epoch=6/10 seq=512 | loss=0.971288 wp_t0=0.416783 wp_t1=0.436519 weighted_pearson=0.426651 | grad_norm_max=8.21164 clipped=100.0% | elapsed=00:34:44
+epoch=6/10 seq=1024 | loss=0.947875 wp_t0=0.452648 wp_t1=0.449016 weighted_pearson=0.450832 | grad_norm_max=10.6496 clipped=99.9% | elapsed=00:35:02
+epoch=6/10 seq=1536 | loss=1.01795 wp_t0=0.443816 wp_t1=0.452233 weighted_pearson=0.448024 | grad_norm_max=11.6656 clipped=100.0% | elapsed=00:35:21
+epoch=6/10 seq=2048 | loss=0.992311 wp_t0=0.423936 wp_t1=0.451304 weighted_pearson=0.437620 | grad_norm_max=12.7281 clipped=100.0% | elapsed=00:35:40
+epoch=6/10 seq=2560 | loss=1.11474 wp_t0=0.444853 wp_t1=0.450398 weighted_pearson=0.447626 | grad_norm_max=32.6609 clipped=99.9% | elapsed=00:35:58
+epoch=6/10 seq=3072 | loss=1.01052 wp_t0=0.440091 wp_t1=0.433810 weighted_pearson=0.436951 | grad_norm_max=9.52516 clipped=99.9% | elapsed=00:36:18
+epoch=6/10 seq=3584 | loss=0.990859 wp_t0=0.444534 wp_t1=0.448018 weighted_pearson=0.446276 | grad_norm_max=10.9622 clipped=100.0% | elapsed=00:36:36
+epoch=6/10 seq=4096 | loss=0.939951 wp_t0=0.454737 wp_t1=0.457501 weighted_pearson=0.456119 | grad_norm_max=11.3608 clipped=100.0% | elapsed=00:36:54
+epoch=6/10 seq=4608 | loss=0.951093 wp_t0=0.450704 wp_t1=0.459916 weighted_pearson=0.455310 | grad_norm_max=10.3607 clipped=100.0% | elapsed=00:37:12
+epoch=6/10 seq=5120 | loss=0.997577 wp_t0=0.451844 wp_t1=0.443757 weighted_pearson=0.447800 | grad_norm_max=11.9368 clipped=100.0% | elapsed=00:37:29
+epoch=6/10 seq=5632 | loss=0.959512 wp_t0=0.435421 wp_t1=0.432007 weighted_pearson=0.433714 | grad_norm_max=12.3257 clipped=100.0% | elapsed=00:37:47
+epoch=6/10 seq=6144 | loss=0.928236 wp_t0=0.451516 wp_t1=0.462178 weighted_pearson=0.456847 | grad_norm_max=10.4744 clipped=100.0% | elapsed=00:38:05
+epoch=6/10 seq=6656 | loss=0.95249 wp_t0=0.440580 wp_t1=0.445252 weighted_pearson=0.442916 | grad_norm_max=9.81527 clipped=100.0% | elapsed=00:38:23
+epoch=6/10 seq=7168 | loss=0.965116 wp_t0=0.426575 wp_t1=0.450943 weighted_pearson=0.438759 | grad_norm_max=8.90887 clipped=100.0% | elapsed=00:38:41
+epoch=6/10 seq=7680 | loss=0.968041 wp_t0=0.461664 wp_t1=0.470583 weighted_pearson=0.466123 | grad_norm_max=9.78992 clipped=99.9% | elapsed=00:38:59
+epoch=6/10 seq=8192 | loss=0.956934 wp_t0=0.454895 wp_t1=0.445680 weighted_pearson=0.450288 | grad_norm_max=9.54863 clipped=99.9% | elapsed=00:39:18
+epoch=6/10 seq=8704 | loss=0.99195 wp_t0=0.439741 wp_t1=0.447557 weighted_pearson=0.443649 | grad_norm_max=9.14498 clipped=100.0% | elapsed=00:39:36
+epoch=6/10 seq=9216 | loss=0.96259 wp_t0=0.450475 wp_t1=0.457757 weighted_pearson=0.454116 | grad_norm_max=13.5528 clipped=100.0% | elapsed=00:39:54
+epoch=6/10 seq=9728 | loss=0.971501 wp_t0=0.460268 wp_t1=0.464369 weighted_pearson=0.462319 | grad_norm_max=9.5023 clipped=99.9% | elapsed=00:40:13
+epoch=6/10 seq=10240 | loss=0.991837 wp_t0=0.443608 wp_t1=0.437812 weighted_pearson=0.440710 | grad_norm_max=17.3032 clipped=99.9% | elapsed=00:40:31
+epoch=6/10 seq=10607 | loss=0.96452 wp_t0=0.460854 wp_t1=0.452151 weighted_pearson=0.456503 | grad_norm_max=11.7297 clipped=100.0% | elapsed=00:40:44
+validation scope=full epoch=6 train_batches=63642 wp_t0=0.668503 wp_t1=0.673819 weighted_pearson=0.671161 duration=23.73s
+epoch=6/10 seq=10607 | epoch_end | train_loss=0.978614 train_wp_t0=0.445233 train_wp_t1=0.450118 train_weighted_pearson=0.447675 | grad_norm_max=32.6609 clipped=100.0% | valid_wp_t0=0.668503 valid_wp_t1=0.673819 valid_weighted_pearson=0.671161 | best_epoch=6 | elapsed=00:41:08
+{"event": "epoch_finished", "epoch": 6, "discovery_wp": 0.6711610544351015, "best_epoch": 6, "cumulative_optimizer_steps": 157368, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 404.38236886700906, "validation_seconds": 23.72852033500385, "group_compute_seconds": 234.18804683895723, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}
+epoch=7/10 seq=512 | loss=0.969759 wp_t0=0.419742 wp_t1=0.439808 weighted_pearson=0.429775 | grad_norm_max=8.29288 clipped=100.0% | elapsed=00:41:29
+epoch=7/10 seq=1024 | loss=0.946806 wp_t0=0.456294 wp_t1=0.452569 weighted_pearson=0.454431 | grad_norm_max=10.6888 clipped=99.9% | elapsed=00:41:47
+epoch=7/10 seq=1536 | loss=1.01559 wp_t0=0.447644 wp_t1=0.455937 weighted_pearson=0.451791 | grad_norm_max=11.5471 clipped=100.0% | elapsed=00:42:06
+epoch=7/10 seq=2048 | loss=0.991324 wp_t0=0.426944 wp_t1=0.454761 weighted_pearson=0.440853 | grad_norm_max=12.7421 clipped=100.0% | elapsed=00:42:24
+epoch=7/10 seq=2560 | loss=1.11262 wp_t0=0.447558 wp_t1=0.453701 weighted_pearson=0.450630 | grad_norm_max=32.6565 clipped=99.9% | elapsed=00:42:42
+epoch=7/10 seq=3072 | loss=1.00948 wp_t0=0.443395 wp_t1=0.435953 weighted_pearson=0.439674 | grad_norm_max=9.60206 clipped=99.9% | elapsed=00:43:01
+epoch=7/10 seq=3584 | loss=0.988538 wp_t0=0.447902 wp_t1=0.451430 weighted_pearson=0.449666 | grad_norm_max=10.9679 clipped=100.0% | elapsed=00:43:19
+epoch=7/10 seq=4096 | loss=0.939276 wp_t0=0.457336 wp_t1=0.460637 weighted_pearson=0.458987 | grad_norm_max=11.2603 clipped=100.0% | elapsed=00:43:38
+epoch=7/10 seq=4608 | loss=0.948922 wp_t0=0.454460 wp_t1=0.463609 weighted_pearson=0.459035 | grad_norm_max=10.2777 clipped=100.0% | elapsed=00:43:58
+epoch=7/10 seq=5120 | loss=0.995132 wp_t0=0.456067 wp_t1=0.448260 weighted_pearson=0.452163 | grad_norm_max=11.7518 clipped=100.0% | elapsed=00:44:17
+epoch=7/10 seq=5632 | loss=0.957463 wp_t0=0.438720 wp_t1=0.436585 weighted_pearson=0.437652 | grad_norm_max=12.2595 clipped=100.0% | elapsed=00:44:36
+epoch=7/10 seq=6144 | loss=0.928226 wp_t0=0.454578 wp_t1=0.464995 weighted_pearson=0.459786 | grad_norm_max=10.4758 clipped=100.0% | elapsed=00:44:54
+epoch=7/10 seq=6656 | loss=0.950365 wp_t0=0.446031 wp_t1=0.450014 weighted_pearson=0.448022 | grad_norm_max=9.64572 clipped=100.0% | elapsed=00:45:13
+epoch=7/10 seq=7168 | loss=0.964259 wp_t0=0.430170 wp_t1=0.454245 weighted_pearson=0.442208 | grad_norm_max=8.97684 clipped=100.0% | elapsed=00:45:33
+epoch=7/10 seq=7680 | loss=0.967134 wp_t0=0.464667 wp_t1=0.473820 weighted_pearson=0.469243 | grad_norm_max=9.68702 clipped=99.9% | elapsed=00:45:52
+epoch=7/10 seq=8192 | loss=0.956034 wp_t0=0.457428 wp_t1=0.449421 weighted_pearson=0.453424 | grad_norm_max=9.55232 clipped=99.9% | elapsed=00:46:11
+epoch=7/10 seq=8704 | loss=0.991039 wp_t0=0.443607 wp_t1=0.452661 weighted_pearson=0.448134 | grad_norm_max=9.07815 clipped=100.0% | elapsed=00:46:30
+epoch=7/10 seq=9216 | loss=0.962064 wp_t0=0.453533 wp_t1=0.460212 weighted_pearson=0.456873 | grad_norm_max=13.3136 clipped=100.0% | elapsed=00:46:48
+epoch=7/10 seq=9728 | loss=0.96997 wp_t0=0.463674 wp_t1=0.468164 weighted_pearson=0.465919 | grad_norm_max=9.56197 clipped=100.0% | elapsed=00:47:07
+epoch=7/10 seq=10240 | loss=0.991131 wp_t0=0.446402 wp_t1=0.440477 weighted_pearson=0.443440 | grad_norm_max=18.2493 clipped=99.9% | elapsed=00:47:25
+epoch=7/10 seq=10607 | loss=0.964223 wp_t0=0.463756 wp_t1=0.454301 weighted_pearson=0.459029 | grad_norm_max=11.6143 clipped=100.0% | elapsed=00:47:39
+validation scope=full epoch=7 train_batches=74249 wp_t0=0.668939 wp_t1=0.674133 weighted_pearson=0.671536 duration=23.94s
+epoch=7/10 seq=10607 | epoch_end | train_loss=0.977288 train_wp_t0=0.448590 train_wp_t1=0.453599 train_weighted_pearson=0.451095 | grad_norm_max=32.6565 clipped=100.0% | valid_wp_t0=0.668939 valid_wp_t1=0.674133 valid_weighted_pearson=0.671536 | best_epoch=7 | elapsed=00:48:02
+{"event": "epoch_finished", "epoch": 7, "discovery_wp": 0.6715361013654979, "best_epoch": 7, "cumulative_optimizer_steps": 183596, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 413.9030369920074, "validation_seconds": 23.943749738988117, "group_compute_seconds": 241.9840394530911, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}
+epoch=8/10 seq=512 | loss=0.968336 wp_t0=0.422817 wp_t1=0.442777 weighted_pearson=0.432797 | grad_norm_max=8.38317 clipped=100.0% | elapsed=00:48:24
+epoch=8/10 seq=1024 | loss=0.945386 wp_t0=0.459646 wp_t1=0.455451 weighted_pearson=0.457549 | grad_norm_max=10.8162 clipped=99.9% | elapsed=00:48:42
+epoch=8/10 seq=1536 | loss=1.01395 wp_t0=0.451408 wp_t1=0.458847 weighted_pearson=0.455127 | grad_norm_max=11.4452 clipped=100.0% | elapsed=00:49:01
+epoch=8/10 seq=2048 | loss=0.989678 wp_t0=0.430606 wp_t1=0.459261 weighted_pearson=0.444934 | grad_norm_max=12.5741 clipped=100.0% | elapsed=00:49:20
+epoch=8/10 seq=2560 | loss=1.11044 wp_t0=0.450769 wp_t1=0.456839 weighted_pearson=0.453804 | grad_norm_max=32.633 clipped=100.0% | elapsed=00:49:39
+epoch=8/10 seq=3072 | loss=1.0086 wp_t0=0.446578 wp_t1=0.437968 weighted_pearson=0.442273 | grad_norm_max=9.50516 clipped=99.9% | elapsed=00:49:58
+epoch=8/10 seq=3584 | loss=0.98708 wp_t0=0.451190 wp_t1=0.454848 weighted_pearson=0.453019 | grad_norm_max=10.8801 clipped=100.0% | elapsed=00:50:17
+epoch=8/10 seq=4096 | loss=0.938549 wp_t0=0.459956 wp_t1=0.463362 weighted_pearson=0.461659 | grad_norm_max=11.1647 clipped=100.0% | elapsed=00:50:35
+epoch=8/10 seq=4608 | loss=0.947569 wp_t0=0.457726 wp_t1=0.465905 weighted_pearson=0.461816 | grad_norm_max=10.2145 clipped=100.0% | elapsed=00:50:54
+epoch=8/10 seq=5120 | loss=0.992637 wp_t0=0.459918 wp_t1=0.452914 weighted_pearson=0.456416 | grad_norm_max=11.5171 clipped=100.0% | elapsed=00:51:14
+epoch=8/10 seq=5632 | loss=0.955876 wp_t0=0.442053 wp_t1=0.441438 weighted_pearson=0.441745 | grad_norm_max=12.1168 clipped=100.0% | elapsed=00:51:33
+epoch=8/10 seq=6144 | loss=0.927797 wp_t0=0.457656 wp_t1=0.467747 weighted_pearson=0.462701 | grad_norm_max=10.4191 clipped=100.0% | elapsed=00:51:52
+epoch=8/10 seq=6656 | loss=0.948339 wp_t0=0.451202 wp_t1=0.453760 weighted_pearson=0.452481 | grad_norm_max=9.64554 clipped=100.0% | elapsed=00:52:11
+epoch=8/10 seq=7168 | loss=0.963636 wp_t0=0.433045 wp_t1=0.456910 weighted_pearson=0.444977 | grad_norm_max=8.8755 clipped=100.0% | elapsed=00:52:30
+epoch=8/10 seq=7680 | loss=0.965637 wp_t0=0.467980 wp_t1=0.477592 weighted_pearson=0.472786 | grad_norm_max=9.57417 clipped=99.9% | elapsed=00:52:48
+epoch=8/10 seq=8192 | loss=0.955299 wp_t0=0.460306 wp_t1=0.453105 weighted_pearson=0.456705 | grad_norm_max=9.53836 clipped=99.9% | elapsed=00:53:07
+epoch=8/10 seq=8704 | loss=0.990674 wp_t0=0.447277 wp_t1=0.457231 weighted_pearson=0.452254 | grad_norm_max=9.05141 clipped=100.0% | elapsed=00:53:26
+epoch=8/10 seq=9216 | loss=0.961301 wp_t0=0.456316 wp_t1=0.462796 weighted_pearson=0.459556 | grad_norm_max=13.137 clipped=100.0% | elapsed=00:53:45
+epoch=8/10 seq=9728 | loss=0.968591 wp_t0=0.467389 wp_t1=0.472234 weighted_pearson=0.469811 | grad_norm_max=9.59108 clipped=100.0% | elapsed=00:54:05
+epoch=8/10 seq=10240 | loss=0.990734 wp_t0=0.449239 wp_t1=0.443092 weighted_pearson=0.446165 | grad_norm_max=18.9203 clipped=99.9% | elapsed=00:54:24
+epoch=8/10 seq=10607 | loss=0.963271 wp_t0=0.466693 wp_t1=0.457361 weighted_pearson=0.462027 | grad_norm_max=11.5181 clipped=100.0% | elapsed=00:54:38
+validation scope=full epoch=8 train_batches=84856 wp_t0=0.668897 wp_t1=0.674044 weighted_pearson=0.671470 duration=23.18s
+epoch=8/10 seq=10607 | epoch_end | train_loss=0.976047 train_wp_t0=0.451921 train_wp_t1=0.456932 train_weighted_pearson=0.454427 | grad_norm_max=32.633 clipped=100.0% | valid_wp_t0=0.668897 valid_wp_t1=0.674044 valid_weighted_pearson=0.671470 | best_epoch=7 | elapsed=00:55:01
+{"event": "epoch_finished", "epoch": 8, "discovery_wp": 0.6714702279945823, "best_epoch": 7, "cumulative_optimizer_steps": 209824, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 417.39787251398957, "validation_seconds": 23.184029120995547, "group_compute_seconds": 247.42807033695863, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}
+epoch=9/10 seq=512 | loss=0.967495 wp_t0=0.425254 wp_t1=0.445148 weighted_pearson=0.435201 | grad_norm_max=8.47923 clipped=100.0% | elapsed=00:55:23
+epoch=9/10 seq=1024 | loss=0.944202 wp_t0=0.463047 wp_t1=0.458008 weighted_pearson=0.460528 | grad_norm_max=10.9278 clipped=99.9% | elapsed=00:55:41
+epoch=9/10 seq=1536 | loss=1.01161 wp_t0=0.455694 wp_t1=0.461747 weighted_pearson=0.458721 | grad_norm_max=11.4653 clipped=100.0% | elapsed=00:56:00
+epoch=9/10 seq=2048 | loss=0.987779 wp_t0=0.434561 wp_t1=0.464131 weighted_pearson=0.449346 | grad_norm_max=12.4849 clipped=100.0% | elapsed=00:56:18
+epoch=9/10 seq=2560 | loss=1.10789 wp_t0=0.454409 wp_t1=0.460025 weighted_pearson=0.457217 | grad_norm_max=32.5184 clipped=100.0% | elapsed=00:56:37
+epoch=9/10 seq=3072 | loss=1.00779 wp_t0=0.449667 wp_t1=0.440583 weighted_pearson=0.445125 | grad_norm_max=9.42017 clipped=100.0% | elapsed=00:56:56
+epoch=9/10 seq=3584 | loss=0.985322 wp_t0=0.454480 wp_t1=0.458189 weighted_pearson=0.456334 | grad_norm_max=10.8245 clipped=100.0% | elapsed=00:57:16
+epoch=9/10 seq=4096 | loss=0.937682 wp_t0=0.462877 wp_t1=0.466089 weighted_pearson=0.464483 | grad_norm_max=11.1761 clipped=100.0% | elapsed=00:57:34
+epoch=9/10 seq=4608 | loss=0.946665 wp_t0=0.460792 wp_t1=0.468241 weighted_pearson=0.464516 | grad_norm_max=10.198 clipped=100.0% | elapsed=00:57:53
+epoch=9/10 seq=5120 | loss=0.990147 wp_t0=0.463564 wp_t1=0.457380 weighted_pearson=0.460472 | grad_norm_max=11.5482 clipped=100.0% | elapsed=00:58:13
+epoch=9/10 seq=5632 | loss=0.954249 wp_t0=0.445508 wp_t1=0.446626 weighted_pearson=0.446067 | grad_norm_max=11.9645 clipped=100.0% | elapsed=00:58:32
+epoch=9/10 seq=6144 | loss=0.926905 wp_t0=0.461238 wp_t1=0.470897 weighted_pearson=0.466067 | grad_norm_max=10.3623 clipped=100.0% | elapsed=00:58:50
+epoch=9/10 seq=6656 | loss=0.946977 wp_t0=0.455766 wp_t1=0.457233 weighted_pearson=0.456500 | grad_norm_max=9.69993 clipped=100.0% | elapsed=00:59:08
+epoch=9/10 seq=7168 | loss=0.963512 wp_t0=0.435553 wp_t1=0.458780 weighted_pearson=0.447166 | grad_norm_max=8.84398 clipped=100.0% | elapsed=00:59:26
+epoch=9/10 seq=7680 | loss=0.965249 wp_t0=0.470511 wp_t1=0.480922 weighted_pearson=0.475716 | grad_norm_max=9.56213 clipped=99.9% | elapsed=00:59:43
+epoch=9/10 seq=8192 | loss=0.954592 wp_t0=0.463343 wp_t1=0.456518 weighted_pearson=0.459930 | grad_norm_max=9.6517 clipped=99.9% | elapsed=01:00:00
+epoch=9/10 seq=8704 | loss=0.989696 wp_t0=0.450813 wp_t1=0.461904 weighted_pearson=0.456358 | grad_norm_max=9.25554 clipped=100.0% | elapsed=01:00:18
+epoch=9/10 seq=9216 | loss=0.960091 wp_t0=0.459332 wp_t1=0.465181 weighted_pearson=0.462256 | grad_norm_max=12.9793 clipped=100.0% | elapsed=01:00:36
+epoch=9/10 seq=9728 | loss=0.966817 wp_t0=0.471471 wp_t1=0.476192 weighted_pearson=0.473831 | grad_norm_max=9.54498 clipped=100.0% | elapsed=01:00:54
+epoch=9/10 seq=10240 | loss=0.990399 wp_t0=0.453037 wp_t1=0.445368 weighted_pearson=0.449203 | grad_norm_max=19.1603 clipped=99.9% | elapsed=01:01:13
+epoch=9/10 seq=10607 | loss=0.962609 wp_t0=0.469289 wp_t1=0.460317 weighted_pearson=0.464803 | grad_norm_max=11.3764 clipped=100.0% | elapsed=01:01:26
+validation scope=full epoch=9 train_batches=95463 wp_t0=0.668538 wp_t1=0.673898 weighted_pearson=0.671218 duration=23.83s
+epoch=9/10 seq=10607 | epoch_end | train_loss=0.974816 train_wp_t0=0.455289 train_wp_t1=0.460181 train_weighted_pearson=0.457735 | grad_norm_max=32.5184 clipped=100.0% | valid_wp_t0=0.668538 valid_wp_t1=0.673898 valid_weighted_pearson=0.671218 | best_epoch=7 | elapsed=01:01:50
+{"event": "epoch_finished", "epoch": 9, "discovery_wp": 0.6712179617944131, "best_epoch": 7, "cumulative_optimizer_steps": 236052, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 408.39608136400057, "validation_seconds": 23.831559252008446, "group_compute_seconds": 237.70746169317863, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}
+{"event": "run_finished", "variant": "baseline", "seed": 43, "initial_weights_sha256": "c30432efa1437498e98f266c5f34c60b451247f76d543a7ed3a979c00e79730c", "best_epoch": 7, "best_discovery_wp": 0.6715361013654979, "completed_epochs": 9, "fit_seconds": 3713.3386214359925, "train_batches_per_epoch": 10607, "optimizer_steps_per_epoch": 26228, "total_optimizer_steps": 236052, "stop_reason": "discovery_plateau", "epochs": [{"epoch": 1, "discovery_wp": 0.6562199288772352, "best_epoch": 1, "cumulative_optimizer_steps": 26228, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 405.2382317760057, "validation_seconds": 23.93554940899776, "group_compute_seconds": 234.67643346787372, "lr_last": 0.001, "peak_cuda_allocated_mib": 463.0546875}, {"epoch": 2, "discovery_wp": 0.6690344167227368, "best_epoch": 2, "cumulative_optimizer_steps": 52456, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 411.63707234399044, "validation_seconds": 23.629258600994945, "group_compute_seconds": 240.54296761394653, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}, {"epoch": 3, "discovery_wp": 0.6699528416117466, "best_epoch": 3, "cumulative_optimizer_steps": 78684, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 411.31328602100257, "validation_seconds": 24.000085270003183, "group_compute_seconds": 240.37644520286995, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}, {"epoch": 4, "discovery_wp": 0.670489675374917, "best_epoch": 4, "cumulative_optimizer_steps": 104912, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 418.6048465930071, "validation_seconds": 24.23349357099505, "group_compute_seconds": 246.28218099511287, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}, {"epoch": 5, "discovery_wp": 0.6707843130525738, "best_epoch": 5, "cumulative_optimizer_steps": 131140, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 412.1065864819975, "validation_seconds": 24.008996413991554, "group_compute_seconds": 241.17831141204806, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}, {"epoch": 6, "discovery_wp": 0.6711610544351015, "best_epoch": 6, "cumulative_optimizer_steps": 157368, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 404.38236886700906, "validation_seconds": 23.72852033500385, "group_compute_seconds": 234.18804683895723, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}, {"epoch": 7, "discovery_wp": 0.6715361013654979, "best_epoch": 7, "cumulative_optimizer_steps": 183596, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 413.9030369920074, "validation_seconds": 23.943749738988117, "group_compute_seconds": 241.9840394530911, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}, {"epoch": 8, "discovery_wp": 0.6714702279945823, "best_epoch": 7, "cumulative_optimizer_steps": 209824, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 417.39787251398957, "validation_seconds": 23.184029120995547, "group_compute_seconds": 247.42807033695863, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}, {"epoch": 9, "discovery_wp": 0.6712179617944131, "best_epoch": 7, "cumulative_optimizer_steps": 236052, "epoch_optimizer_steps": 26228, "epoch_wall_seconds": 408.39608136400057, "validation_seconds": 23.831559252008446, "group_compute_seconds": 237.70746169317863, "lr_last": 0.0001, "peak_cuda_allocated_mib": 463.0546875}], "raw": {"t0": 0.6628845207202363, "t1": 0.6772154451101252, "weighted_pearson": 0.6700499829151807, "blocks": 937, "blocks_with_scored_rows": 937, "selected_rows": 1781904, "effective_scored_rows": 1781904, "metric_clip": [-2.0, 2.0], "metric_specification": "global_wp", "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"}, "calibrated": {"t0": 0.6618357951108703, "t1": 0.6764691745374644, "weighted_pearson": 0.6691524848241673, "blocks": 937, "blocks_with_scored_rows": 937, "selected_rows": 1781904, "effective_scored_rows": 1781904, "metric_clip": [-2.0, 2.0], "metric_specification": "global_wp", "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows"}, "calibration": {"a": [0.8786652088165283, 0.8345155119895935], "b": [-0.05048880726099014, -0.14860987663269043]}, "evaluation_seconds": 48.312916812996264}

@@ -1,0 +1,13 @@
+project_root: /home/andrey/Documents/wunder-connectome
+preset: v4
+threads: 2
+train_id: 43601
+valid_id: 6746551
+training:
+  epochs: 1
+  device: cuda
+  chunk_length: 256
+  batch_size: 1
+  learning_rate: 0.0003
+  log_every_sequences: 0
+  seed: 42

@@ -1,0 +1,10 @@
+........................................................................ [100%]
+=============================== warnings summary ===============================
+tests/test_training_resume.py: 6 warnings
+tests/test_training_monitoring.py: 1 warning
+tests/test_deeplob_training.py: 3 warnings
+  /home/andrey/Documents/wunder-connectome/src/hft/models/base.py:174: RuntimeWarning: Checkpoint has no optimizer/RNG state; continuing with fresh AdamW
+    return fit(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+72 passed, 10 warnings in 211.05s (0:03:31)

@@ -1,0 +1,11 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-512x1024-cuda-20261105/artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-512x1024-cuda-20261105/submission.zip",
+  "size_bytes": 138762,
+  "isolated_check": true,
+  "max_absolute_error": 1.6093254089355469e-06,
+  "probe_steps": 80000,
+  "probe_steps_per_second": 19312.133463445876,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false
+}

@@ -1,0 +1,133 @@
+{
+  "passed": true,
+  "scope": "implementation verification before first real training",
+  "tests": {
+    "cpu": {
+      "passed": 411,
+      "skipped": 57,
+      "seconds": 353.05,
+      "log": "final-cpu.log"
+    },
+    "native_integration": {
+      "passed": 109,
+      "seconds": 93.17,
+      "log": "final-integration.log"
+    },
+    "legacy_cuda": {
+      "passed": 14,
+      "deselected": 24,
+      "seconds": 24.66,
+      "log": "legacy-cuda.log"
+    }
+  },
+  "tooling": {
+    "ruff_check": true,
+    "ruff_format_changed_python_files": 10,
+    "git_diff_check": true,
+    "uv_lock_check": true
+  },
+  "review": {
+    "critical": 0,
+    "important_fixed": 3,
+    "red_cases": 10,
+    "focused_green": 57,
+    "findings": [
+      "bounded generic selected-source memory",
+      "native ordered feature schema",
+      "finite ONNX numerical attributes"
+    ],
+    "deferred_minor": "limited validation report has max_sequences=null; scope and explicit IDs remain available"
+  },
+  "real_feature_parity": {
+    "passed": true,
+    "source_commit": "3265122701903e2733d9b67f3c995ac90cc499d5",
+    "original_source_sha256": "679bcddced0066b26b1c76cb194d46eb8a1a22639e21c8ea82edf8ee2f73b7cc",
+    "seq_ix": 256678,
+    "rows": 20000,
+    "features": 192,
+    "exact_equal": true,
+    "max_absolute_error": 0.0,
+    "values_sha256": "0668270dc9a8040d535c2e598ef5a10e3ae988b8153d8f9192cfbd6981722ad2"
+  },
+  "small_standalone_proof": {
+    "passed": true,
+    "scope": "small synthetic-trained model, complete real validation batch repeated with reset; not a quality/training benchmark",
+    "versions": "3.11.18 (main, Oct 26 2026, 14:05:07) [Clang 23.1.3 ]\n2.2.6 1.23.2 19.0.1\n",
+    "rows": 20000,
+    "events": 80000,
+    "max_absolute_error": 7.450580596923828e-09,
+    "elapsed_seconds": 2.9316941289998795,
+    "events_per_second": 27287.976330358604,
+    "peak_rss_mib": 76.625,
+    "build_report": {
+      "artifact": "/home/andrey/Documents/wunder-connectome/outputs/xgboost-family-integration-20261105/small-artifact",
+      "output": "/home/andrey/Documents/wunder-connectome/outputs/xgboost-family-integration-20261105/small-submission.zip",
+      "size_bytes": 6000,
+      "isolated_check": true,
+      "max_absolute_error": 7.450580596923828e-09,
+      "probe_steps": 80000,
+      "probe_steps_per_second": 29095.41569571316,
+      "full_test_runtime_verified": false,
+      "target_linux_verified": false
+    },
+    "weight_sha256": "6a7bbe560c4780ab66b16359c9980b8b3f920a440abc77527c59f9ce8f6e338f"
+  },
+  "environments": {
+    "native": "/home/andrey/.cache/connectome-boosting-py312/bin/python",
+    "core": "/home/andrey/.cache/connectome-v4-py311/bin/python",
+    "submission": "/home/andrey/.cache/connectome-boosting-submission-py311/bin/python"
+  },
+  "first_real_run": "outputs/boosting-v1-a192-512x1024-cuda-20261105",
+  "note": "Training and intended-size submission have separate results; no registry writes, commits, push or external submission.",
+  "first_real_run_summary": {
+    "passed": true,
+    "training": {
+      "batches": 512,
+      "rows": 524288,
+      "rounds": 300,
+      "device": "cuda:0",
+      "fit_including_features_seconds": 175.48440765000123,
+      "first_train_rmse": 0.9834532850628087,
+      "last_train_rmse": 0.8925301815963099
+    },
+    "validation": {
+      "weighted_pearson": 0.620111883021953,
+      "t0": 0.6123429687793622,
+      "t1": 0.6278807972645436,
+      "blocks": 1873,
+      "selected_rows": 3528273,
+      "rows_seen": 37460000,
+      "elapsed_seconds": 717.469551406999,
+      "scope": "full",
+      "scoring_policy": "official"
+    },
+    "elapsed_including_validation_and_zip_seconds": 907.0285982919995,
+    "peak_resources": {
+      "process_rss_mib": 2403.36328125,
+      "process_gpu_mib": 384.0
+    },
+    "deployment": {
+      "passed": true,
+      "rounds": 300,
+      "best_round": 300,
+      "real_batch_seq_ix": 256678,
+      "events": 80000,
+      "max_absolute_error": 2.2649765014648438e-06,
+      "events_per_second": 19410.245675468166,
+      "elapsed_seconds": 4.121534644000349,
+      "peak_rss_mib": 84.828125,
+      "zip_size_bytes": 138762,
+      "versions": "3.11.18 (main, Oct 26 2026, 14:05:07) [Clang 23.1.3 ]\n2.2.6 1.23.2 19.0.1\n",
+      "native_weights_sha256": "f2d29bb17ea1b87031e1f76b459c4667c721dd90e2fa975877b9e3a4bb0b423d",
+      "scope": "one full real validation batch replayed with resets, 80k events; local CPU benchmark; full hidden-test runtime unverified"
+    },
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-512x1024-cuda-20261105/artifact",
+    "submission": "/home/andrey/Documents/wunder-connectome/outputs/boosting-v1-a192-512x1024-cuda-20261105/submission.zip",
+    "boundaries": [
+      "native Python3.12 required",
+      "fresh fit only",
+      "full hidden-test runtime unverified"
+    ],
+    "deferred_minor": "Explicitly limited validation retains scope/IDs but report max_sequences remains null; this full run is unaffected"
+  }
+}

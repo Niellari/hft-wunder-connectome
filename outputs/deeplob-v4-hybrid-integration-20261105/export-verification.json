@@ -1,0 +1,23 @@
+{
+  "exports": {
+    "v4": {
+      "sha256": "d1517746c1388816653fc73dd5cf087f732eec5adbb6c41d79c8923489a87072",
+      "identical": true
+    },
+    "v5": {
+      "sha256": "0db27b362d2647bee5fb50b795edd335604461a391aeee816c3c87ebe7256ad4",
+      "identical": true
+    }
+  },
+  "submission": {
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/old-v4",
+    "output": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/submission.zip",
+    "size_bytes": 349630,
+    "isolated_check": true,
+    "max_absolute_error": 1.043081283569336e-07,
+    "probe_steps": 512,
+    "probe_steps_per_second": 2957.201485616891,
+    "full_test_runtime_verified": false,
+    "target_linux_verified": false
+  }
+}

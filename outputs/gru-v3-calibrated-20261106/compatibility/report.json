@@ -1,0 +1,12 @@
+{
+  "python": "3.11",
+  "onnxruntime": "1.23.2",
+  "seq_ix": 256678,
+  "steps": 80000,
+  "returned_predictions": 39802,
+  "max_absolute_error": 0.0,
+  "timing": {
+    "elapsed_seconds": 4.616716913005803,
+    "processed_steps": 80000
+  }
+}

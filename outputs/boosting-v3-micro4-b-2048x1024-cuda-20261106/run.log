@@ -1,0 +1,160 @@
+[1.6s] Starting common train workflow: 2048 x1024, cuda, 300 rounds, full official validation
+[3.8s] Calibrating micro4-b-v1 on selected train data only
+[5.2s] Feature calibration complete
+[8.6s] feature matrix: 1/2048 full batches
+[96.4s] feature matrix: 32/2048 full batches
+[189.3s] feature matrix: 64/2048 full batches
+[281.3s] feature matrix: 96/2048 full batches
+[374.2s] feature matrix: 128/2048 full batches
+[470.3s] feature matrix: 160/2048 full batches
+[564.0s] feature matrix: 192/2048 full batches
+[658.5s] feature matrix: 224/2048 full batches
+[750.4s] feature matrix: 256/2048 full batches
+[845.1s] feature matrix: 288/2048 full batches
+[940.9s] feature matrix: 320/2048 full batches
+[1032.4s] feature matrix: 352/2048 full batches
+[1124.2s] feature matrix: 384/2048 full batches
+[1222.7s] feature matrix: 416/2048 full batches
+[1316.7s] feature matrix: 448/2048 full batches
+[1413.7s] feature matrix: 480/2048 full batches
+[1516.8s] feature matrix: 512/2048 full batches
+[1615.8s] feature matrix: 544/2048 full batches
+[1712.5s] feature matrix: 576/2048 full batches
+[1810.9s] feature matrix: 608/2048 full batches
+[1908.9s] feature matrix: 640/2048 full batches
+[2003.7s] feature matrix: 672/2048 full batches
+[2097.4s] feature matrix: 704/2048 full batches
+[2191.8s] feature matrix: 736/2048 full batches
+[2284.7s] feature matrix: 768/2048 full batches
+[2378.5s] feature matrix: 800/2048 full batches
+[2476.2s] feature matrix: 832/2048 full batches
+[2575.2s] feature matrix: 864/2048 full batches
+[2670.2s] feature matrix: 896/2048 full batches
+[2764.8s] feature matrix: 928/2048 full batches
+[2856.2s] feature matrix: 960/2048 full batches
+[2947.3s] feature matrix: 992/2048 full batches
+[3040.6s] feature matrix: 1024/2048 full batches
+[3133.1s] feature matrix: 1056/2048 full batches
+[3230.3s] feature matrix: 1088/2048 full batches
+[3324.1s] feature matrix: 1120/2048 full batches
+[3417.3s] feature matrix: 1152/2048 full batches
+[3509.6s] feature matrix: 1184/2048 full batches
+[3604.6s] feature matrix: 1216/2048 full batches
+[3699.3s] feature matrix: 1248/2048 full batches
+[3789.3s] feature matrix: 1280/2048 full batches
+[3882.9s] feature matrix: 1312/2048 full batches
+[3974.8s] feature matrix: 1344/2048 full batches
+[4068.2s] feature matrix: 1376/2048 full batches
+[4162.1s] feature matrix: 1408/2048 full batches
+[4256.6s] feature matrix: 1440/2048 full batches
+[4351.8s] feature matrix: 1472/2048 full batches
+[4448.8s] feature matrix: 1504/2048 full batches
+[4543.3s] feature matrix: 1536/2048 full batches
+[4638.8s] feature matrix: 1568/2048 full batches
+[4732.1s] feature matrix: 1600/2048 full batches
+[4826.5s] feature matrix: 1632/2048 full batches
+[4920.9s] feature matrix: 1664/2048 full batches
+[5015.2s] feature matrix: 1696/2048 full batches
+[5109.6s] feature matrix: 1728/2048 full batches
+[5208.1s] feature matrix: 1760/2048 full batches
+[5308.1s] feature matrix: 1792/2048 full batches
+[5402.9s] feature matrix: 1824/2048 full batches
+[5497.1s] feature matrix: 1856/2048 full batches
+[5591.5s] feature matrix: 1888/2048 full batches
+[5688.9s] feature matrix: 1920/2048 full batches
+[5794.2s] feature matrix: 1952/2048 full batches
+[5895.0s] feature matrix: 1984/2048 full batches
+[5989.1s] feature matrix: 2016/2048 full batches
+[6084.1s] feature matrix: 2048/2048 full batches
+2026-11-06 05:44:02.465 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=10/300 rmse=0.975741 monitor_wp=None elapsed=6193.29s
+2026-11-06 05:44:08.549 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=20/300 rmse=0.964903 monitor_wp=None elapsed=6199.38s
+2026-11-06 05:44:14.777 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=30/300 rmse=0.958244 monitor_wp=None elapsed=6205.61s
+2026-11-06 05:44:20.937 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=40/300 rmse=0.953599 monitor_wp=None elapsed=6211.77s
+2026-11-06 05:44:27.164 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=50/300 rmse=0.949683 monitor_wp=None elapsed=6217.99s
+2026-11-06 05:44:33.412 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=60/300 rmse=0.946708 monitor_wp=None elapsed=6224.24s
+2026-11-06 05:44:39.570 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=70/300 rmse=0.944016 monitor_wp=None elapsed=6230.40s
+2026-11-06 05:44:45.384 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=80/300 rmse=0.941654 monitor_wp=None elapsed=6236.21s
+2026-11-06 05:44:51.415 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=90/300 rmse=0.939548 monitor_wp=None elapsed=6242.24s
+2026-11-06 05:44:57.130 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=100/300 rmse=0.937911 monitor_wp=None elapsed=6247.96s
+2026-11-06 05:45:02.866 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=110/300 rmse=0.93638 monitor_wp=None elapsed=6253.70s
+2026-11-06 05:45:08.296 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=120/300 rmse=0.934761 monitor_wp=None elapsed=6259.13s
+2026-11-06 05:45:14.015 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=130/300 rmse=0.933463 monitor_wp=None elapsed=6264.84s
+2026-11-06 05:45:19.520 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=140/300 rmse=0.932216 monitor_wp=None elapsed=6270.35s
+2026-11-06 05:45:24.990 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=150/300 rmse=0.931096 monitor_wp=None elapsed=6275.82s
+2026-11-06 05:45:30.140 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=160/300 rmse=0.930045 monitor_wp=None elapsed=6280.97s
+2026-11-06 05:45:35.442 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=170/300 rmse=0.929037 monitor_wp=None elapsed=6286.27s
+2026-11-06 05:45:41.046 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=180/300 rmse=0.92808 monitor_wp=None elapsed=6291.88s
+2026-11-06 05:45:46.483 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=190/300 rmse=0.92708 monitor_wp=None elapsed=6297.31s
+2026-11-06 05:45:51.180 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=200/300 rmse=0.926105 monitor_wp=None elapsed=6302.01s
+2026-11-06 05:45:56.188 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=210/300 rmse=0.925225 monitor_wp=None elapsed=6307.02s
+2026-11-06 05:46:01.360 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=220/300 rmse=0.924389 monitor_wp=None elapsed=6312.19s
+2026-11-06 05:46:06.182 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=230/300 rmse=0.923507 monitor_wp=None elapsed=6317.01s
+2026-11-06 05:46:11.567 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=240/300 rmse=0.922638 monitor_wp=None elapsed=6322.40s
+2026-11-06 05:46:16.430 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=250/300 rmse=0.921794 monitor_wp=None elapsed=6327.26s
+2026-11-06 05:46:21.549 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=260/300 rmse=0.921123 monitor_wp=None elapsed=6332.38s
+2026-11-06 05:46:26.631 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=270/300 rmse=0.920405 monitor_wp=None elapsed=6337.46s
+2026-11-06 05:46:31.478 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=280/300 rmse=0.919754 monitor_wp=None elapsed=6342.31s
+2026-11-06 05:46:36.201 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=290/300 rmse=0.919114 monitor_wp=None elapsed=6347.03s
+2026-11-06 05:46:40.899 | INFO     | hft.models.boosting:after_iteration:941 - Boosting round=300/300 rmse=0.918422 monitor_wp=None elapsed=6351.73s
+[6366.6s] validation: 1/1873 full batches
+[6464.2s] validation: 32/1873 full batches
+[6565.2s] validation: 64/1873 full batches
+[6667.8s] validation: 96/1873 full batches
+[6769.6s] validation: 128/1873 full batches
+[6877.1s] validation: 160/1873 full batches
+[6993.3s] validation: 192/1873 full batches
+[7098.8s] validation: 224/1873 full batches
+[7203.1s] validation: 256/1873 full batches
+[7310.6s] validation: 288/1873 full batches
+[7418.4s] validation: 320/1873 full batches
+[7518.6s] validation: 352/1873 full batches
+[7618.0s] validation: 384/1873 full batches
+[7718.6s] validation: 416/1873 full batches
+[7821.5s] validation: 448/1873 full batches
+[7925.9s] validation: 480/1873 full batches
+[8028.3s] validation: 512/1873 full batches
+[8131.4s] validation: 544/1873 full batches
+[8234.8s] validation: 576/1873 full batches
+[8336.8s] validation: 608/1873 full batches
+[8439.1s] validation: 640/1873 full batches
+[8545.9s] validation: 672/1873 full batches
+[8666.5s] validation: 704/1873 full batches
+[8774.6s] validation: 736/1873 full batches
+[8890.3s] validation: 768/1873 full batches
+[9004.0s] validation: 800/1873 full batches
+[9107.5s] validation: 832/1873 full batches
+[9208.2s] validation: 864/1873 full batches
+[9310.8s] validation: 896/1873 full batches
+[9412.0s] validation: 928/1873 full batches
+[9513.3s] validation: 960/1873 full batches
+[9612.2s] validation: 992/1873 full batches
+[9711.3s] validation: 1024/1873 full batches
+[9809.7s] validation: 1056/1873 full batches
+[9909.6s] validation: 1088/1873 full batches
+[10010.7s] validation: 1120/1873 full batches
+[10115.5s] validation: 1152/1873 full batches
+[10224.0s] validation: 1184/1873 full batches
+[10323.5s] validation: 1216/1873 full batches
+[10426.2s] validation: 1248/1873 full batches
+[10526.5s] validation: 1280/1873 full batches
+[10627.5s] validation: 1312/1873 full batches
+[10728.9s] validation: 1344/1873 full batches
+[10827.8s] validation: 1376/1873 full batches
+[10925.7s] validation: 1408/1873 full batches
+[11023.9s] validation: 1440/1873 full batches
+[11123.5s] validation: 1472/1873 full batches
+[11223.1s] validation: 1504/1873 full batches
+[11324.5s] validation: 1536/1873 full batches
+[11422.4s] validation: 1568/1873 full batches
+[11518.6s] validation: 1600/1873 full batches
+[11615.4s] validation: 1632/1873 full batches
+[11713.2s] validation: 1664/1873 full batches
+[11816.2s] validation: 1696/1873 full batches
+[11915.9s] validation: 1728/1873 full batches
+[12020.4s] validation: 1760/1873 full batches
+[12120.7s] validation: 1792/1873 full batches
+[12222.7s] validation: 1824/1873 full batches
+[12324.1s] validation: 1856/1873 full batches
+[12376.9s] validation: 1873/1873 full batches
+[12380.4s] Saved native weights and full validation; building isolated CPU ZIP
+[12406.5s] Run completed

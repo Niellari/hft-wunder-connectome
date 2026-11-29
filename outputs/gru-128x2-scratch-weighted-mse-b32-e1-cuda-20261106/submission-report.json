@@ -1,0 +1,11 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-b32-e1-cuda-20261106/best-mini-artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/gru-128x2-scratch-weighted-mse-b32-e1-cuda-20261106/submission.zip",
+  "size_bytes": 719408,
+  "isolated_check": true,
+  "max_absolute_error": 8.344650268554688e-07,
+  "probe_steps": 512,
+  "probe_steps_per_second": 6134.823555413667,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false
+}

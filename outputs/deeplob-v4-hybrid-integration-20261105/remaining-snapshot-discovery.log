@@ -1,0 +1,284 @@
+FF.........FF........................................................... [ 30%]
+........................................................................ [ 61%]
+......................................
+=================================== FAILURES ===================================
+_____ test_selected_features_match_independent_oracle_across_chunks[v4-48] _____
+
+version = 'v4', count = 48
+
+    @pytest.mark.parametrize("version,count", [("v4", 48), ("v5", 94)])
+    def test_selected_features_match_independent_oracle_across_chunks(version, count):
+        # Arrange
+        from hft.models.deeplob import _CausalFeatureBranch
+    
+>       names = list(preset(version).extra_feature_names)
+                     ^^^^^^^^^^^^^^^
+
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:17: in preset
+    return compose(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:243: in _load_configuration_impl
+    self.ensure_main_config_source_available()
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:129: in ensure_main_config_source_available
+    self._missing_config_error(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <hydra._internal.config_loader_impl.ConfigLoaderImpl object at 0x717ee0bc8dd0>
+config_name = None
+msg = "Primary config directory not found.\nCheck that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable"
+with_search_path = False
+
+    def _missing_config_error(
+        self, config_name: Optional[str], msg: str, with_search_path: bool
+    ) -> None:
+        def add_search_path() -> str:
+            descs = []
+            for src in self.repository.get_sources():
+                if src.provider != "schema":
+                    descs.append(f"\t{repr(src)}")
+            lines = "\n".join(descs)
+    
+            if with_search_path:
+                return msg + "\nSearch path:" + f"\n{lines}"
+            else:
+                return msg
+    
+>       raise MissingConfigException(
+            missing_cfg_file=config_name, message=add_search_path()
+        )
+E       hydra.errors.MissingConfigException: Primary config directory not found.
+E       Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:102: MissingConfigException
+_____ test_selected_features_match_independent_oracle_across_chunks[v5-94] _____
+
+version = 'v5', count = 94
+
+    @pytest.mark.parametrize("version,count", [("v4", 48), ("v5", 94)])
+    def test_selected_features_match_independent_oracle_across_chunks(version, count):
+        # Arrange
+        from hft.models.deeplob import _CausalFeatureBranch
+    
+>       names = list(preset(version).extra_feature_names)
+                     ^^^^^^^^^^^^^^^
+
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:17: in preset
+    return compose(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:243: in _load_configuration_impl
+    self.ensure_main_config_source_available()
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:129: in ensure_main_config_source_available
+    self._missing_config_error(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <hydra._internal.config_loader_impl.ConfigLoaderImpl object at 0x717ee0bce210>
+config_name = None
+msg = "Primary config directory not found.\nCheck that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable"
+with_search_path = False
+
+    def _missing_config_error(
+        self, config_name: Optional[str], msg: str, with_search_path: bool
+    ) -> None:
+        def add_search_path() -> str:
+            descs = []
+            for src in self.repository.get_sources():
+                if src.provider != "schema":
+                    descs.append(f"\t{repr(src)}")
+            lines = "\n".join(descs)
+    
+            if with_search_path:
+                return msg + "\nSearch path:" + f"\n{lines}"
+            else:
+                return msg
+    
+>       raise MissingConfigException(
+            missing_cfg_file=config_name, message=add_search_path()
+        )
+E       hydra.errors.MissingConfigException: Primary config directory not found.
+E       Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:102: MissingConfigException
+___ test_augmented_presets_preserve_causal_chunked_network[v4-48-92266-570] ____
+
+version = 'v4', count = 48, parameters = 92266, state_size = 570
+
+    @pytest.mark.parametrize(
+        "version,count,parameters,state_size", [("v4", 48, 92266, 570), ("v5", 94, 93738, 930)]
+    )
+    def test_augmented_presets_preserve_causal_chunked_network(version, count, parameters, state_size):
+        # Arrange
+>       model = instantiate(preset(version))
+                            ^^^^^^^^^^^^^^^
+
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:99: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:17: in preset
+    return compose(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:243: in _load_configuration_impl
+    self.ensure_main_config_source_available()
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:129: in ensure_main_config_source_available
+    self._missing_config_error(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <hydra._internal.config_loader_impl.ConfigLoaderImpl object at 0x717ede229610>
+config_name = None
+msg = "Primary config directory not found.\nCheck that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable"
+with_search_path = False
+
+    def _missing_config_error(
+        self, config_name: Optional[str], msg: str, with_search_path: bool
+    ) -> None:
+        def add_search_path() -> str:
+            descs = []
+            for src in self.repository.get_sources():
+                if src.provider != "schema":
+                    descs.append(f"\t{repr(src)}")
+            lines = "\n".join(descs)
+    
+            if with_search_path:
+                return msg + "\nSearch path:" + f"\n{lines}"
+            else:
+                return msg
+    
+>       raise MissingConfigException(
+            missing_cfg_file=config_name, message=add_search_path()
+        )
+E       hydra.errors.MissingConfigException: Primary config directory not found.
+E       Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:102: MissingConfigException
+___ test_augmented_presets_preserve_causal_chunked_network[v5-94-93738-930] ____
+
+version = 'v5', count = 94, parameters = 93738, state_size = 930
+
+    @pytest.mark.parametrize(
+        "version,count,parameters,state_size", [("v4", 48, 92266, 570), ("v5", 94, 93738, 930)]
+    )
+    def test_augmented_presets_preserve_causal_chunked_network(version, count, parameters, state_size):
+        # Arrange
+>       model = instantiate(preset(version))
+                            ^^^^^^^^^^^^^^^
+
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:99: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py:17: in preset
+    return compose(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/compose.py:38: in compose
+    cfg = gh.hydra.compose_config(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/hydra.py:594: in compose_config
+    cfg = self.config_loader.load_configuration(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:142: in load_configuration
+    return self._load_configuration_impl(
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:243: in _load_configuration_impl
+    self.ensure_main_config_source_available()
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:129: in ensure_main_config_source_available
+    self._missing_config_error(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <hydra._internal.config_loader_impl.ConfigLoaderImpl object at 0x717efe10b310>
+config_name = None
+msg = "Primary config directory not found.\nCheck that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable"
+with_search_path = False
+
+    def _missing_config_error(
+        self, config_name: Optional[str], msg: str, with_search_path: bool
+    ) -> None:
+        def add_search_path() -> str:
+            descs = []
+            for src in self.repository.get_sources():
+                if src.provider != "schema":
+                    descs.append(f"\t{repr(src)}")
+            lines = "\n".join(descs)
+    
+            if with_search_path:
+                return msg + "\nSearch path:" + f"\n{lines}"
+            else:
+                return msg
+    
+>       raise MissingConfigException(
+            missing_cfg_file=config_name, message=add_search_path()
+        )
+E       hydra.errors.MissingConfigException: Primary config directory not found.
+E       Check that the config directory '/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/before/src/hft/configs' exists and readable
+
+../../.cache/connectome-v4-py311/lib/python3.11/site-packages/hydra/_internal/config_loader_impl.py:102: MissingConfigException
+=============================== warnings summary ===============================
+tests/test_end_to_end.py::test_train_validate_build_submission_roundtrip
+tests/test_end_to_end.py::test_checkpoint_resume_validate_and_submission
+tests/test_export.py::test_submission_with_internal_feature_transform
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[1]
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[2]
+tests/test_submission.py::test_independent_archive_and_state_errors
+  /home/andrey/Documents/wunder-connectome/src/hft/submission/export.py:48: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+    torch.onnx.export(
+
+tests/test_end_to_end.py::test_train_validate_build_submission_roundtrip
+tests/test_end_to_end.py::test_checkpoint_resume_validate_and_submission
+tests/test_export.py::test_submission_with_internal_feature_transform
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[1]
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[2]
+tests/test_submission.py::test_independent_archive_and_state_errors
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/utils.py:218: DeprecationWarning: The feature will be removed. Please remove usage of this function
+    setup_onnx_logging(verbose) as log_ctx,
+
+tests/test_end_to_end.py::test_train_validate_build_submission_roundtrip
+tests/test_end_to_end.py::test_checkpoint_resume_validate_and_submission
+tests/test_export.py::test_submission_with_internal_feature_transform
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[1]
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[2]
+tests/test_submission.py::test_independent_archive_and_state_errors
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/nn/modules/rnn.py:328: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if self.input_size != input.size(-1):
+
+tests/test_end_to_end.py::test_train_validate_build_submission_roundtrip
+tests/test_end_to_end.py::test_checkpoint_resume_validate_and_submission
+tests/test_export.py::test_submission_with_internal_feature_transform
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[1]
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[2]
+tests/test_submission.py::test_independent_archive_and_state_errors
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/nn/modules/rnn.py:361: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+    if hx.size() != expected_hidden_size:
+
+tests/test_end_to_end.py::test_train_validate_build_submission_roundtrip
+tests/test_end_to_end.py::test_checkpoint_resume_validate_and_submission
+tests/test_export.py::test_submission_with_internal_feature_transform
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[1]
+tests/test_export.py::test_onnx_step_and_state_match_pytorch[2]
+tests/test_submission.py::test_independent_archive_and_state_errors
+  /home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset9.py:4604: UserWarning: Exporting a model to ONNX with a batch_size other than 1, with a variable length with GRU can cause an error when running the ONNX model with a different batch size. Make sure to save the model with a batch size of 1, or define the initial states (h0/c0) as inputs of the model. 
+    return _generic_rnn(
+
+tests/test_end_to_end.py::test_checkpoint_resume_validate_and_submission
+  /home/andrey/Documents/wunder-connectome/src/hft/models/base.py:174: RuntimeWarning: Checkpoint has no optimizer/RNG state; continuing with fresh AdamW
+    return fit(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py::test_selected_features_match_independent_oracle_across_chunks[v4-48]
+FAILED outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py::test_selected_features_match_independent_oracle_across_chunks[v5-94]
+FAILED outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py::test_augmented_presets_preserve_causal_chunked_network[v4-48-92266-570]
+FAILED outputs/deeplob-v4-hybrid-integration-20261105/before/tests/test_deeplob_features.py::test_augmented_presets_preserve_causal_chunked_network[v5-94-93738-930]
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! KeyboardInterrupt !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+/home/andrey/.cache/connectome-v4-py311/lib/python3.11/site-packages/torch/nn/modules/rnn.py:1440: KeyboardInterrupt
+(to show a full traceback on KeyboardInterrupt use --full-trace)
+4 failed, 178 passed, 31 warnings in 120.25s (0:02:00)

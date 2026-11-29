@@ -1,0 +1,15 @@
+{
+  "updated": "2026-11-05T10:54:10+0300",
+  "pid": 19830,
+  "phase": "complete",
+  "alternative": "weighted_mse",
+  "bootstrap": {
+    "repetitions": 1000,
+    "resampling_unit": "complete sequence",
+    "delta": 0.01997733669798807,
+    "ci95": [
+      0.017693498168541832,
+      0.0228822894979946
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "purpose": "Throwaway inference experiment, no training, no production integration",
+  "source_weights": "/home/andrey/.cache/connectome-deeplob-check/benchmark-75wwm1vs/v2/artifact/weights.pt",
+  "weights_sha256": "3d3566b0262696a11fe3e4a5cd4f7fecb7d026dcbed4b7c8bc0e7fef538e1bcf",
+  "weights_provenance": "Fixed v2 weights trained on one synthetic batch in previous smoke experiment",
+  "dataset": "/home/andrey/Documents/wunder-connectome/data/valid.parquet",
+  "seq_ids": [
+    256678,
+    751005,
+    1200028,
+    1892371,
+    1990332
+  ],
+  "input_shape": [
+    5,
+    20000,
+    112
+  ],
+  "variants": [
+    "baseline",
+    "reuse_masks",
+    "arena_8m",
+    "prepared_ort",
+    "cached_temporal",
+    "step_matmul"
+  ],
+  "original_runtime_sha256": "fdd061284f8580e4efe946f9cb93c5c2b2c0d6ef91127fc7654f8193b2e6cbc4",
+  "cpu": "AMD Ryzen 5 5600H",
+  "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+  "torch": "2.14.1+cpu",
+  "onnxruntime": "1.31.0"
+}

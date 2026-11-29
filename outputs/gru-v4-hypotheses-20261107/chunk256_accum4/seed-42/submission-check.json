@@ -1,0 +1,11 @@
+{
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/gru-v4-hypotheses-20261107/chunk256_accum4/seed-42/artifact",
+  "output": "/home/andrey/Documents/wunder-connectome/outputs/gru-v4-hypotheses-20261107/chunk256_accum4/seed-42/submission.zip",
+  "size_bytes": 719693,
+  "isolated_check": true,
+  "max_absolute_error": 7.152557373046875e-07,
+  "probe_steps": 512,
+  "probe_steps_per_second": 2979.2829854783377,
+  "full_test_runtime_verified": false,
+  "target_linux_verified": false
+}

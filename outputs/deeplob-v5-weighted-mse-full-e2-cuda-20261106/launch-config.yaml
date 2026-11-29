@@ -1,0 +1,22 @@
+project_root: /home/andrey/Documents/wunder-connectome
+output_dir: outputs/deeplob-v5-weighted-mse-full-e2-cuda-20261106
+preset: v5
+runtime:
+  torch_threads: 4
+  torch_interop_threads: 1
+  arrow_cpu_threads: 4
+  arrow_io_threads: 2
+  allow_tf32: false
+training_overrides:
+  epochs: 2
+  batch_size: 32
+  chunk_length: 256
+  learning_rate: 0.0003
+  weight_decay: 0.0
+  gradient_clip: 1.0
+  device: cuda
+  seed: 42
+  log_every_sequences: 32
+  validation_every_batches: 0
+  loss.name: weighted_mse
+resume_from: /home/andrey/Documents/wunder-connectome/outputs/deeplob-v5-weighted-mse-full-e1-cuda-20261106/checkpoints/batch-0000010607

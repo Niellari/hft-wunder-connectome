@@ -1,0 +1,2103 @@
+--- baseline/src/hft/models/boosting.py
++++ current/src/hft/models/boosting.py
+@@ -162,6 +162,462 @@
+         return output
+ 
+ 
++def boosting_feature_names(recipe: str) -> tuple[str, ...]:
++    """Return the fixed ordered schema of a supported feature recipe."""
++    from pathlib import Path
++
++    from omegaconf import OmegaConf
++
++    if recipe not in ("a192-v1", "b252-v1", "micro4-b-v1"):
++        raise ValueError("unknown boosting feature recipe")
++    base = tuple(
++        OmegaConf.load(Path(__file__).parents[1] / "configs/models/boosting/v1.yaml").feature_names
++    )
++    if _schema_hash(base) != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c":
++        raise ValueError("modified frozen A-192 schema")
++    if recipe == "a192-v1":
++        return base
++    if recipe == "b252-v1":
++        return base + tuple(
++            [f"resid_g{g}_z{s}" for g in range(4) for s in (32, 256)]
++            + [
++                f"lead_pair{p}_{n}"
++                for p in range(2)
++                for n in ("best_signed_rho", "best_lag", "directional_abs_gap", "valid")
++            ]
++            + [f"detrend_g{g}_f64_over_f512" for g in range(4)]
++            + [
++                f"bocpd_g{g}_{n}"
++                for g in range(4)
++                for n in ("p_run_le4", "expected_run", "entropy")
++            ]
++            + [f"group_pca_volume_g{g}_c{c}" for g in range(4) for c in range(3)]
++            + [f"group_pca_price_g{g}_c{c}" for g in range(4) for c in range(4)]
++        )
++    columns = A192FeatureState.canonical_columns()
++    price = list(range(22)) + list(range(52, 74))
++    other = [j for j in range(112) if j not in price]
++    return tuple(
++        columns
++        + [f"p_delta_{h}_{columns[j]}" for h in (1, 4, 16, 64) for j in price]
++        + [f"p_ema_{h}_{columns[j]}" for h in (4, 16, 64) for j in price]
++        + [f"other_delta_{h}_{columns[j]}" for h in (4, 16) for j in other]
++        + [f"other_ema_{h}_{columns[j]}" for h in (4, 16) for j in other]
++        + [f"micro4_pca_g{g}_c{c}" for g in range(4) for c in range(4)]
++        + [
++            f"micro4_event_g{g}_{n}"
++            for g in range(4)
++            for n in ("age", "run", "decayed_count", "magnitude", "signed_change", "ema32")
++        ]
++    )
++
++
++class BoostingFeatureState:
++    """Bounded NumPy feature history shared by native and deployed prediction."""
++
++    SCHEMA_HASHES = {
++        "b252-v1": "045c016447ebb3b827acef085a338f03201dca7765925dfb532f9973d30bd19a",
++        "micro4-b-v1": "72f32f9f150e1eec11d911881411ca3acf98e75d8c7b31d544abdde6ff58d2bc",
++    }
++
++    @staticmethod
++    def groups(kind: str) -> list[np.ndarray]:
++        starts = (0, 11, 52, 63) if kind == "price" else (22, 33, 74, 85)
++        if kind == "micro4":
++            return [np.arange(j, j + 22) for j in (0, 22, 52, 74)]
++        return [np.arange(j, j + 11) for j in starts]
++
++    def __init__(self, recipe: str, feature_names: list[str] | tuple[str, ...], parameters: dict):
++        self.recipe = recipe
++        self.feature_names = tuple(feature_names)
++        if recipe not in ("b252-v1", "micro4-b-v1"):
++            raise ValueError("unknown feature recipe")
++        width = 252 if recipe == "b252-v1" else 732
++        if len(self.feature_names) != width or len(set(self.feature_names)) != width:
++            raise ValueError("invalid feature schema")
++        schema_hash = hashlib.sha256(
++            json.dumps(list(self.feature_names), separators=(",", ":")).encode()
++        ).hexdigest()
++        if schema_hash != self.SCHEMA_HASHES[recipe]:
++            raise ValueError("invalid frozen feature schema")
++        self.parameters = self.validate_parameters(recipe, parameters)
++        if recipe == "b252-v1":
++            self.base = A192FeatureState(self.feature_names[:192])
++        self.price = np.r_[0:22, 52:74]
++        self.other = np.setdiff1d(np.arange(112), self.price)
++        self.reset()
++
++    @staticmethod
++    def validate_parameters(recipe: str, parameters: dict) -> dict:
++        if not isinstance(parameters, dict):
++            raise ValueError("invalid feature parameters")
++
++        def array(value, shape, positive=False):
++            raw = np.asarray(value)
++            if raw.dtype.kind not in "fiu" or raw.shape != shape:
++                raise ValueError("invalid feature parameter shape/type")
++            result = np.asarray(value, dtype=np.float64)
++            if not np.isfinite(result).all() or (positive and np.any(result <= 0)):
++                raise ValueError("invalid feature parameter values")
++            return result
++
++        if recipe == "micro4-b-v1":
++            if set(parameters) != {"means", "components", "event_scale"}:
++                raise ValueError("invalid MICRO4 parameter fields")
++            array(parameters["means"], (4, 22))
++            array(parameters["components"], (4, 4, 22))
++            array(parameters["event_scale"], (112,), True)
++        elif recipe == "b252-v1":
++            if set(parameters) != {"bocpd", "price_pca", "volume_pca"}:
++                raise ValueError("invalid B252 parameter fields")
++            p = parameters["bocpd"]
++            if not isinstance(p, dict) or set(p) != {"median", "scale"}:
++                raise ValueError("invalid BOCPD parameters")
++            array(p["median"], (4,))
++            array(p["scale"], (4,), True)
++            for key, count in (("price_pca", 4), ("volume_pca", 3)):
++                p = parameters[key]
++                if not isinstance(p, dict) or set(p) != {"mean", "scale", "components"}:
++                    raise ValueError("invalid PCA parameters")
++                array(p["mean"], (4, 11))
++                array(p["scale"], (4, 11), True)
++                array(p["components"], (4, count, 11))
++        else:
++            raise ValueError("unknown feature recipe")
++        # Copy and normalize to JSON primitives, severing caller-owned aliases.
++        return json.loads(json.dumps(parameters, allow_nan=False))
++
++    def reset(self) -> None:
++        self.history = np.zeros((512, 112), np.float32)
++        self.levels = np.zeros((512, 4), np.float64)
++        self.detrend_prefix = np.zeros((513, 3, 4), np.float64)
++        self.deltas = np.zeros((272, 4), np.float32)
++        self.count = 0
++        self.averages = {h: np.zeros(112, np.float32) for h in (4, 16, 64)}
++        self.residual_mean = {h: np.zeros(4, np.float32) for h in (32, 256)}
++        self.residual_energy = {h: np.zeros(4, np.float32) for h in (32, 256)}
++        self.event_age = np.zeros(4, np.float32)
++        self.event_run = np.zeros(4, np.float32)
++        self.event_count = np.zeros(4, np.float64)
++        self.event_signed = np.zeros(4, np.float32)
++        self.event_ema = np.zeros(4, np.float32)
++        if self.recipe == "b252-v1":
++            self.base.reset()
++            self._init_bocpd()
++
++    def _init_bocpd(self):
++        from math import lgamma, pi
++
++        r = np.arange(129, dtype=np.float64)
++        self.bk = r + 2
++        self.ba = 2 + 0.5 * (r + 1)
++        self.bdf = 2 * self.ba
++        self.bscale = (self.bk + 1) / (self.ba * self.bk)
++        self.bnorm = (
++            np.array([lgamma(x) for x in (self.bdf + 1) / 2])
++            - np.array([lgamma(x) for x in self.bdf / 2])
++            - 0.5 * np.log(self.bdf * pi)
++            - 0.5 * np.log(self.bscale)
++        )
++        self.bfresh = lgamma(2.5) - lgamma(2) - 0.5 * np.log(4 * pi)
++        self.blp = np.full((4, 129), -np.inf)
++        self.bmu = np.zeros((4, 129))
++        self.bbeta = np.ones((4, 129))
++
++    @staticmethod
++    def _logsum(value):
++        maximum = value.max(axis=1)
++        return maximum + np.log(np.exp(value - maximum[:, None]).sum(axis=1))
++
++    def _bocpd(self, change):
++        p = self.parameters["bocpd"]
++        z = (change - np.asarray(p["median"])) / np.asarray(p["scale"])
++        if not self.count:
++            self.blp[:, 0] = 0
++            self.bmu[:, 0] = z / 2
++            self.bbeta[:, 0] = 1 + 0.25 * z * z
++            return np.tile([1.0, 0.0, 0.0], (4, 1)).ravel()
++        d = z[:, None] - self.bmu[:, :128]
++        beta = self.bbeta[:, :128]
++        ell = (
++            self.bnorm[:128]
++            - 0.5 * np.log(beta)
++            - ((self.bdf[:128] + 1) / 2)
++            * np.log1p(d * d / (beta * self.bscale[:128] * self.bdf[:128]))
++        )
++        lw = np.empty_like(self.blp)
++        hazard = np.r_[np.full(128, np.log(1 / 128)), 0.0]
++        lw[:, 0] = self.bfresh - 2.5 * np.log1p(z * z / 4) + self._logsum(self.blp + hazard)
++        lw[:, 1:] = self.blp[:, :128] + np.log(127 / 128) + ell
++        self.blp = lw - self._logsum(lw)[:, None]
++        self.bmu[:, 1:] = (self.bk[:128] * self.bmu[:, :128] + z[:, None]) / (self.bk[:128] + 1)
++        self.bbeta[:, 1:] = beta + 0.5 * (self.bk[:128] / (self.bk[:128] + 1)) * d * d
++        self.bmu[:, 0] = z / 2
++        self.bbeta[:, 0] = 1 + 0.25 * z * z
++        prob = np.exp(self.blp)
++        ent = np.zeros_like(prob)
++        np.multiply(prob, self.blp, out=ent, where=prob > 0)
++        return np.column_stack((prob[:, :5].sum(1), prob @ np.arange(129), -ent.sum(1))).ravel()
++
++    def _pca(self, current, key, kind):
++        p = self.parameters[key]
++        return np.concatenate(
++            [
++                ((current[g] - np.asarray(m, np.float32)) / np.asarray(s, np.float32))
++                @ np.asarray(c, np.float32).T
++                for g, m, s, c in zip(self.groups(kind), p["mean"], p["scale"], p["components"])
++            ]
++        )
++
++    def _lead(self):
++        out = []
++        n = min(self.count + 1, 272)
++        ds = self.deltas[(np.arange(self.count + 1 - n, self.count + 1)) % 272]
++        for left, right in ((0, 2), (1, 3)):
++            directions = []
++            for source, target in ((right, left), (left, right)):
++                correlations = []
++                for lag in (1, 2, 4, 8, 16):
++                    if self.count + 1 < 256 + lag:
++                        correlations.append(0.0)
++                        continue
++                    x, y = ds[-256 - lag : -lag, source], ds[-256:, target]
++                    sx, sy = x.sum(dtype=np.float64), y.sum(dtype=np.float64)
++                    vx = (x * x).sum(dtype=np.float64) - sx * sx / 256
++                    vy = (y * y).sum(dtype=np.float64) - sy * sy / 256
++                    cov = (x * y).sum(dtype=np.float64) - sx * sy / 256
++                    correlations.append(
++                        cov / np.sqrt(max(vx * vy, 1e-6)) if vx > 1e-6 and vy > 1e-6 else 0.0
++                    )
++                correlations = np.asarray(correlations, dtype=np.float32)
++                best = int(np.argmax(np.abs(correlations)))
++                directions.append((correlations[best], (1, 2, 4, 8, 16)[best]))
++            out.extend(
++                (
++                    directions[0][0],
++                    directions[0][1],
++                    abs(directions[0][0]) - abs(directions[1][0]),
++                    float(self.count >= 271),
++                )
++            )
++        return out
++
++    def _detrend(self):
++        if self.count < 511:
++            return np.zeros(4)
++        rms = []
++        for w in (64, 512):
++            lo = self.count - w + 1
++            difference = self.detrend_prefix[(self.count + 1) % 513] - self.detrend_prefix[lo % 513]
++            a, b, c = difference[0], difference[1], difference[2] - lo * difference[0]
++            j = np.arange(w, dtype=np.float64)
++            sj, sj2 = j.sum(), (j * j).sum()
++            slope = (w * c - sj * a) / (w * sj2 - sj * sj)
++            intercept = (a - slope * sj) / w
++            sse = (
++                b
++                - 2 * intercept * a
++                - 2 * slope * c
++                + w * intercept * intercept
++                + 2 * intercept * slope * sj
++                + slope * slope * sj2
++            )
++            rms.append(np.sqrt(np.maximum(sse / w, 0)))
++        return rms[0] / (rms[1] + np.float32(1e-6))
++
++    def update(self, features: np.ndarray) -> np.ndarray:
++        current = np.asarray(features, np.float32)
++        if current.shape != (112,) or not np.isfinite(current).all():
++            raise ValueError("expected 112 finite features")
++        previous = self.history[(self.count - 1) % 512]
++        change = current - previous if self.count else np.zeros(112, np.float32)
++        for h in self.averages:
++            alpha = np.float32(2 / (h + 1))
++            self.averages[h] = alpha * change + (np.float32(1) - alpha) * self.averages[h]
++        if self.recipe == "micro4-b-v1":
++            parts = [current]
++            for h in (1, 4, 16, 64):
++                parts.append(
++                    current[self.price] - self.history[(self.count - h) % 512, self.price]
++                    if self.count >= h
++                    else np.zeros(44, np.float32)
++                )
++            parts.extend(self.averages[h][self.price] for h in (4, 16, 64))
++            for h in (4, 16):
++                parts.append(
++                    current[self.other] - self.history[(self.count - h) % 512, self.other]
++                    if self.count >= h
++                    else np.zeros(68, np.float32)
++                )
++            parts.extend(self.averages[h][self.other] for h in (4, 16))
++            params = self.parameters
++            groups = self.groups("micro4")
++            parts.append(
++                np.concatenate(
++                    [
++                        (current[g] - np.asarray(m, np.float32)) @ np.asarray(c, np.float32).T
++                        for g, m, c in zip(groups, params["means"], params["components"])
++                    ]
++                )
++            )
++            events = []
++            signed = np.asarray([change[g].mean() for g in groups], np.float32)
++            alpha = np.float32(2 / 33)
++            self.event_ema = (
++                alpha * (signed - self.event_signed if self.count else np.zeros(4, np.float32))
++                + (np.float32(1) - alpha) * self.event_ema
++            )
++            for i, g in enumerate(groups):
++                hit = (
++                    np.abs(change[g]) > np.asarray(params["event_scale"], np.float32)[g]
++                ).mean() > 0.25
++                self.event_age[i] = 0 if hit else (self.event_age[i] + 1 if self.count else 0)
++                self.event_run[i] = self.event_run[i] + 1 if hit and self.count else float(hit)
++                self.event_count[i] = 0.95 * self.event_count[i] + float(hit)
++                events.extend(
++                    (
++                        self.event_age[i],
++                        self.event_run[i],
++                        self.event_count[i],
++                        np.abs(change[g]).mean(),
++                        signed[i],
++                        self.event_ema[i],
++                    )
++                )
++            self.event_signed = signed
++            parts.append(events)
++        else:
++            level = np.asarray([np.median(current[g]) for g in self.groups("price")], np.float32)
++            oldlevel = self.levels[(self.count - 1) % 512].copy()
++            self.levels[self.count % 512] = level
++            numeric_level = level.astype(np.float64)
++            self.detrend_prefix[(self.count + 1) % 513] = self.detrend_prefix[
++                self.count % 513
++            ] + np.stack((numeric_level, numeric_level * numeric_level, self.count * numeric_level))
++            self.deltas[self.count % 272] = level - oldlevel.astype(np.float32) if self.count else 0
++            residual = []
++            for h in (32, 256):
++                alpha = np.float32(2 / (h + 1))
++                self.residual_mean[h] = (np.float32(1) - alpha) * self.residual_mean[
++                    h
++                ] + alpha * level
++                r = level - self.residual_mean[h]
++                self.residual_energy[h] = (np.float32(1) - alpha) * self.residual_energy[
++                    h
++                ] + alpha * r * r
++                residual.append(r / (np.sqrt(self.residual_energy[h]) + np.float32(1e-6)))
++            parts = [
++                self.base.update(current),
++                np.stack(residual, axis=1).ravel(),
++                self._lead(),
++                self._detrend(),
++                self._bocpd(level.astype(np.float64) - oldlevel if self.count else np.zeros(4)),
++                self._pca(current, "volume_pca", "volume"),
++                self._pca(current, "price_pca", "price"),
++            ]
++        result = np.concatenate([np.asarray(p, np.float32).ravel() for p in parts])
++        if not np.isfinite(result).all():
++            raise ValueError("nonfinite generated features")
++        self.history[self.count % 512] = current
++        self.count += 1
++        return result
++
++    def transform(self, features: np.ndarray) -> np.ndarray:
++        values = np.asarray(features, np.float32)
++        if values.ndim != 2 or values.shape[1] != 112 or not np.isfinite(values).all():
++            raise ValueError("expected [N,112] finite features")
++        return np.asarray([self.update(row) for row in values], np.float32).reshape(
++            len(values), len(self.feature_names)
++        )
++
++
++def fit_boosting_features(recipe: str, source, steps: np.ndarray, calibration: Mapping) -> dict:
++    """Fit recipe parameters on selected training batches, never validation."""
++    import tempfile
++
++    if recipe == "a192-v1":
++        return {}
++    if recipe not in ("b252-v1", "micro4-b-v1"):
++        raise ValueError("unknown boosting feature recipe")
++    selected = []
++    with tempfile.TemporaryFile() as deltas:
++        count = 0
++        for index, batch in enumerate(source):
++            if recipe == "micro4-b-v1" and index >= calibration["max_train_batches"]:
++                break
++            raw = np.asarray(batch.features, np.float32)
++            if raw.ndim != 2 or raw.shape[1] != 112 or len(raw) <= 99 or not np.isfinite(raw).all():
++                raise ValueError("invalid calibration batch")
++            sampled = (
++                steps
++                if recipe == "b252-v1"
++                else np.linspace(99, len(raw) - 1, calibration["rows_per_batch"], dtype=np.int64)
++            )
++            selected.append(raw[sampled].copy())
++            if recipe == "b252-v1":
++                level = np.column_stack(
++                    [np.median(raw[:, g], axis=1) for g in BoostingFeatureState.groups("price")]
++                ).astype(np.float64)
++                change = np.diff(level, axis=0)
++                deltas.write(change.tobytes())
++                count += len(change)
++            del raw
++        if not selected:
++            raise ValueError("no training rows for feature calibration")
++        sample = np.concatenate(selected)
++        del selected
++        if recipe == "micro4-b-v1":
++            means, components = [], []
++            for g in BoostingFeatureState.groups("micro4"):
++                v = sample[:, g].astype(np.float64)
++                mean = v.mean(0)
++                _, _, right = np.linalg.svd(v - mean, full_matrices=False)
++                if len(right) < 4:
++                    raise ValueError("MICRO4 PCA requires at least four calibration rows")
++                means.append(mean.astype(np.float32).tolist())
++                components.append(right[:4].astype(np.float32).tolist())
++            scale = np.maximum(
++                np.quantile(np.abs(np.diff(sample, axis=0)), 0.9, axis=0), 1e-6
++            ).astype(np.float32)
++            result = dict(means=means, components=components, event_scale=scale.tolist())
++        else:
++            result = {}
++            for key, kind, n in (("price_pca", "price", 4), ("volume_pca", "volume", 3)):
++                means, scales, components = [], [], []
++                for g in BoostingFeatureState.groups(kind):
++                    v = sample[:, g].astype(np.float64)
++                    mean = v.mean(0)
++                    scale = np.sqrt(np.maximum(v.var(0), 1e-6))
++                    z = (v - mean) / scale
++                    _, vectors = np.linalg.eigh(z.T @ z / max(len(z) - 1, 1))
++                    means.append(mean.astype(np.float32).tolist())
++                    scales.append(scale.astype(np.float32).tolist())
++                    components.append(vectors[:, -n:].T[::-1].astype(np.float32).tolist())
++                result[key] = dict(mean=means, scale=scales, components=components)
++            deltas.flush()
++            d = np.memmap(deltas, dtype=np.float64, mode="r", shape=(count, 4))
++            median = np.median(d, axis=0)
++            q = np.quantile(d, [0.25, 0.75], axis=0)
++            mad = np.median(np.abs(d - median), axis=0)
++            fallback = []
++            for g in range(4):
++                nonzero = np.abs(d[:, g] - median[g])
++                nonzero = nonzero[nonzero > 0]
++                fallback.append(np.median(nonzero) if len(nonzero) else 0.0)
++            scale = np.maximum.reduce(
++                ((q[1] - q[0]) / 1.349, mad * 1.4826, np.asarray(fallback), np.full(4, 1e-6))
++            )
++            result["bocpd"] = dict(median=median.tolist(), scale=scale.tolist())
++            del d
++    return BoostingFeatureState.validate_parameters(recipe, result)
++
++
++def _parameter_hash(parameters):
++    return hashlib.sha256(
++        json.dumps(parameters, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
++    ).hexdigest()
++
++
+ def _schema_hash(names: Sequence[str]) -> str:
+     return hashlib.sha256(json.dumps(list(names), separators=(",", ":")).encode()).hexdigest()
+ 
+@@ -243,7 +699,7 @@
+         self.booster = model.booster.copy()
+         self.booster.set_param({"device": "cpu", "nthread": 1})
+         self.best_round = model.best_round
+-        self.state = A192FeatureState(model.feature_names)
++        self.state = model.create_feature_state()
+ 
+     def reset(self):
+         self.state.reset()
+@@ -267,8 +723,10 @@
+ 
+     def __init__(
+         self,
+-        feature_names,
++        feature_names=None,
+         *,
++        feature_recipe="a192-v1",
++        feature_calibration=None,
+         input_size=112,
+         output_size=2,
+         max_depth=5,
+@@ -281,14 +739,30 @@
+     ):
+         from hft.utils import FEATURE_COLUMNS
+ 
+-        A192FeatureState(feature_names)
++        expected_names = boosting_feature_names(feature_recipe)
++        if feature_names is None:
++            feature_names = expected_names
++        if tuple(feature_names) != expected_names:
++            raise ValueError("boosting requires the frozen recipe feature schema")
++        if feature_recipe == "a192-v1":
++            A192FeatureState(feature_names)
++        self.feature_recipe = feature_recipe
++        calibration = dict(feature_calibration or {})
++        if feature_recipe == "micro4-b-v1":
++            calibration = {"max_train_batches": 64, "rows_per_batch": 256, **calibration}
++            if (
++                set(calibration) != {"max_train_batches", "rows_per_batch"}
++                or any(type(v) is not int or v < 1 for v in calibration.values())
++                or calibration["rows_per_batch"] < 4
++                or calibration["rows_per_batch"] > 19901
++            ):
++                raise ValueError("invalid feature calibration limits")
++        elif calibration:
++            raise ValueError("this recipe does not accept calibration limits")
++        self.feature_calibration = calibration
++        self.feature_parameters = {}
+         if input_size != 112 or type(input_size) is not int or output_size != 2:
+             raise ValueError("boosting requires canonical 112 inputs and two outputs")
+-        if (
+-            _schema_hash(feature_names)
+-            != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
+-        ):
+-            raise ValueError("boosting v1 requires the frozen A-192 feature schema")
+         if type(max_depth) is not int or not 1 <= max_depth <= 16:
+             raise ValueError("max_depth must be in [1,16]")
+         parameters = dict(
+@@ -311,6 +785,8 @@
+         self.architecture = dict(
+             input_size=112, output_size=2, feature_names=list(feature_names), **parameters
+         )
++        if feature_recipe != "a192-v1":
++            self.architecture.update(feature_recipe=feature_recipe, feature_calibration=calibration)
+         self.tree_parameters = parameters
+         self.resolved_config = {"model": self.architecture.copy()}
+         self.booster = None
+@@ -320,6 +796,14 @@
+         self.training_state = {}
+         self.validation_report = None
+ 
++    def create_feature_state(self) -> A192FeatureState | BoostingFeatureState:
++        """Create independent causal state from fitted feature parameters."""
++        if self.feature_recipe == "a192-v1":
++            return A192FeatureState(self.feature_names)
++        return BoostingFeatureState(
++            self.feature_recipe, self.feature_names, self.feature_parameters
++        )
++
+     def validate_batch(self, batch):
+         batch.validate()
+         if batch.features.shape[1] != 112 or (
+@@ -337,14 +821,14 @@
+             if count is None
+             else np.linspace(99, SEQUENCE_LENGTH - 1, count, dtype=np.int64)
+         )
+-        x = np.empty((size * len(steps), 192), np.float32)
++        x = np.empty((size * len(steps), len(self.feature_names)), np.float32)
+         y = np.empty((len(x), 2), np.float32)
+         offset = 0
+         for batch in source:
+             self.validate_batch(batch)
+             if batch.targets is None:
+                 raise ValueError("training requires finite targets")
+-            values = A192FeatureState(self.feature_names).transform(batch.features)
++            values = self.create_feature_state().transform(batch.features)
+             selected = steps
+             if scored:
+                 if batch.is_scored is None:
+@@ -391,9 +875,18 @@
+         xgb = _native_library()
+         _preflight_device(xgb, training.device)
+         self.fitted = False
++        start = time.perf_counter()
++        # Calibrate on the same selected training source before materialization.
++        calibration_steps = (
++            np.arange(99, 20000, dtype=np.int64)
++            if training.rows_per_batch is None
++            else np.linspace(99, 19999, training.rows_per_batch, dtype=np.int64)
++        )
++        self.feature_parameters = fit_boosting_features(
++            self.feature_recipe, source, calibration_steps, self.feature_calibration
++        )
+         self.history = []
+         self.validation_report = None
+-        start = time.perf_counter()
+         x, y, steps = self._matrix(source, training.rows_per_batch)
+         train = xgb.QuantileDMatrix(
+             x,
+--- baseline/src/hft/models/artifacts.py
++++ current/src/hft/models/artifacts.py
+@@ -901,22 +901,36 @@
+                     input="hidden", output="next_hidden", shape=[layers, 1, hidden], dtype="float32"
+                 )
+             ]
+-        elif version == 5 and deployment.get("kind") == "boosting":
+-            from .boosting import A192FeatureState, _schema_hash
++        elif version in (5, 6) and deployment.get("kind") == "boosting":
++            from .boosting import (
++                A192FeatureState,
++                BoostingFeatureState,
++                _parameter_hash,
++                _schema_hash,
++                boosting_feature_names,
++            )
+ 
+             kind = "boosting"
+             names = deployment.get("feature_names")
++            recipe = deployment.get("feature_recipe") if version == 6 else "a192-v1"
++            expected_names = boosting_feature_names(recipe)
+             if (
+                 width != 112
+                 or deployment.get("feature_columns") != list(FEATURE_COLUMNS)
+                 or deployment.get("engine") != "xgboost_onnx"
+                 or not isinstance(names, list)
+-                or _schema_hash(names)
+-                != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
++                or tuple(names) != expected_names
+                 or deployment.get("feature_schema_sha256") != _schema_hash(names)
+             ):
+                 raise ValueError("invalid boosting deployment schema")
+-            A192FeatureState(names)
++            if version == 5:
++                A192FeatureState(names)
++            else:
++                if recipe == "a192-v1":
++                    raise ValueError("extended deployment requires extended recipe")
++                state = BoostingFeatureState(recipe, names, deployment.get("feature_parameters"))
++                if deployment.get("feature_parameters_sha256") != _parameter_hash(state.parameters):
++                    raise ValueError("invalid feature parameter hash")
+             specs = []
+         elif version in {3, 4} and deployment.get("kind") == "deeplob":
+             kind = "deeplob"
+@@ -967,7 +981,7 @@
+         }:
+             raise ValueError("ONNX input/output names do not match deployment")
+         if inputs["features"].shape != (
+-            ["N", 192] if kind == "boosting" else [1, 1, width]
++            ["N", len(names)] if kind == "boosting" else [1, 1, width]
+         ) or outputs["prediction"].shape != (["N", 2] if kind == "boosting" else [1, 1, 2]):
+             raise ValueError("ONNX feature or prediction shape does not match deployment")
+         if (
+@@ -1133,7 +1147,7 @@
+     """Resolve only known artifact layouts, never arbitrary metadata paths."""
+     if metadata.get("kind") == "boosting":
+         if (
+-            metadata.get("format_version") != 5
++            metadata.get("format_version") not in (5, 6)
+             or metadata.get("engine") != "xgboost"
+             or metadata.get("weights") != "weights.json"
+         ):
+@@ -1147,7 +1161,7 @@
+ def _validate_boosting_metadata(metadata):
+     from hft.utils import FEATURE_COLUMNS
+ 
+-    from .boosting import XGBoostModel, _schema_hash
++    from .boosting import BoostingFeatureState, XGBoostModel, _parameter_hash, _schema_hash
+ 
+     try:
+         _artifact_weights(metadata)
+@@ -1158,6 +1172,20 @@
+         }:
+             raise ValueError("invalid boosting input/target schema")
+         model = XGBoostModel(**metadata["architecture"])
++        if metadata["format_version"] == 5:
++            if model.feature_recipe != "a192-v1":
++                raise ValueError("legacy boosting format requires A-192")
++        else:
++            if (
++                model.feature_recipe == "a192-v1"
++                or metadata["feature_recipe"] != model.feature_recipe
++            ):
++                raise ValueError("invalid feature recipe")
++            model.feature_parameters = BoostingFeatureState.validate_parameters(
++                model.feature_recipe, metadata["feature_parameters"]
++            )
++            if metadata["feature_parameters_sha256"] != _parameter_hash(model.feature_parameters):
++                raise ValueError("invalid feature parameter hash")
+         if metadata["feature_schema_sha256"] != _schema_hash(model.feature_names):
+             raise ValueError("invalid internal feature schema hash")
+         total, best = metadata["trained_rounds"], metadata["best_round"]
+@@ -1171,7 +1199,7 @@
+ 
+ 
+ def _save_boosting(model, path):
+-    from .boosting import _schema_hash
++    from .boosting import _parameter_hash, _schema_hash
+ 
+     if not model.fitted or model.booster is None:
+         raise ValueError("fit or load boosting before saving")
+@@ -1179,7 +1207,7 @@
+     if path.exists() and (not path.is_dir() or any(path.iterdir())):
+         raise FileExistsError(f"artifact already exists: {path}")
+     metadata = dict(
+-        format_version=5,
++        format_version=5 if model.feature_recipe == "a192-v1" else 6,
+         kind="boosting",
+         engine="xgboost",
+         weights="weights.json",
+@@ -1194,6 +1222,12 @@
+         training_state=model.training_state,
+         validation=model.validation_report,
+     )
++    if model.feature_recipe != "a192-v1":
++        metadata.update(
++            feature_recipe=model.feature_recipe,
++            feature_parameters=model.feature_parameters,
++            feature_parameters_sha256=_parameter_hash(model.feature_parameters),
++        )
+     _validate_boosting_metadata(metadata)
+     path.parent.mkdir(parents=True, exist_ok=True)
+     with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+@@ -1236,7 +1270,7 @@
+         model.booster = xgb.Booster(params={"device": "cpu", "nthread": 1})
+         model.booster.load_model(weights)
+         if (
+-            model.booster.num_features() != 192
++            model.booster.num_features() != len(model.feature_names)
+             or model.booster.num_boosted_rounds() != metadata["trained_rounds"]
+             or int(learner["learner_model_param"]["num_target"]) != 2
+         ):
+--- baseline/src/hft/submission/export.py
++++ current/src/hft/submission/export.py
+@@ -115,7 +115,7 @@
+                 raise ValueError("invalid tree child index")
+             feature = int(tree["split_indices"][node])
+             threshold = 0.0 if leaf else float(tree["split_conditions"][node])
+-            if not 0 <= feature < 192 or not math.isfinite(threshold):
++            if not 0 <= feature < len(model.feature_names) or not math.isfinite(threshold):
+                 raise ValueError("invalid tree split")
+             for name, value in dict(
+                 nodes_treeids=tree_id,
+@@ -150,8 +150,12 @@
+     )
+     graph = helper.make_graph(
+         [node],
+-        "XGBoostA192",
+-        [helper.make_tensor_value_info("features", TensorProto.FLOAT, ["N", 192])],
++        "XGBoost",
++        [
++            helper.make_tensor_value_info(
++                "features", TensorProto.FLOAT, ["N", len(model.feature_names)]
++            )
++        ],
+         [helper.make_tensor_value_info("prediction", TensorProto.FLOAT, ["N", 2])],
+     )
+     graph_model = helper.make_model(
+--- baseline/src/hft/submission/builder.py
++++ current/src/hft/submission/builder.py
+@@ -40,27 +40,44 @@
+         if isinstance(model, XGBoostModel):
+             import inspect
+ 
+-            from hft.models.boosting import A192FeatureState
++            from hft.models.boosting import (
++                A192FeatureState,
++                BoostingFeatureState,
++            )
+ 
+             code = code.replace(
+                 "A192FeatureState = None  # __BOOSTING_FEATURE_STATE__",
+                 inspect.getsource(A192FeatureState).rstrip(),
+             )
++            if model.feature_recipe != "a192-v1":
++                code = code.replace(
++                    "BoostingFeatureState = None  # __EXTENDED_BOOSTING_STATE__",
++                    inspect.getsource(BoostingFeatureState).rstrip(),
++                ).replace(
++                    "BOOSTING_SCHEMAS = {}  # __BOOSTING_SCHEMAS__",
++                    "BOOSTING_SCHEMAS = " + repr(BoostingFeatureState.SCHEMA_HASHES),
++                )
+         (root / "solution.py").write_text(code)
+         metadata = {
+             "input_size": model.input_size,
+             "feature_columns": model.feature_columns,
+         }
+         if isinstance(model, XGBoostModel):
+-            from hft.models.boosting import _schema_hash
++            from hft.models.boosting import _parameter_hash, _schema_hash
+ 
+             metadata.update(
+-                format_version=5,
++                format_version=5 if model.feature_recipe == "a192-v1" else 6,
+                 kind="boosting",
+                 engine="xgboost_onnx",
+                 feature_names=list(model.feature_names),
+                 feature_schema_sha256=_schema_hash(model.feature_names),
+             )
++            if model.feature_recipe != "a192-v1":
++                metadata.update(
++                    feature_recipe=model.feature_recipe,
++                    feature_parameters=model.feature_parameters,
++                    feature_parameters_sha256=_parameter_hash(model.feature_parameters),
++                )
+         elif isinstance(model, DeepLOBModel):
+             metadata.update(
+                 format_version=4,
+@@ -108,7 +125,9 @@
+             cwd=extracted,
+             capture_output=True,
+             text=True,
+-            timeout=60,
++            timeout=(
++                180 if isinstance(model, XGBoostModel) and model.feature_recipe != "a192-v1" else 60
++            ),
+         )
+         if result.returncode:
+             raise ValueError(f"isolated submission check failed: {result.stderr}")
+--- baseline/src/hft/submission/runtime.py
++++ current/src/hft/submission/runtime.py
+@@ -8,6 +8,8 @@
+ import onnxruntime as ort
+ 
+ A192FeatureState = None  # __BOOSTING_FEATURE_STATE__
++BoostingFeatureState = None  # __EXTENDED_BOOSTING_STATE__
++BOOSTING_SCHEMAS = {}  # __BOOSTING_SCHEMAS__
+ 
+ 
+ class PredictionModel:
+@@ -15,14 +17,20 @@
+         root = Path(__file__).resolve().parent
+         metadata = json.loads((root / "deployment.json").read_text(encoding="utf-8"))
+         version = metadata.get("format_version")
+-        if type(version) is not int or version not in (2, 3, 4, 5):
++        if type(version) is not int or version not in (2, 3, 4, 5, 6):
+             raise ValueError("unsupported deployment format")
+         self.input_size = metadata.get("input_size")
+         if type(self.input_size) is not int or self.input_size <= 0:
+             raise ValueError("invalid deployment input size")
+-        self.boosting = version == 5
++        self.boosting = version in (5, 6)
+         if self.boosting:
+             names = metadata.get("feature_names")
++            recipe = metadata.get("feature_recipe") if version == 6 else "a192-v1"
++            expected_hash = (
++                "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
++                if version == 5
++                else BOOSTING_SCHEMAS.get(recipe)
++            )
+             if (
+                 A192FeatureState is None
+                 or metadata.get("kind") != "boosting"
+@@ -30,13 +38,29 @@
+                 or self.input_size != 112
+                 or metadata.get("feature_columns") != A192FeatureState.canonical_columns()
+                 or not isinstance(names, list)
++                or expected_hash is None
+                 or hashlib.sha256(json.dumps(names, separators=(",", ":")).encode()).hexdigest()
+-                != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
+-                or metadata.get("feature_schema_sha256")
+-                != "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
++                != expected_hash
++                or metadata.get("feature_schema_sha256") != expected_hash
+             ):
+                 raise ValueError("invalid boosting deployment schema")
+-            self.feature_state = A192FeatureState(names)
++            if version == 5:
++                self.feature_state = A192FeatureState(names)
++            else:
++                if BoostingFeatureState is None:
++                    raise ValueError("missing feature implementation")
++                parameters = metadata.get("feature_parameters")
++                self.feature_state = BoostingFeatureState(recipe, names, parameters)
++                parameter_hash = hashlib.sha256(
++                    json.dumps(
++                        self.feature_state.parameters,
++                        sort_keys=True,
++                        separators=(",", ":"),
++                        allow_nan=False,
++                    ).encode()
++                ).hexdigest()
++                if parameter_hash != metadata.get("feature_parameters_sha256"):
++                    raise ValueError("invalid feature parameter hash")
+             self.state_specs = []
+         elif version == 2:
+             if any(
+@@ -97,7 +121,7 @@
+             set(inputs) != {"features", *[s["input"] for s in self.state_specs]}
+             or set(outputs) != {"prediction", *[s["output"] for s in self.state_specs]}
+             or inputs["features"].shape
+-            != (["N", 192] if self.boosting else [1, 1, self.input_size])
++            != (["N", len(names)] if self.boosting else [1, 1, self.input_size])
+             or inputs["features"].type != "tensor(float)"
+             or outputs["prediction"].shape != (["N", 2] if self.boosting else [1, 1, 2])
+             or outputs["prediction"].type != "tensor(float)"
+--- baseline/tests/test_boosting.py
++++ current/tests/test_boosting.py
+@@ -10,6 +10,474 @@
+ from omegaconf import OmegaConf
+ 
+ SCHEMA_HASH = "8b05e802a50e0db1148dddcd1e0d5d42a3e669250635278fcb301c87743d3d2c"
++
++
++def fixed_feature_parameters(recipe):
++    """Deterministic calibration independent of the feature implementation."""
++    if recipe == "micro4-b-v1":
++        return {
++            "means": np.zeros((4, 22)).tolist(),
++            "components": np.tile(np.eye(22, dtype=np.float32)[:4], (4, 1, 1)).tolist(),
++            "event_scale": np.full(112, 0.3).tolist(),
++        }
++    return {
++        "bocpd": {"median": [0.0] * 4, "scale": [0.2] * 4},
++        **{
++            key: {
++                "mean": np.zeros((4, 11)).tolist(),
++                "scale": np.ones((4, 11)).tolist(),
++                "components": np.tile(np.eye(11)[:count], (4, 1, 1)).tolist(),
++            }
++            for key, count in (("price_pca", 4), ("volume_pca", 3))
++        },
++    }
++
++
++@pytest.mark.parametrize("recipe,width", [("b252-v1", 252), ("micro4-b-v1", 732)])
++def test_versioned_features_match_pinned_reference(recipe, width):
++    # Arrange
++    import boosting_reference as reference
++
++    from hft.models import boosting
++
++    values = np.random.default_rng(870).normal(size=(1200, 112)).astype(np.float32)
++    params = fixed_feature_parameters(recipe)
++    names = boosting.boosting_feature_names(recipe)
++    if recipe == "b252-v1":
++        expected = reference.b252(values, schema(), params)
++    else:
++        state = reference.State(
++            [np.asarray(m, np.float32) for m in params["means"]],
++            [np.asarray(c, np.float32) for c in params["components"]],
++            np.asarray(params["event_scale"], np.float32),
++        )
++        expected = np.column_stack(
++            (
++                reference.f2(values),
++                reference.pca_features(values, state),
++                reference.event_features(values, state),
++            )
++        )
++
++    # Act
++    actual = boosting.BoostingFeatureState(recipe, names, params).transform(values)
++
++    # Assert
++    assert actual.shape == (1200, width)
++    assert len(set(names)) == width
++    np.testing.assert_allclose(actual, expected, atol=1e-6, rtol=1e-5)
++
++
++@pytest.mark.parametrize("recipe", ["b252-v1", "micro4-b-v1"])
++def test_versioned_features_causality_and_reset(recipe):
++    # Arrange
++    from hft.models import boosting
++
++    values = np.random.default_rng(85).normal(size=(600, 112)).astype(np.float32)
++    names, params = boosting.boosting_feature_names(recipe), fixed_feature_parameters(recipe)
++    state = boosting.BoostingFeatureState(recipe, names, params)
++    expected = state.transform(values)
++    changed = values.copy()
++    changed[280:] *= 10
++
++    # Act
++    state.reset()
++    first = state.transform(values[:280])
++    tail = state.transform(values[280:])
++    state.reset()
++    alternate = state.transform(changed)
++
++    # Assert
++    np.testing.assert_array_equal(np.vstack((first, tail)), expected)
++    np.testing.assert_array_equal(alternate[:280], expected[:280])
++
++
++@pytest.mark.parametrize("recipe", ["b252-v1", "micro4-b-v1"])
++def test_versioned_features_constant_and_window_boundaries(recipe):
++    # Arrange
++    from hft.models import boosting
++
++    names, params = boosting.boosting_feature_names(recipe), fixed_feature_parameters(recipe)
++    state = boosting.BoostingFeatureState(recipe, names, params)
++
++    # Act
++    actual = state.transform(np.ones((1200, 112), np.float32))
++
++    # Assert
++    assert np.isfinite(actual).all()
++    assert state.history.shape[0] <= 512
++
++
++def test_b252_detrend_preserves_archived_prefix_arithmetic():
++    # Arrange
++    import boosting_reference as reference
++
++    from hft.models.boosting import BoostingFeatureState, boosting_feature_names
++
++    raw = np.full((3000, 112), np.float32(0.12345))
++    expected = reference.transform_detrend(raw)
++    state = BoostingFeatureState(
++        "b252-v1", boosting_feature_names("b252-v1"), fixed_feature_parameters("b252-v1")
++    )
++
++    # Act
++    actual = state.transform(raw)[:, 208:212]
++
++    # Assert
++    np.testing.assert_allclose(actual, expected, atol=1e-6, rtol=1e-5)
++
++
++def test_b252_lead_rounds_candidates_before_selecting_lag():
++    # Arrange
++    import boosting_reference as reference
++
++    from hft.models.boosting import BoostingFeatureState, boosting_feature_names
++
++    t = np.arange(1200, dtype=np.float32)
++    raw = np.repeat((np.float32(0.12345) * t * t)[:, None], 112, axis=1)
++    expected = reference.transform_lead(raw)
++    state = BoostingFeatureState(
++        "b252-v1", boosting_feature_names("b252-v1"), fixed_feature_parameters("b252-v1")
++    )
++
++    # Act
++    actual = state.transform(raw)[:, 200:208]
++
++    # Assert
++    np.testing.assert_array_equal(actual[:, [1, 5]], expected[:, [1, 5]])
++    np.testing.assert_allclose(actual, expected, atol=1e-6, rtol=1e-5)
++
++
++@pytest.mark.parametrize("recipe", ["b252-v1", "micro4-b-v1"])
++def test_calibration_matches_pinned_reference(recipe):
++    # Arrange
++    from types import SimpleNamespace
++
++    import boosting_reference as ref
++
++    from hft.models import boosting
++
++    values = np.random.default_rng(22).normal(size=(2, 600, 112)).astype(np.float32)
++    source = [SimpleNamespace(features=v) for v in values]
++    steps = np.linspace(99, 599, 32, dtype=np.int64)
++
++    # Act
++    params = boosting.fit_boosting_features(
++        recipe, source, steps, {"max_train_batches": 2, "rows_per_batch": 32}
++    )
++
++    # Assert
++    if recipe == "micro4-b-v1":
++        expected = ref.fit_state([v[steps] for v in values]).serializable()
++        for key in expected:
++            np.testing.assert_allclose(params[key], expected[key], atol=1e-6)
++    else:
++        expected = ref.fit_bocpd(list(values), ref.B_PRICE_GROUPS)
++        np.testing.assert_allclose(params["bocpd"]["median"], expected.median)
++        np.testing.assert_allclose(params["bocpd"]["scale"], expected.scale)
++        for key, groups, count in (
++            ("price_pca", ref.B_PRICE_GROUPS, 4),
++            ("volume_pca", ref.B_VOLUME_GROUPS, 3),
++        ):
++            pca = ref._fit_group_pca([v[steps] for v in values], groups, count)
++            for field, value in pca.serializable().items():
++                np.testing.assert_allclose(params[key][field], value, atol=1e-6)
++
++
++def test_recipe_rejects_modified_frozen_base(monkeypatch):
++    # Arrange
++    from hft.models.boosting import boosting_feature_names
++
++    names = schema()
++    names[0], names[1] = names[1], names[0]
++    config = OmegaConf.create({"feature_names": names})
++    monkeypatch.setattr(OmegaConf, "load", lambda _: config)
++
++    # Act / Assert
++    with pytest.raises(ValueError, match="frozen"):
++        boosting_feature_names("b252-v1")
++
++
++@pytest.mark.parametrize("recipe", ["b252-v1", "micro4-b-v1"])
++def test_versioned_state_rejects_reordered_names(recipe):
++    # Arrange
++    from hft.models.boosting import BoostingFeatureState, boosting_feature_names
++
++    names = list(boosting_feature_names(recipe))
++    names[-1], names[-2] = names[-2], names[-1]
++
++    # Act / Assert
++    with pytest.raises(ValueError, match="schema"):
++        BoostingFeatureState(recipe, names, fixed_feature_parameters(recipe))
++
++
++@pytest.mark.parametrize("recipe", ["b252-v1", "micro4-b-v1"])
++def test_boosting_v2_v3_hydra_composition(recipe):
++    # Arrange
++    from hydra import compose, initialize_config_module
++    from hydra.utils import instantiate
++
++    version = "v2" if recipe == "b252-v1" else "v3"
++
++    # Act
++    with initialize_config_module(config_module="hft.configs", version_base=None):
++        cfg = compose(
++            config_name="workflow",
++            overrides=[
++                "~models/gru@model",
++                f"+models/boosting@model={version}",
++                "training=boosting",
++            ],
++        )
++        model = instantiate(cfg.model)
++
++    # Assert
++    assert model.feature_recipe == recipe
++    assert len(model.feature_names) == (252 if version == "v2" else 732)
++    if version == "v3":
++        assert model.tree_parameters["max_depth"] == 6
++        assert model.tree_parameters["subsample"] == 0.8
++
++
++@pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
++@pytest.mark.parametrize("recipe", ["b252-v1", "micro4-b-v1"])
++def test_new_boosting_artifact_roundtrip(write_sequences, tmp_path, recipe):
++    # Arrange
++    from hft.data import SequenceDataset
++    from hft.models import load_model
++    from hft.models.boosting import BoostingTrainingConfig, XGBoostModel
++
++    data = SequenceDataset(write_sequences(ids=(11,), change=varying_columns))
++    model = XGBoostModel(feature_recipe=recipe, max_depth=2, min_child_weight=1, gamma=0)
++    model.fit(data, training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=32))
++
++    # Act
++    model.save(tmp_path / "artifact")
++    loaded = load_model(tmp_path / "artifact")
++    probe = next(iter(data)).features[:600]
++    before = model.create_feature_state().transform(probe)
++    after = loaded.create_feature_state().transform(probe)
++
++    # Assert
++    assert loaded.feature_recipe == recipe
++    assert loaded.feature_parameters == model.feature_parameters
++    np.testing.assert_array_equal(before, after)
++    np.testing.assert_array_equal(
++        model.booster.inplace_predict(before), loaded.booster.inplace_predict(after)
++    )
++    a, b = loaded.create_predictor(), loaded.create_predictor()
++    a.predict_step(probe[0])
++    assert b.state.count == 0
++    metadata_path = tmp_path / "artifact/metadata.yaml"
++    original = OmegaConf.to_container(OmegaConf.load(metadata_path), resolve=True)
++    assert original["format_version"] == 6
++    for fault in ("hash", "shape", "nan", "negative_scale", "recipe"):
++        import copy
++
++        metadata = copy.deepcopy(original)
++        if fault == "hash":
++            metadata["feature_parameters_sha256"] = "bad"
++        elif fault == "recipe":
++            metadata["feature_recipe"] = "unknown"
++        else:
++            params = metadata["feature_parameters"]
++            if fault == "shape":
++                params["components" if recipe == "micro4-b-v1" else "bocpd"] = []
++            elif recipe == "micro4-b-v1":
++                params["event_scale"][0] = float("nan") if fault == "nan" else -1.0
++            else:
++                params["bocpd"]["scale"][0] = float("nan") if fault == "nan" else -1.0
++        OmegaConf.save(OmegaConf.create(metadata), metadata_path)
++        with pytest.raises(ValueError):
++            load_model(tmp_path / "artifact")
++    OmegaConf.save(OmegaConf.create(original), metadata_path)
++
++
++@pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
++@pytest.mark.parametrize("recipe,version", [("b252-v1", "v2"), ("micro4-b-v1", "v3")])
++def test_new_boosting_isolated_submission(write_sequences, tmp_path, recipe, version):
++    # Arrange
++    from hft.data import SequenceDataset
++    from hft.models.artifacts import register_model
++    from hft.models.boosting import BoostingTrainingConfig, XGBoostModel
++    from hft.submission.builder import build_submission
++
++    model = XGBoostModel(feature_recipe=recipe, max_depth=2, min_child_weight=1, gamma=0)
++    model.fit(
++        SequenceDataset(write_sequences(ids=(11,), change=varying_columns)),
++        training=BoostingTrainingConfig(device="cpu", rounds=2, rows_per_batch=32),
++    )
++    model.save(tmp_path / "artifact")
++
++    # Act
++    report = build_submission(tmp_path / "artifact", tmp_path / "model.zip", project_root=tmp_path)
++    register_model(
++        tmp_path / "registry",
++        tmp_path / "model.zip",
++        instance_id=f"boosting-{version}-test",
++        model_ref=f"models/boosting/{version}",
++        author="test",
++        evaluation=dict(
++            evaluation_id="local-001",
++            source="local",
++            score=0.1,
++            protocol="fixture",
++            dataset="fixture",
++            environment="CPU",
++        ),
++    )
++
++    # Assert
++    assert report["isolated_check"]
++    assert report["max_absolute_error"] < 1e-5
++    assert report["size_bytes"] < 20_000_000
++
++    # Deployment parameters must be checked by both registry and actual runtime.
++    import zipfile
++
++    with zipfile.ZipFile(tmp_path / "model.zip") as archive:
++        contents = {name: archive.read(name) for name in archive.namelist()}
++    metadata = json.loads(contents["deployment.json"])
++    metadata["feature_parameters_sha256"] = "invalid"
++    contents["deployment.json"] = json.dumps(metadata).encode()
++    with zipfile.ZipFile(tmp_path / "bad.zip", "w") as archive:
++        for name, content in contents.items():
++            archive.writestr(name, content)
++    with pytest.raises(ValueError):
++        register_model(
++            tmp_path / "registry",
++            tmp_path / "bad.zip",
++            instance_id="bad",
++            model_ref=f"models/boosting/{version}",
++            author="test",
++            evaluation=dict(
++                evaluation_id="local-001",
++                source="local",
++                score=0.1,
++                protocol="fixture",
++                dataset="fixture",
++                environment="CPU",
++            ),
++        )
++    runtime_root = tmp_path / "runtime"
++    runtime_root.mkdir()
++    for name, content in contents.items():
++        (runtime_root / name).write_bytes(content)
++    namespace = {"__file__": str(runtime_root / "solution.py")}
++    exec(compile(contents["solution.py"], "solution.py", "exec"), namespace)
++    with pytest.raises(ValueError, match="parameter hash"):
++        namespace["PredictionModel"]()
++
++
++@pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
++@pytest.mark.parametrize("recipe", ["b252-v1", "micro4-b-v1"])
++def test_new_versions_cuda_smoke(write_sequences, recipe):
++    # Arrange
++    import ctypes
++
++    from hft.data import SequenceDataset
++    from hft.models.boosting import BoostingTrainingConfig, XGBoostModel
++
++    try:
++        driver = ctypes.CDLL("libcuda.so.1")
++        if driver.cuInit(0) != 0:
++            pytest.skip("CUDA unavailable")
++    except OSError:
++        pytest.skip("CUDA unavailable")
++    data = SequenceDataset(write_sequences(ids=(11,), change=varying_columns))
++    model = XGBoostModel(feature_recipe=recipe, max_depth=2, min_child_weight=1, gamma=0)
++
++    # Act
++    model.fit(data, training=BoostingTrainingConfig(device="cuda", rounds=2, rows_per_batch=32))
++
++    # Assert
++    assert model.training_state["actual_device"].startswith("cuda")
++    assert "grow_gpu_hist" in model.booster.save_config()
++
++
++@pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
++@pytest.mark.parametrize("recipe", ["b252-v1", "micro4-b-v1"])
++def test_fit_calibration_lifecycle_and_total_time(write_sequences, recipe, monkeypatch):
++    # Arrange
++    import copy
++    import time
++
++    from hft.data import SequenceDataset
++    from hft.models import boosting
++
++    limit = 1 if recipe == "b252-v1" else 2
++    config = boosting.BoostingTrainingConfig(
++        device="cpu", rounds=1, rows_per_batch=16, max_train_batches=limit
++    )
++    model = boosting.XGBoostModel(
++        feature_recipe=recipe,
++        max_depth=1,
++        min_child_weight=1,
++        gamma=0,
++        feature_calibration=(
++            {"max_train_batches": 1, "rows_per_batch": 16} if recipe == "micro4-b-v1" else None
++        ),
++    )
++    train = SequenceDataset(
++        write_sequences("first.parquet", ids=(11, 22, 33), change=varying_columns)
++    )
++    selected = train.sample(limit, seed=42).sequence_ids
++    calibrated = selected[0]
++    valid = SequenceDataset(
++        write_sequences("valid-first.parquet", ids=(99,), change=varying_columns)
++    )
++    real_clock, real_fit = time.perf_counter, boosting.fit_boosting_features
++    clock_offset = [0.0]
++
++    def timed_calibration(*args, **kwargs):
++        result = real_fit(*args, **kwargs)
++        clock_offset[0] += 30.0
++        return result
++
++    monkeypatch.setattr(time, "perf_counter", lambda: real_clock() + clock_offset[0])
++    monkeypatch.setattr(boosting, "fit_boosting_features", timed_calibration)
++
++    # Act
++    model.fit(train, val_data=valid, training=config)
++    original = copy.deepcopy(model.feature_parameters)
++    initial_hash = boosting._parameter_hash(original)
++
++    # Assert
++    assert model.training_state["fit_seconds"] >= 30
++    assert model.history[0]["elapsed_seconds"] >= 30
++
++    # Arrange: change validation, excluded train and MICRO4 batches above calibration limit.
++    def changed_excluded(columns):
++        varying_columns(columns)
++        if columns["seq_ix"][0] != calibrated:
++            for name in model.feature_columns:
++                columns[name] = columns[name] + 10
++
++    def changed_all(columns):
++        varying_columns(columns)
++        for name in model.feature_columns:
++            columns[name] = columns[name] + 20
++
++    changed_train = SequenceDataset(
++        write_sequences("second.parquet", ids=(11, 22, 33), change=changed_excluded)
++    )
++    changed_valid = SequenceDataset(
++        write_sequences("valid-second.parquet", ids=(99,), change=changed_all)
++    )
++
++    # Act
++    model.fit(changed_train, val_data=changed_valid, training=config)
++    unchanged_hash = boosting._parameter_hash(model.feature_parameters)
++    predictor = model.create_predictor()
++    new_train = SequenceDataset(
++        write_sequences("third.parquet", ids=(11, 22, 33), change=changed_all)
++    )
++    model.fit(new_train, training=config)
++
++    # Assert
++    assert unchanged_hash == initial_hash
++    assert boosting._parameter_hash(model.feature_parameters) != initial_hash
++    assert predictor.state.parameters == original
+ 
+ 
+ def schema():
+@@ -494,7 +962,8 @@
+ 
+ 
+ @pytest.mark.skipif(sys.version_info < (3, 12), reason="Native XGBoost requires Python3.12")
+-def test_boosting_workflow_train_validate(write_sequences, tmp_path):
++@pytest.mark.parametrize("version", ["v1", "v2", "v3"])
++def test_boosting_workflow_train_validate(write_sequences, tmp_path, version):
+     # Arrange
+     from hft.configuration import compose_notebook_config
+     from hft.models import load_model
+@@ -509,7 +978,7 @@
+         overrides=[
+             "training=boosting",
+             "~models/gru@model",
+-            "+models/boosting@model=v1",
++            f"+models/boosting@model={version}",
+             "training.device=cpu",
+             "training.rounds=3",
+             "training.rows_per_batch=32",
+--- baseline/tests/boosting_reference.py
++++ current/tests/boosting_reference.py
+@@ -0,0 +1,610 @@
++"""Independent pinned research formulas for boosting regression tests.
++
++B252: commit 3265122701903e2733d9b67f3c995ac90cc499d5.
++MICRO4: commit 4ec03527f5ab36a04a3582a16d12a18ea6670021.
++Selected original definitions; no imports from the implementation under test.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass
++from math import lgamma, log, pi
++from typing import Any
++
++import numpy as np
++
++gammaln = np.vectorize(lgamma)
++EPS = np.float32(1e-6)
++FEATURE_COLUMNS = [
++    f"i{i}_{g}{j}"
++    for i in range(2)
++    for g, n in (("p", 22), ("v", 22), ("dp", 4), ("dv", 4))
++    for j in range(n)
++] + [f"a{i}" for i in range(8)]
++LAGS = (1, 4, 16, 64)
++EMA_SPANS = (4, 16, 64)
++
++
++def feature_groups() -> dict[str, np.ndarray]:
++    def indices(prefix: str) -> np.ndarray:
++        return np.asarray(
++            [i for i, name in enumerate(FEATURE_COLUMNS) if name.startswith(prefix)], dtype=np.int64
++        )
++
++    return {
++        "i0_p": indices("i0_p"),
++        "i1_p": indices("i1_p"),
++        "i0_v_bid": np.asarray([FEATURE_COLUMNS.index(f"i0_v{i}") for i in range(11)]),
++        "i0_v_ask": np.asarray([FEATURE_COLUMNS.index(f"i0_v{i}") for i in range(11, 22)]),
++        "i1_v_bid": np.asarray([FEATURE_COLUMNS.index(f"i1_v{i}") for i in range(11)]),
++        "i1_v_ask": np.asarray([FEATURE_COLUMNS.index(f"i1_v{i}") for i in range(11, 22)]),
++        "v": indices("i0_v").tolist() + indices("i1_v").tolist(),
++        "trade": indices("i0_dp").tolist()
++        + indices("i0_dv").tolist()
++        + indices("i1_dp").tolist()
++        + indices("i1_dv").tolist(),
++    }
++
++
++GROUPS = feature_groups()
++
++PRICE = np.concatenate((GROUPS["i0_p"], GROUPS["i1_p"]))
++
++VOLUME_TRADE = np.concatenate((GROUPS["v"], GROUPS["trade"]))
++
++PRICE_GROUPS = (GROUPS["i0_p"][:11], GROUPS["i0_p"][11:], GROUPS["i1_p"][:11], GROUPS["i1_p"][11:])
++
++VOLUME_GROUPS = (GROUPS["i0_v_bid"], GROUPS["i0_v_ask"], GROUPS["i1_v_bid"], GROUPS["i1_v_ask"])
++
++
++def causal_ema(x: np.ndarray, span: int) -> np.ndarray:
++    """EMA at t uses changes up to t, reset for every independent sequence."""
++    alpha = np.float32(2.0 / (span + 1.0))
++    d = delta(x, 1)
++    out = np.empty_like(d, dtype=np.float32)
++    state = np.zeros(d.shape[1], dtype=np.float32)
++    for row in range(len(d)):
++        state = alpha * d[row] + (1.0 - alpha) * state
++        out[row] = state
++    return out
++
++
++def feature_schema(feature_set: str) -> list[str]:
++    raw = list(FEATURE_COLUMNS)
++    if feature_set == "F0":
++        return raw
++    if feature_set == "F1":
++        return (
++            raw
++            + [f"p_z_{name}" for name in np.asarray(FEATURE_COLUMNS)[PRICE]]
++            + [f"p_resid_{name}" for name in np.asarray(FEATURE_COLUMNS)[PRICE]]
++        )
++    if feature_set in ("F2", "F2-PD", "F2-P", "F2-VT"):
++        price_names = np.asarray(FEATURE_COLUMNS)[PRICE]
++        vt_names = np.asarray(FEATURE_COLUMNS)[VOLUME_TRADE]
++        price_delta = [f"p_delta_{lag}_{name}" for lag in LAGS for name in price_names]
++        price_ema = [f"p_ema_{span}_{name}" for span in EMA_SPANS for name in price_names]
++        vt_delta = [f"vt_delta_{lag}_{name}" for lag in (4, 16) for name in vt_names]
++        vt_ema = [f"vt_ema_{span}_{name}" for span in (4, 16) for name in vt_names]
++        if feature_set == "F2-PD":
++            return raw + price_delta
++        if feature_set == "F2-P":
++            return raw + price_delta + price_ema
++        if feature_set == "F2-VT":
++            return raw + vt_delta + vt_ema
++        return raw + price_delta + price_ema + vt_delta + vt_ema
++    if feature_set == "F3":
++        names = [
++            f"volume_{side}_{stat}"
++            for side in ("i0_bid", "i0_ask", "i1_bid", "i1_ask")
++            for stat in ("mean", "std", "range", "q25", "q75", "update_share")
++        ]
++        names += [f"volume_delta_{name}" for name in names]
++        names += [
++            f"trade_{instrument}_{stat}"
++            for instrument in ("i0", "i1")
++            for stat in ("dp_mean", "dp_std", "dp_range", "dv_mean", "dv_std", "dv_range")
++        ]
++        names += [f"trade_delta_{name}" for name in names[48:]]
++        return raw + names
++    if feature_set == "F4":
++        names = [
++            f"price_change_z_{instrument}_{side}"
++            for instrument in ("i0", "i1")
++            for side in ("bid", "ask")
++        ]
++        return (
++            raw
++            + names
++            + [
++                f"cross_{kind}_{lag}_{side}"
++                for lag in LAGS
++                for side in ("bid", "ask")
++                for kind in ("difference", "product")
++            ]
++        )
++    raise ValueError(feature_set)
++
++
++GROUPS["v"] = np.asarray(GROUPS["v"])
++GROUPS["trade"] = np.asarray(GROUPS["trade"])
++
++
++def _price_aggregates(raw: np.ndarray) -> np.ndarray:
++    """Четыре P_g: медианы четырёх price-like групп, без будущих строк."""
++    return np.column_stack([np.median(raw[:, group], axis=1) for group in B_PRICE_GROUPS]).astype(
++        np.float32
++    )
++
++
++@dataclass
++class GroupPCAParams:
++    """Точная PCA-форма исторического GROUP_PCA_PRICE, обученная только на train."""
++
++    mean: tuple[np.ndarray, ...]
++    scale: tuple[np.ndarray, ...]
++    components: tuple[np.ndarray, ...]
++
++    def serializable(self) -> dict[str, Any]:
++        return {
++            "mean": [value.tolist() for value in self.mean],
++            "scale": [value.tolist() for value in self.scale],
++            "components": [value.tolist() for value in self.components],
++        }
++
++
++def _fit_group_pca(
++    rows: list[np.ndarray], groups: tuple[np.ndarray, ...], components_count: int
++) -> GroupPCAParams:
++    """Повторяет историческую group-PCA: train z-score и фиксированные старшие компоненты."""
++    selected = np.concatenate(rows, axis=0).astype(np.float32, copy=False)
++    means: list[np.ndarray] = []
++    scales: list[np.ndarray] = []
++    components: list[np.ndarray] = []
++    for group in groups:
++        values = selected[:, group].astype(np.float64, copy=False)
++        mean = values.mean(axis=0)
++        scale = np.sqrt(np.maximum(values.var(axis=0), 1e-6))
++        covariance = (
++            ((values - mean) / scale).T @ ((values - mean) / scale) / max(len(values) - 1, 1)
++        )
++        _, vectors = np.linalg.eigh(covariance)
++        means.append(mean.astype(np.float32))
++        scales.append(scale.astype(np.float32))
++        components.append(vectors[:, -components_count:].T[::-1].astype(np.float32))
++    return GroupPCAParams(tuple(means), tuple(scales), tuple(components))
++
++
++def _ema_current(value: np.ndarray, span: int) -> np.ndarray:
++    alpha = np.float32(2.0 / (span + 1.0))
++    state = np.zeros(value.shape[1], np.float32)
++    result = np.empty_like(value, np.float32)
++    for index, row in enumerate(value):
++        state = (1.0 - alpha) * state + alpha * row
++        result[index] = state
++    return result
++
++
++def _resid_schema() -> list[str]:
++    return [f"resid_g{group}_z{span}" for group in range(4) for span in (32, 256)]
++
++
++def transform_resid(raw: np.ndarray) -> np.ndarray:
++    """RESID: только нормированный high-pass residual; signed r не дублируется."""
++    price = _price_aggregates(raw)
++    values: list[np.ndarray] = []
++    for span in (32, 256):
++        residual = price - _ema_current(price, span)
++        energy = _ema_current(residual * residual, span)
++        values.append(residual / (np.sqrt(energy) + EPS))
++    return (
++        np.column_stack(values)
++        .reshape(len(raw), 2, 4)
++        .transpose(0, 2, 1)
++        .reshape(len(raw), 8)
++        .astype(np.float32, copy=False)
++    )
++
++
++def _lead_schema() -> list[str]:
++    return [
++        f"lead_pair{pair}_{name}"
++        for pair in range(2)
++        for name in ("best_signed_rho", "best_lag", "directional_abs_gap", "valid")
++    ]
++
++
++def _rolling_corr_lag(
++    source: np.ndarray, target: np.ndarray, lag: int, window: int = 256
++) -> np.ndarray:
++    """Corr(source[t-lag], target[t]) over trailing matched pairs, valid after W samples."""
++    n = len(source)
++    result = np.zeros(n, np.float32)
++    x, y = source[:-lag], target[lag:]
++    sums = [
++        np.concatenate(([0.0], np.cumsum(values, dtype=np.float64)))
++        for values in (x, y, x * x, y * y, x * y)
++    ]
++    index = np.arange(len(x))
++    left = np.maximum(0, index + 1 - window)
++    count = index + 1 - left
++    sx, sy, sxx, syy, sxy = (array[index + 1] - array[left] for array in sums)
++    covariance = sxy - sx * sy / count
++    vx = sxx - sx * sx / count
++    vy = syy - sy * sy / count
++    corr = covariance / np.sqrt(np.maximum(vx * vy, EPS))
++    corr[(count < window) | (vx <= EPS) | (vy <= EPS)] = 0.0
++    result[lag:] = corr.astype(np.float32)
++    return result
++
++
++def transform_lead(raw: np.ndarray) -> np.ndarray:
++    """LEAD: две соответствующие bid/ask пары i1→i0 и i0→i1, W=256."""
++    price = _price_aggregates(raw)
++    delta = np.diff(price, axis=0, prepend=price[:1])
++    n = len(raw)
++    output = np.zeros((n, 2, 4), np.float32)
++    lags = np.asarray((1, 2, 4, 8, 16), np.int32)
++    for pair, (left, right) in enumerate(((0, 2), (1, 3))):
++        forward = np.column_stack(
++            [_rolling_corr_lag(delta[:, right], delta[:, left], int(lag)) for lag in lags]
++        )
++        backward = np.column_stack(
++            [_rolling_corr_lag(delta[:, left], delta[:, right], int(lag)) for lag in lags]
++        )
++        f_idx = np.argmax(np.abs(forward), axis=1)
++        b_idx = np.argmax(np.abs(backward), axis=1)
++        f_best = forward[np.arange(n), f_idx]
++        b_best = backward[np.arange(n), b_idx]
++        output[:, pair] = np.column_stack(
++            (
++                f_best,
++                lags[f_idx],
++                np.abs(f_best) - np.abs(b_best),
++                (np.arange(n) >= 271).astype(np.float32),
++            )
++        )
++    return output.reshape(n, 8)
++
++
++def _detrend_schema() -> list[str]:
++    return [f"detrend_g{group}_f64_over_f512" for group in range(4)]
++
++
++def transform_detrend(raw: np.ndarray) -> np.ndarray:
++    """Causal rolling OLS residual RMS ratio, not a DFA exponent."""
++    values = _price_aggregates(raw).astype(np.float64)
++    n = len(values)
++    result = np.zeros((n, 4), np.float32)
++
++    def rms(window: int) -> np.ndarray:
++        out = np.zeros((n, 4), np.float64)
++        j = np.arange(window, dtype=np.float64)
++        sj = j.sum()
++        sj2 = (j * j).sum()
++        den = window * sj2 - sj * sj
++        k = np.arange(n, dtype=np.float64)[:, None]
++        sx = np.vstack((np.zeros((1, 4)), np.cumsum(values, axis=0)))
++        sx2 = np.vstack((np.zeros((1, 4)), np.cumsum(values * values, axis=0)))
++        skx = np.vstack((np.zeros((1, 4)), np.cumsum(k * values, axis=0)))
++        for t in range(window - 1, n):
++            lo = t - window + 1
++            a = sx[t + 1] - sx[lo]
++            b = sx2[t + 1] - sx2[lo]
++            c = skx[t + 1] - skx[lo] - lo * a
++            slope = (window * c - sj * a) / den
++            intercept = (a - slope * sj) / window
++            sse = (
++                b
++                - 2 * intercept * a
++                - 2 * slope * c
++                + window * intercept * intercept
++                + 2 * intercept * slope * sj
++                + slope * slope * sj2
++            )
++            out[t] = np.sqrt(np.maximum(sse / window, 0))
++        return out
++
++    f64, f512 = rms(64), rms(512)
++    valid = np.arange(n) >= 511
++    result[valid] = f64[valid] / (f512[valid] + EPS)
++    return result
++
++
++def price_aggregates(raw: np.ndarray, groups: tuple[np.ndarray, ...]) -> np.ndarray:
++    return np.column_stack([np.median(raw[:, g], axis=1) for g in groups]).astype(np.float64)
++
++
++@dataclass
++class BOCPDParams:
++    median: np.ndarray
++    scale: np.ndarray
++
++    def serializable(self) -> dict[str, Any]:
++        return {
++            "canonical_version": "canonical-v1",
++            "median": self.median.tolist(),
++            "scale": self.scale.tolist(),
++            "prior": {"mu": 0, "kappa": 1, "alpha": 2, "beta": 1},
++            "hazard": "1/128 r<128; forced r=128",
++        }
++
++
++def fit_bocpd(rows: list[np.ndarray], groups: tuple[np.ndarray, ...]) -> BOCPDParams:
++    d = np.concatenate([np.diff(price_aggregates(row, groups), axis=0) for row in rows])
++    med = np.median(d, axis=0)
++    q = np.quantile(d, [0.25, 0.75], axis=0)
++    mad = np.median(np.abs(d - med), axis=0)
++    fallback = np.array(
++        [
++            np.median(np.abs(d[:, g] - med[g])[np.abs(d[:, g] - med[g]) > 0])
++            if np.any(np.abs(d[:, g] - med[g]) > 0)
++            else 0.0
++            for g in range(4)
++        ]
++    )
++    return BOCPDParams(
++        med, np.maximum.reduce([((q[1] - q[0]) / 1.349), mad * 1.4826, fallback, np.full(4, EPS)])
++    )
++
++
++_BOCPD_RUN_LENGTHS = np.arange(129, dtype=np.float64)
++
++_BOCPD_K = _BOCPD_RUN_LENGTHS + 2.0
++
++_BOCPD_A = 2.0 + 0.5 * (_BOCPD_RUN_LENGTHS + 1.0)
++
++_BOCPD_DF = 2.0 * _BOCPD_A
++
++_BOCPD_SCALE_FACTOR = (_BOCPD_K + 1.0) / (_BOCPD_A * _BOCPD_K)
++
++_BOCPD_LOG_NORM = (
++    gammaln((_BOCPD_DF + 1.0) / 2.0)
++    - gammaln(_BOCPD_DF / 2.0)
++    - 0.5 * np.log(_BOCPD_DF * pi)
++    - 0.5 * np.log(_BOCPD_SCALE_FACTOR)
++)
++
++_BOCPD_POWER = (_BOCPD_DF + 1.0) / 2.0
++
++_BOCPD_LOG_HAZARD = np.r_[np.full(128, log(1 / 128)), 0.0]
++
++_BOCPD_LOG_GROWTH = log(127 / 128)
++
++_BOCPD_FRESH_DF = 4.0
++
++_BOCPD_FRESH_LOG_NORM = (
++    gammaln((_BOCPD_FRESH_DF + 1.0) / 2.0)
++    - gammaln(_BOCPD_FRESH_DF / 2.0)
++    - 0.5 * log(_BOCPD_FRESH_DF * pi)
++)
++
++_BOCPD_FRESH_POWER = (_BOCPD_FRESH_DF + 1.0) / 2.0
++
++
++def _logsumexp_rows(value: np.ndarray) -> np.ndarray:
++    maximum = np.max(value, axis=1)
++    return maximum + np.log(np.exp(value - maximum[:, None]).sum(axis=1))
++
++
++class BOCPDBatchState:
++    """Exact canonical-v1 posterior for an arbitrary number of scalar streams.
++
++    NumPy executes all run-length-state loops in compiled ufunc kernels.  The
++    only Python loop left in batch transforms is the causal time loop.
++    """
++
++    def __init__(self, streams: int):
++        self.streams = streams
++        self.initialized = False
++        self.lp = np.full((streams, 129), -np.inf, dtype=np.float64)
++        self.mu = np.zeros((streams, 129), dtype=np.float64)
++        self.beta = np.ones((streams, 129), dtype=np.float64)
++
++    def step(self, z: np.ndarray) -> np.ndarray:
++        z = np.asarray(z, dtype=np.float64).reshape(self.streams)
++        if not self.initialized:
++            self.lp[:, 0] = 0.0
++            self.mu[:, 0] = z / 2.0
++            self.beta[:, 0] = 1.0 + 0.25 * z * z
++            self.initialized = True
++            result = np.zeros((self.streams, 3), dtype=np.float64)
++            result[:, 0] = 1.0
++            return result
++
++        delta = z[:, None] - self.mu[:, :128]
++        beta = self.beta[:, :128]
++        ell = (
++            _BOCPD_LOG_NORM[:128]
++            - 0.5 * np.log(beta)
++            - _BOCPD_POWER[:128]
++            * np.log1p(delta * delta / (beta * _BOCPD_SCALE_FACTOR[:128] * _BOCPD_DF[:128]))
++        )
++        fresh = _BOCPD_FRESH_LOG_NORM - _BOCPD_FRESH_POWER * np.log1p(z * z / _BOCPD_FRESH_DF)
++        lw = np.full_like(self.lp, -np.inf)
++        lw[:, 0] = fresh + _logsumexp_rows(self.lp + _BOCPD_LOG_HAZARD)
++        lw[:, 1:] = self.lp[:, :128] + _BOCPD_LOG_GROWTH + ell
++        self.lp = lw - _logsumexp_rows(lw)[:, None]
++
++        old_k = _BOCPD_K[:128]
++        new_k = old_k + 1.0
++        next_mu = np.empty_like(self.mu)
++        next_beta = np.empty_like(self.beta)
++        next_mu[:, 0] = z / 2.0
++        next_beta[:, 0] = 1.0 + 0.25 * z * z
++        next_mu[:, 1:] = (old_k * self.mu[:, :128] + z[:, None]) / new_k
++        next_beta[:, 1:] = beta + 0.5 * (old_k / new_k) * delta * delta
++        self.mu = next_mu
++        self.beta = next_beta
++
++        probability = np.exp(self.lp)
++        entropy_terms = np.zeros_like(probability)
++        np.multiply(probability, self.lp, out=entropy_terms, where=probability > 0)
++        return np.column_stack(
++            (
++                probability[:, :5].sum(axis=1),
++                probability @ _BOCPD_RUN_LENGTHS,
++                -entropy_terms.sum(axis=1),
++            )
++        )
++
++
++A_PRICE = PRICE.copy()
++A_VT = VOLUME_TRADE.copy()
++B_PRICE_GROUPS = PRICE_GROUPS
++B_VOLUME_GROUPS = VOLUME_GROUPS
++
++PRICE = np.r_[np.arange(0, 22), np.arange(52, 74)]
++
++OTHER = np.setdiff1d(np.arange(112), PRICE)
++
++GROUPS = (np.arange(0, 22), np.arange(22, 44), np.arange(52, 74), np.arange(74, 96))
++
++
++def delta(x: np.ndarray, lag: int) -> np.ndarray:
++    result = np.zeros_like(x, dtype=np.float32)
++    result[lag:] = x[lag:] - x[:-lag]
++    return result
++
++
++def ema_delta(x: np.ndarray, span: int) -> np.ndarray:
++    alpha = np.float32(2 / (span + 1))
++    result = np.empty_like(x, dtype=np.float32)
++    state = np.zeros(x.shape[1], dtype=np.float32)
++    for row_ix, row in enumerate(delta(x, 1)):
++        state = alpha * row + (1 - alpha) * state
++        result[row_ix] = state
++    return result
++
++
++def f2(raw: np.ndarray) -> np.ndarray:
++    price, other = raw[:, PRICE], raw[:, OTHER]
++    return np.column_stack(
++        (
++            raw,
++            *(delta(price, lag) for lag in (1, 4, 16, 64)),
++            *(ema_delta(price, span) for span in (4, 16, 64)),
++            *(delta(other, lag) for lag in (4, 16)),
++            *(ema_delta(other, span) for span in (4, 16)),
++        )
++    ).astype(np.float32)
++
++
++@dataclass
++class State:
++    means: list[np.ndarray]
++    components: list[np.ndarray]
++    event_scale: np.ndarray
++
++    def serializable(self) -> dict[str, object]:
++        return {
++            "means": [x.tolist() for x in self.means],
++            "components": [x.tolist() for x in self.components],
++            "event_scale": self.event_scale.tolist(),
++        }
++
++
++def fit_state(rows: list[np.ndarray]) -> State:
++    sample = np.concatenate(rows)
++    means, components = [], []
++    for group in GROUPS:
++        values = sample[:, group].astype(np.float64)
++        mean = values.mean(0)
++        _, _, right = np.linalg.svd(values - mean, full_matrices=False)
++        means.append(mean.astype(np.float32))
++        components.append(right[:4].astype(np.float32))
++    changes = np.abs(np.diff(sample, axis=0))
++    scale = np.maximum(np.quantile(changes, 0.90, axis=0), 1e-6).astype(np.float32)
++    return State(means, components, scale)
++
++
++def pca_features(raw: np.ndarray, state: State) -> np.ndarray:
++    return np.column_stack(
++        [
++            (raw[:, group] - mean) @ component.T
++            for group, mean, component in zip(GROUPS, state.means, state.components)
++        ]
++    ).astype(np.float32)
++
++
++def event_features(raw: np.ndarray, state: State) -> np.ndarray:
++    absolute_delta = np.abs(delta(raw, 1))
++    changed = absolute_delta > state.event_scale
++    groups = []
++    for group in GROUPS:
++        event = changed[:, group].mean(1)
++        magnitude = absolute_delta[:, group].mean(1)
++        signed = delta(raw[:, group], 1).mean(1)
++        age = np.zeros(len(raw), dtype=np.float32)
++        run = np.zeros(len(raw), dtype=np.float32)
++        count = np.zeros(len(raw), dtype=np.float32)
++        decayed_count = 0.0
++        for row_ix, hit in enumerate(event > 0.25):
++            age[row_ix] = 0 if hit else (age[row_ix - 1] + 1 if row_ix else 0)
++            run[row_ix] = run[row_ix - 1] + 1 if hit and row_ix else float(hit)
++            decayed_count = 0.95 * decayed_count + float(hit)
++            count[row_ix] = decayed_count
++        groups.append(
++            np.column_stack(
++                (age, run, count, magnitude, signed, ema_delta(signed[:, None], 32)[:, 0])
++            )
++        )
++    return np.column_stack(groups).astype(np.float32)
++
++
++def a192(raw, names):
++    # Archived F2-660 source formula, selecting by its ordered schema.
++    columns = (
++        FEATURE_COLUMNS
++        + [f"p_delta_{h}_{FEATURE_COLUMNS[j]}" for h in (1, 4, 16, 64) for j in A_PRICE]
++        + [f"p_ema_{h}_{FEATURE_COLUMNS[j]}" for h in (4, 16, 64) for j in A_PRICE]
++        + [f"vt_delta_{h}_{FEATURE_COLUMNS[j]}" for h in (4, 16) for j in A_VT]
++        + [f"vt_ema_{h}_{FEATURE_COLUMNS[j]}" for h in (4, 16) for j in A_VT]
++    )
++    matrix = np.column_stack(
++        (
++            raw,
++            *(delta(raw[:, A_PRICE], h) for h in (1, 4, 16, 64)),
++            *(causal_ema(raw[:, A_PRICE], h) for h in (4, 16, 64)),
++            *(delta(raw[:, A_VT], h) for h in (4, 16)),
++            *(causal_ema(raw[:, A_VT], h) for h in (4, 16)),
++        )
++    )
++    return matrix[:, [columns.index(name) for name in names]]
++
++
++def b252(raw, names, params):
++    levels = price_aggregates(raw, B_PRICE_GROUPS)
++    changes = np.vstack((np.zeros((1, 4)), np.diff(levels, axis=0)))
++    posterior = BOCPDBatchState(4)
++    b = np.asarray(
++        [
++            posterior.step(
++                (row - np.asarray(params["bocpd"]["median"])) / np.asarray(params["bocpd"]["scale"])
++            ).reshape(12)
++            for row in changes
++        ],
++        np.float32,
++    )
++    pca = []
++    for key, groups in (("volume_pca", B_VOLUME_GROUPS), ("price_pca", B_PRICE_GROUPS)):
++        p = params[key]
++        pca.append(
++            np.column_stack(
++                [
++                    ((raw[:, g] - np.asarray(m, np.float32)) / np.asarray(s, np.float32))
++                    @ np.asarray(c, np.float32).T
++                    for g, m, s, c in zip(groups, p["mean"], p["scale"], p["components"])
++                ]
++            )
++        )
++    return np.column_stack(
++        (
++            a192(raw, names),
++            transform_resid(raw),
++            transform_lead(raw),
++            transform_detrend(raw),
++            b,
++            *pca,
++        )
++    ).astype(np.float32)
+--- baseline/src/hft/configs/models/boosting/v2.yaml
++++ current/src/hft/configs/models/boosting/v2.yaml
+@@ -0,0 +1,5 @@
++defaults:
++  - /models/boosting/base@_here_
++  - _self_
++
++feature_recipe: b252-v1
+--- baseline/src/hft/configs/models/boosting/v3.yaml
++++ current/src/hft/configs/models/boosting/v3.yaml
+@@ -0,0 +1,15 @@
++defaults:
++  - /models/boosting/base@_here_
++  - _self_
++
++feature_recipe: micro4-b-v1
++feature_calibration:
++  max_train_batches: 64
++  rows_per_batch: 256
++max_depth: 6
++min_child_weight: 1.0
++subsample: 0.8
++colsample_bytree: 0.8
++reg_lambda: 1.0
++reg_alpha: 0.0
++gamma: 0.0
+--- baseline/docs/model_workflows.md
++++ current/docs/model_workflows.md
+@@ -709,13 +709,35 @@
+ Полный скрытый тест и целевая Linux-среда проверяются отдельно.
+ Для экспорта используется TorchScript-экспортёр PyTorch.
+ 
+-## Семейство бустингов XGBoost A-192
++## Семейство бустингов XGBoost
+ 
+ `models/boosting/v1` выбирает одну нативную XGBoost-модель с совместным
+ предсказанием `t0` и `t1`. Внешний вход — канонические 112 колонок, внутренний —
+ фиксированные 192 признака: 98 исходных, 31 price EMA, 51 volume/trade EMA и
+ 12 лаговых разностей. История обновляется на каждом событии и сбрасывается
+ между батчами; терминология — в [Termins.md](../Termins.md).
++
++Версия выбирает подготовку признаков перед общим XGBoost:
++
++| Конфиг | Рецепт | Внутренние признаки |
++|---|---|---:|
++| `models/boosting/v1` | A-192 | 192 |
++| `models/boosting/v2` | B-252: A-192, RESID, LEAD, DETREND, BOCPD, групповые PCA | 252 |
++| `models/boosting/v3` | MICRO4 B: собственный F2, групповые PCA, события | 732 |
++
++Для v2 BOCPD калибруется по соседним изменениям полных выбранных train-батчей,
++а PCA — по выбранным обучающим строкам. Для v3 параметры PCA и пороги событий
++рассчитываются на первых выбранных train-батчах: по умолчанию
++`model.feature_calibration.max_train_batches=64` и
++`model.feature_calibration.rows_per_batch=256`. Порог событий повторяет
++исходный MICRO4: q90 разностей конкатенации выбранных строк. На validation
++и в submission используются сохранённые параметры. При fresh fit они
++рассчитываются заново на выбранном train.
++
++v2 наследует параметры деревьев v1. v3 задаёт depth 6 и доли строк/признаков
++0.8. Число раундов и learning rate выбираются отдельно через training;
++для исходного режима MICRO4 задайте `training.rounds=256`
++и `training.learning_rate=0.05`. Все три версии обучаются с обычным MSE.
+ 
+ Нативные обучение, загрузка и операции реестра с XGBoost требуют Python 3.12.
+ Python 3.11 остаётся поддерживаемым для прежних моделей и автономного ONNX ZIP.
+@@ -728,6 +750,10 @@
+   data.valid_mask=data/valid_mask.parquet \
+   outputs.artifact=artifacts/boosting-v1 outputs.checkpoints=outputs/boosting-v1-checkpoints
+ ```
++
++Для B-252 замените `+models/boosting@model=v1` на
++`+models/boosting@model=v2`, для MICRO4 B — на `+models/boosting@model=v3`.
++Укажите отдельные пути артефактов, checkpoint и отчёта для каждого запуска.
+ 
+ По умолчанию обучение выбирает 512 train-батчей с seed 42 и по 1024
+ равномерных post-warmup строки на батч. Признаки рассчитываются по полному
+@@ -757,6 +783,10 @@
+ в `round-XXXXXX/`. Первая версия поддерживает fresh fit; попытка fit загруженной
+ модели явно отклоняется. Для нового обучения создайте новый экземпляр модели.
+ 
++v2/v3 сохраняют также рецепт, параметры калибровки и их хеш. Старые артефакты
++и ZIP v1 загружаются прежним путём. Весам разных рецептов соответствуют разные
++внутренние схемы, поэтому версия выбирается до обучения.
++
+ Оценка и сборка submission используют прежние команды:
+ 
+ ```sh
+--- baseline/CHANGELOG.md
++++ current/CHANGELOG.md
+@@ -1,4 +1,24 @@
+ # История изменений
++
++## 2026-11-06 — XGBoost v2 и v3
++
++- Добавлены рецепты B-252 (`models/boosting/v2`) и MICRO4 B
++  (`models/boosting/v3`) в существующее семейство XGBoost.
++- Причинные NumPy-генераторы сверяются с исходными исследовательскими
++  формулами; PCA, событийные пороги и калибровка BOCPD вычисляются на train.
++- Native/deployment format 6 сохраняет рецепт и параметры признаков.
++  Формат 5 для A-192 продолжает загружаться.
++- Общие обучение, оценка, реестр и автономный ONNX ZIP поддерживают
++  внутренние схемы 192/252/732 при внешних 112 полях.
++- Проверки: 469 passed / 43 skipped в основном окружении, 82 native-теста
++  в Python 3.12, включая CUDA и повторную калибровку; Ruff check/format.
++- На полном реальном батче признаки сверены с исходными формулами.
++  ZIP проверены в Python 3.11 / ORT 1.23.2 на 40 000 реальных событий
++  со сбросом между батчами; max abs prediction error 1.49e-8.
++- Проверочный запуск на 64 строках / 3 раундах: v2 — около 1324 событий/с
++  и 78.1 MiB peak RSS, v3 — около 4997 событий/с и 77.3 MiB.
++  Это локальные замеры при параллельных тестах, не оценка hidden-test времени
++  или качества обученных моделей. Отчёт: `outputs/boosting-v2-v3-integration-20261106-final/result.json`.
+ 
+ ## 2026-11-06 — DeepLOB v6
+ 

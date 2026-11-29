@@ -1,0 +1,7 @@
+/home/andrey/Documents/wunder-connectome/src/hft/models/deeplob.py:183: TracerWarning: Converting a tensor to a Python boolean might cause the trace to be incorrect. We can't record the data flow of Python values, so this value will be treated as a constant in the future. This means that the trace might not generalize to other inputs!
+  if features.shape[1] > 1:
+/home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset11.py:955: UserWarning: Exporting aten::index operator of advanced indexing in opset 17 is achieved by combination of multiple ONNX operators, including Reshape, Transpose, Concat, and Gather. If indices include negative values, the exported graph will produce incorrect results.
+  return opset9.index(g, self, index)
+/home/andrey/.cache/connectome-v4-cuda/lib/python3.11/site-packages/torch/onnx/_internal/torchscript_exporter/symbolic_opset9.py:4496: UserWarning: Exporting a model to ONNX with a batch_size other than 1, with a variable length with LSTM can cause an error when running the ONNX model with a different batch size. Make sure to save the model with a batch size of 1, or define the initial states (h0/c0) as inputs of the model. 
+  return _generic_rnn(
+EXPORT VERIFIED {'v4': {'sha256': 'd1517746c1388816653fc73dd5cf087f732eec5adbb6c41d79c8923489a87072', 'identical': True}, 'v5': {'sha256': '0db27b362d2647bee5fb50b795edd335604461a391aeee816c3c87ebe7256ad4', 'identical': True}}

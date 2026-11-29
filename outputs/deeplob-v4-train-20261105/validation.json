@@ -1,0 +1,21 @@
+{
+  "t0": 0.32775031678495514,
+  "t1": 0.40623987363847125,
+  "weighted_pearson": 0.3669950952117132,
+  "blocks": 8,
+  "blocks_with_scored_rows": 8,
+  "selected_rows": 14104,
+  "effective_scored_rows": 14104,
+  "metric_clip": [
+    -2.0,
+    2.0
+  ],
+  "metric_specification": "global_wp",
+  "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+  "split": "valid",
+  "scoring_policy": "official",
+  "max_sequences": null,
+  "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-train-20261105/artifact",
+  "elapsed_seconds": 12.224407355002768,
+  "rows_seen": 160000
+}

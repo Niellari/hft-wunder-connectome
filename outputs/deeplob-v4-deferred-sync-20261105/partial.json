@@ -1,0 +1,176 @@
+{
+  "seconds": {
+    "original": [
+      10.474454732997401,
+      10.377044958004262,
+      10.773200358002214
+    ],
+    "deferred_stats": [
+      10.423718635000114,
+      10.393182434985647,
+      10.513704855999094
+    ],
+    "deferred_predictions": [
+      10.343649819005805,
+      10.320219468994765,
+      10.603103613997519
+    ],
+    "deferred_both": [
+      10.296110892995785,
+      10.319205893996696,
+      10.583176678010204
+    ]
+  },
+  "per_group": [
+    {
+      "repeat": 0,
+      "group": 0,
+      "seconds": {
+        "original": 2.1664924349970534,
+        "deferred_stats": 2.100702386997,
+        "deferred_predictions": 2.084877736000635,
+        "deferred_both": 2.052654929997516
+      }
+    },
+    {
+      "repeat": 0,
+      "group": 1,
+      "seconds": {
+        "deferred_stats": 2.0860347900015768,
+        "deferred_predictions": 2.073485023996909,
+        "deferred_both": 2.045950397994602,
+        "original": 2.0513208049960667
+      }
+    },
+    {
+      "repeat": 0,
+      "group": 2,
+      "seconds": {
+        "deferred_predictions": 2.038940516002185,
+        "deferred_both": 2.033644508999714,
+        "original": 2.0573662919996423,
+        "deferred_stats": 2.0476730709997355
+      }
+    },
+    {
+      "repeat": 0,
+      "group": 3,
+      "seconds": {
+        "deferred_both": 2.0796305910043884,
+        "original": 2.1029458539996995,
+        "deferred_stats": 2.0959011259983527,
+        "deferred_predictions": 2.0811330910000834
+      }
+    },
+    {
+      "repeat": 0,
+      "group": 4,
+      "seconds": {
+        "original": 2.0963293470049393,
+        "deferred_stats": 2.093407261003449,
+        "deferred_predictions": 2.0652134520059917,
+        "deferred_both": 2.084230464999564
+      }
+    },
+    {
+      "repeat": 1,
+      "group": 0,
+      "seconds": {
+        "deferred_stats": 2.1553116099967156,
+        "deferred_predictions": 2.1198107919990434,
+        "deferred_both": 2.1380507219946594,
+        "original": 2.1244495390055818
+      }
+    },
+    {
+      "repeat": 1,
+      "group": 1,
+      "seconds": {
+        "deferred_predictions": 2.045003215993347,
+        "deferred_both": 2.0399765129986918,
+        "original": 2.063063689995033,
+        "deferred_stats": 2.060954304994084
+      }
+    },
+    {
+      "repeat": 1,
+      "group": 2,
+      "seconds": {
+        "deferred_both": 2.052257205999922,
+        "original": 2.0641710620038793,
+        "deferred_stats": 2.058634474997234,
+        "deferred_predictions": 2.04183930799627
+      }
+    },
+    {
+      "repeat": 1,
+      "group": 3,
+      "seconds": {
+        "original": 2.0630113719962537,
+        "deferred_stats": 2.0608251730009215,
+        "deferred_predictions": 2.061705279003945,
+        "deferred_both": 2.047488265001448
+      }
+    },
+    {
+      "repeat": 1,
+      "group": 4,
+      "seconds": {
+        "deferred_stats": 2.057456871996692,
+        "deferred_predictions": 2.051860874002159,
+        "deferred_both": 2.0414331880019745,
+        "original": 2.0623492950035143
+      }
+    },
+    {
+      "repeat": 2,
+      "group": 0,
+      "seconds": {
+        "deferred_predictions": 2.046487753999827,
+        "deferred_both": 2.0430057999983546,
+        "original": 2.096422681999684,
+        "deferred_stats": 2.094464027999493
+      }
+    },
+    {
+      "repeat": 2,
+      "group": 1,
+      "seconds": {
+        "deferred_both": 2.070985329002724,
+        "original": 2.0783662449975964,
+        "deferred_stats": 2.123724363002111,
+        "deferred_predictions": 2.0632787619979354
+      }
+    },
+    {
+      "repeat": 2,
+      "group": 2,
+      "seconds": {
+        "original": 2.0715477210032986,
+        "deferred_stats": 2.0571387669988326,
+        "deferred_predictions": 2.049374842994439,
+        "deferred_both": 2.0463309090046096
+      }
+    },
+    {
+      "repeat": 2,
+      "group": 3,
+      "seconds": {
+        "deferred_stats": 2.068811682998785,
+        "deferred_predictions": 2.1912207920031506,
+        "deferred_both": 2.1429057830027887,
+        "original": 2.2607074240004295
+      }
+    },
+    {
+      "repeat": 2,
+      "group": 4,
+      "seconds": {
+        "deferred_predictions": 2.2527414630021667,
+        "deferred_both": 2.2799488570017274,
+        "original": 2.2661562860012054,
+        "deferred_stats": 2.169566014999873
+      }
+    }
+  ]
+}

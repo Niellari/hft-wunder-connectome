@@ -1,0 +1,13 @@
+{
+  "variant": "mixed_50",
+  "initial_weights_sha256": "60515af62ec0a28e72477fc51ac68a573cb310a78391beec8c7d00e781c8fabf",
+  "train_batches": 10607,
+  "optimizer_steps": 26228,
+  "weighted_steps": 0,
+  "train_seconds": 406.8280840369989,
+  "train_batches_per_second": 26.072438005620448,
+  "group_seconds_median": 0.7324080780017539,
+  "peak_cuda_allocated_mib": 185.20654296875,
+  "clipped_update_fraction": 0.9183696812566723,
+  "gradient_norm_max": 18.562751554658362
+}

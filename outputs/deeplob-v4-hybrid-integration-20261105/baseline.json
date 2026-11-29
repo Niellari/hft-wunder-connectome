@@ -1,0 +1,12 @@
+{
+  "onnx_sha256": {
+    "v4": "d1517746c1388816653fc73dd5cf087f732eec5adbb6c41d79c8923489a87072",
+    "v5": "0db27b362d2647bee5fb50b795edd335604461a391aeee816c3c87ebe7256ad4"
+  },
+  "torch": "2.14.1+cu126",
+  "artifact_sha256": {
+    "old-v4": "2f9eb8531c30e344485bfa52207aa8de50ab094ee16c340238bd05252f33e9a6",
+    "old-v5": "4a3d7a072838cfeba17ba82c6b05a8ff49e12024caaa26b3cd8c02324866de83",
+    "old-checkpoint": "026fcd847b1afa7c30a420be381b0270cce953ebf91daca23fef9e366cc331bc"
+  }
+}

@@ -1,0 +1,19 @@
+ M CHANGELOG.md
+ M README.md
+ M docs/model_workflows.md
+ M model_registry/index.html
+ M src/hft/configs/models/deeplob/base.yaml
+ M src/hft/models/deeplob.py
+ M src/hft/models/training.py
+ M src/hft/scripts/workflows.py
+ M tests/test_training.py
+?? docs/superpowers/plans/2026-11-05-configurable-training-loss.md
+?? docs/superpowers/plans/2026-11-05-deeplob-feature-compile.md
+?? docs/superpowers/plans/2026-11-05-deferred-reporting.md
+?? docs/superpowers/plans/2026-11-05-grouped-validation.md
+?? docs/superpowers/specs/2026-11-05-configurable-training-loss-design.md
+?? docs/superpowers/specs/2026-11-05-deeplob-feature-compile-design.md
+?? docs/superpowers/specs/2026-11-05-deferred-reporting-design.md
+?? docs/superpowers/specs/2026-11-05-grouped-validation-design.md
+?? model_registry/models/deeplob-v4-full-e1-cuda-20261105/
+?? tests/test_deeplob_compile.py

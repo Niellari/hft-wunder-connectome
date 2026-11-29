@@ -1,0 +1,6 @@
+interface:
+  display_name: "Результат модели в дашборд"
+  short_description: "Регистрация весов, score, времени и пиковой RAM"
+  default_prompt: "Используй $register-model-result, чтобы добавить результат модели в дашборд с её точными весами."
+policy:
+  allow_implicit_invocation: true

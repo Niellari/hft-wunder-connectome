@@ -1,0 +1,243 @@
+{
+  "manifest": {
+    "purpose": "Stateless spatial cache spike; fixed original v2 weights, no training",
+    "source_weights": "/home/andrey/.cache/connectome-deeplob-check/benchmark-75wwm1vs/v2/artifact/weights.pt",
+    "weights_sha256": "3d3566b0262696a11fe3e4a5cd4f7fecb7d026dcbed4b7c8bc0e7fef538e1bcf",
+    "weights_provenance": "Fixed v2 weights trained on one synthetic batch in previous smoke experiment",
+    "dataset": "/home/andrey/Documents/wunder-connectome/data/valid.parquet",
+    "seq_ids": [
+      256678,
+      751005,
+      1200028,
+      1892371,
+      1990332
+    ],
+    "input_shape": [
+      5,
+      20000,
+      112
+    ],
+    "variants": [
+      "baseline",
+      "split_control",
+      "spatial_cache",
+      "cache_i1",
+      "cache_i1_dispatch"
+    ],
+    "original_runtime_sha256": "fdd061284f8580e4efe946f9cb93c5c2b2c0d6ef91127fc7654f8193b2e6cbc4",
+    "cpu": "AMD Ryzen 5 5600H",
+    "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+    "torch": "2.14.1+cpu",
+    "onnxruntime": "1.31.0",
+    "unchanged_transitions": {
+      "i0": {
+        "count": 6022,
+        "total": 99995,
+        "fraction": 0.060223011150557525
+      },
+      "i1": {
+        "count": 29198,
+        "total": 99995,
+        "fraction": 0.2919945997299865
+      },
+      "aux": {
+        "count": 0,
+        "total": 99995,
+        "fraction": 0.0
+      },
+      "both_instruments": {
+        "count": 242,
+        "total": 99995,
+        "fraction": 0.0024201210060503025
+      }
+    },
+    "dispatch_byte_exact_i1_hits": 29198
+  },
+  "results": [
+    {
+      "variant": "split_control",
+      "baseline_us": 78.37560929001484,
+      "candidate_us": 82.03074120996462,
+      "time_increase_pct": 4.38735620384747,
+      "increase_range_pct": [
+        -0.7177624959199047,
+        7.88719683057566
+      ],
+      "rss_mib": 135.8828125,
+      "rss_delta_mib": 0.203125,
+      "explicit_numpy_cache_extra_bytes": 2028,
+      "max_absolute_error": 0.0
+    },
+    {
+      "variant": "spatial_cache",
+      "baseline_us": 74.90373637003358,
+      "candidate_us": 99.04916705003416,
+      "time_increase_pct": 33.020172301330696,
+      "increase_range_pct": [
+        30.456678144886062,
+        33.41928448843057
+      ],
+      "rss_mib": 137.359375,
+      "rss_delta_mib": 1.6796875,
+      "explicit_numpy_cache_extra_bytes": 2028,
+      "max_absolute_error": 2.2351741790771484e-08
+    },
+    {
+      "variant": "cache_i1",
+      "baseline_us": 73.38351120997686,
+      "candidate_us": 87.1146621099615,
+      "time_increase_pct": 18.610950987609122,
+      "increase_range_pct": [
+        16.827436663125894,
+        19.158858667940493
+      ],
+      "rss_mib": 136.66015625,
+      "rss_delta_mib": 0.98046875,
+      "explicit_numpy_cache_extra_bytes": 2028,
+      "max_absolute_error": 2.2351741790771484e-08
+    },
+    {
+      "variant": "cache_i1_dispatch",
+      "baseline_us": 73.39701401004277,
+      "candidate_us": 76.59943120997923,
+      "time_increase_pct": 5.11755863877843,
+      "increase_range_pct": [
+        3.701825343162546,
+        6.362404261920673
+      ],
+      "rss_mib": 137.00390625,
+      "rss_delta_mib": 1.32421875,
+      "explicit_numpy_cache_extra_bytes": 2028,
+      "max_absolute_error": 0.0
+    }
+  ],
+  "verification": {
+    "parity": {
+      "split_control": {
+        "passed": true,
+        "max_absolute_error": 0.0,
+        "all_nine_recurrent_states_compared_every_step": true,
+        "patterns": [
+          "all_zero",
+          "both_instruments_constant_aux_changes",
+          "i0_constant",
+          "i1_constant",
+          "all_random"
+        ]
+      },
+      "spatial_cache": {
+        "passed": true,
+        "max_absolute_error": 1.862645149230957e-08,
+        "all_nine_recurrent_states_compared_every_step": true,
+        "patterns": [
+          "all_zero",
+          "both_instruments_constant_aux_changes",
+          "i0_constant",
+          "i1_constant",
+          "all_random"
+        ]
+      },
+      "cache_i1": {
+        "passed": true,
+        "max_absolute_error": 2.2351741790771484e-08,
+        "all_nine_recurrent_states_compared_every_step": true,
+        "patterns": [
+          "all_zero",
+          "both_instruments_constant_aux_changes",
+          "i0_constant",
+          "i1_constant",
+          "all_random"
+        ]
+      },
+      "cache_i1_dispatch": {
+        "passed": true,
+        "max_absolute_error": 0.0,
+        "all_nine_recurrent_states_compared_every_step": true,
+        "patterns": [
+          "all_zero",
+          "both_instruments_constant_aux_changes",
+          "i0_constant",
+          "i1_constant",
+          "all_random"
+        ],
+        "cache_hit_session_calls": 765,
+        "full_session_calls": 515
+      }
+    },
+    "branch_execution_profiles": {
+      "repeated": {
+        "events": 128,
+        "operators": {
+          "Gather": 128,
+          "Split": 256,
+          "Reshape": 516,
+          "Gemm": 258,
+          "Conv": 1536,
+          "ReorderOutput": 896,
+          "Concat": 1280,
+          "ReorderInput": 896,
+          "Greater": 128,
+          "Unsqueeze": 256,
+          "Equal": 256,
+          "And": 256,
+          "Cast": 512,
+          "ReduceMin": 256,
+          "FusedConv": 6,
+          "If": 256,
+          "MaxPool": 128,
+          "Squeeze": 256,
+          "Transpose": 256,
+          "LSTM": 128,
+          "Slice": 896,
+          "Identity": 766
+        },
+        "profile_path": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v2-spatial-cache-20261102/profile_repeated_2026-11-02_03-51-20_245.json"
+      },
+      "random": {
+        "events": 128,
+        "operators": {
+          "Gather": 128,
+          "Split": 256,
+          "Reshape": 1024,
+          "Gemm": 512,
+          "Conv": 1536,
+          "ReorderOutput": 896,
+          "Concat": 1280,
+          "ReorderInput": 896,
+          "Greater": 128,
+          "Unsqueeze": 256,
+          "Equal": 256,
+          "And": 256,
+          "Cast": 512,
+          "ReduceMin": 256,
+          "FusedConv": 768,
+          "If": 256,
+          "MaxPool": 128,
+          "Squeeze": 256,
+          "Transpose": 256,
+          "LSTM": 128,
+          "Slice": 896,
+          "Identity": 512
+        },
+        "profile_path": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v2-spatial-cache-20261102/profile_random_2026-11-02_03-51-20_451.json"
+      }
+    },
+    "actual_convolution_skipping_confirmed": true
+  },
+  "original_rss_mib": 135.6796875,
+  "protocol": "Five full real validation batches, 100000 events per pass; five paired repeats per variant, alternating order, 1000-event warmup, one logical CPU, complete predict with DataPoint creation and output storage. Data loaded before timing.",
+  "conclusion": "All tested spatial-cache implementations are slower than original v2 on these five batches. No production changes.",
+  "limitations": [
+    "Fixed weights from prior synthetic training, not a market-trained checkpoint; this is an inference-equivalence/speed experiment.",
+    "Five batches on local AMD Ryzen 5 5600H; no full-test or EPYC-server verification.",
+    "RSS sampled once per variant in fresh process; sub-MiB differences are noisy.",
+    "Conditional ONNX caching requires splitting original grouped spatial convolutions; control quantifies this cost.",
+    "Static dispatcher retains two sessions; a byte-exact i1 key is committed only after a successful finite output/state check."
+  ],
+  "artifacts_sha256": {
+    "prepare.py": "a33c9a0aa5540b1283e4d190d4633f84b0e6e4f5cb8746b42c02d0048acf011f",
+    "prepare_dispatch.py": "e91327591a89c0f76c11e0ecbf4b80ab6c3cf76b3976eee8b17603a062933cad",
+    "verify.py": "c3cb7e637946c1dca966700b0d455ffbfef56471ea2f296cc6b8e0568ae8eefe",
+    "benchmark.py": "c41d8bb5417c694ff6fef1fecd206f8cc9df70bf7729f2218f4fb1ca44953d43"
+  }
+}

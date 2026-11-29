@@ -1,0 +1,8 @@
+{
+  "automation_id": "gru-v4",
+  "kind": "heartbeat",
+  "interval_minutes": 20,
+  "destination": "current chat",
+  "notification_policy": "only completion, error, or required user action",
+  "cleanup": "delete monitor after final result"
+}

@@ -1,0 +1,136 @@
+{
+  "manifest": {
+    "purpose": "Throwaway inference experiment, no training, no production integration",
+    "source_weights": "/home/andrey/.cache/connectome-deeplob-check/benchmark-75wwm1vs/v2/artifact/weights.pt",
+    "weights_sha256": "3d3566b0262696a11fe3e4a5cd4f7fecb7d026dcbed4b7c8bc0e7fef538e1bcf",
+    "weights_provenance": "Fixed v2 weights trained on one synthetic batch in previous smoke experiment",
+    "dataset": "/home/andrey/Documents/wunder-connectome/data/valid.parquet",
+    "seq_ids": [
+      256678,
+      751005,
+      1200028,
+      1892371,
+      1990332
+    ],
+    "input_shape": [
+      5,
+      20000,
+      112
+    ],
+    "variants": [
+      "baseline",
+      "reuse_masks",
+      "arena_8m",
+      "prepared_ort",
+      "cached_temporal",
+      "step_matmul"
+    ],
+    "original_runtime_sha256": "fdd061284f8580e4efe946f9cb93c5c2b2c0d6ef91127fc7654f8193b2e6cbc4",
+    "cpu": "AMD Ryzen 5 5600H",
+    "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+    "torch": "2.14.1+cpu",
+    "onnxruntime": "1.31.0"
+  },
+  "protocol": {
+    "events_per_pass": 100000,
+    "full_batches": 5,
+    "paired_repeats_per_variant": 5,
+    "total_pairs": 25,
+    "timing": "Complete callback plus DataPoint creation and output storage; data loaded before timing; 1000-event warmup; alternating order",
+    "affinity": "One logical CPU (0), ORT intra/inter op=1; OMP/BLAS/MKL=1",
+    "memory": "Fresh subprocess per variant; RSS after warmup and one complete pass, before parity assertions; includes 42.7 MiB feature data and Python/libraries. Single memory sample; small differences are noisy."
+  },
+  "original_process_rss_mib": 135.42578125,
+  "original_callback_numpy_buffer_bytes": 14280,
+  "results": [
+    {
+      "variant": "reuse_masks",
+      "baseline_us": 76.7113251700357,
+      "candidate_us": 78.17401526997855,
+      "paired_median_time_reduction_pct": -1.892904153002628,
+      "paired_time_reduction_range_pct": [
+        -3.2895470243508473,
+        -0.6343827697589122
+      ],
+      "process_rss_mib": 135.703125,
+      "process_rss_delta_mib": 0.27734375,
+      "session_warm_rss_increment_mib": 11.9140625,
+      "callback_numpy_buffer_bytes": 15546,
+      "max_absolute_error": 0.0
+    },
+    {
+      "variant": "arena_8m",
+      "baseline_us": 77.99556932004634,
+      "candidate_us": 77.90075018005155,
+      "paired_median_time_reduction_pct": 0.5247929376259508,
+      "paired_time_reduction_range_pct": [
+        -0.972072311884653,
+        6.650866302142477
+      ],
+      "process_rss_mib": 135.796875,
+      "process_rss_delta_mib": 0.37109375,
+      "session_warm_rss_increment_mib": 12.10546875,
+      "callback_numpy_buffer_bytes": 14280,
+      "max_absolute_error": 0.0
+    },
+    {
+      "variant": "prepared_ort",
+      "baseline_us": 78.18152981999447,
+      "candidate_us": 77.42437492997851,
+      "paired_median_time_reduction_pct": 0.6269262623066707,
+      "paired_time_reduction_range_pct": [
+        -2.193802252058674,
+        1.8847804633888465
+      ],
+      "process_rss_mib": 135.140625,
+      "process_rss_delta_mib": -0.28515625,
+      "session_warm_rss_increment_mib": 11.37109375,
+      "callback_numpy_buffer_bytes": 14280,
+      "max_absolute_error": 0.0
+    },
+    {
+      "variant": "cached_temporal",
+      "baseline_us": 74.11658000994066,
+      "candidate_us": 104.99796060998051,
+      "paired_median_time_reduction_pct": -40.196830049680024,
+      "paired_time_reduction_range_pct": [
+        -43.076164207581044,
+        -38.058852374668106
+      ],
+      "process_rss_mib": 137.80859375,
+      "process_rss_delta_mib": 2.3828125,
+      "session_warm_rss_increment_mib": 14.16796875,
+      "callback_numpy_buffer_bytes": 14280,
+      "max_absolute_error": 2.2351741790771484e-08
+    },
+    {
+      "variant": "step_matmul",
+      "baseline_us": 74.36533818996395,
+      "candidate_us": 115.66480861001764,
+      "paired_median_time_reduction_pct": -55.7608908128824,
+      "paired_time_reduction_range_pct": [
+        -59.412492775623434,
+        -52.92362148987786
+      ],
+      "process_rss_mib": 137.640625,
+      "process_rss_delta_mib": 2.21484375,
+      "session_warm_rss_increment_mib": 13.76953125,
+      "callback_numpy_buffer_bytes": 14280,
+      "max_absolute_error": 2.60770320892334e-08
+    }
+  ],
+  "conclusion": "No robust inference speed improvement. Keep original deployment4 for now.",
+  "limitations": [
+    "Real validation inputs, but fixed weights are from prior synthetic smoke training, not a market-trained checkpoint.",
+    "Only first five validation batches; no claim about full test or AMD EPYC server.",
+    "Prepared ORT model is hardware-specific to local machine.",
+    "Prepared ORT experiment tests offline graph preparation, not a newly implemented low-level weight-prepacking kernel.",
+    "Step-matmul experiment specializes the ONNX graph; it is not a complete custom C++ executor.",
+    "No changes to production code, public interfaces, model capacity, feature schema or precision."
+  ],
+  "artifacts_sha256": {
+    "prepare.py": "d30793495d2193a6e9425f2ec9ded28298a18e9bd4edcedb0d14276fdfc382a3",
+    "benchmark.py": "c41d8bb5417c694ff6fef1fecd206f8cc9df70bf7729f2218f4fb1ca44953d43",
+    "features.npy": "437ae3e1f0267b83e8a3564e638f10ffea840f025442f6613b16d9db9ae0daac"
+  }
+}

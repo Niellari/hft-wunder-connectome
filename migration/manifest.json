@@ -1,0 +1,240 @@
+{
+  "source_repository": "https://github.com/NIKITA420240/wunder-connectome",
+  "destination_repository": "https://github.com/Niellari/hft-wunder-connectome",
+  "local_source_head": "6968343a4e1f6471eef8a99e04c3454d1daa7549",
+  "original_commits": 194,
+  "branches": [
+    {
+      "original": "AK_research",
+      "destination": "source/AK_research",
+      "commit": "aeea2354630137405cc56d54fc283531247c94b7"
+    },
+    {
+      "original": "anabol",
+      "destination": "source/anabol",
+      "commit": "bedace4a61f9920e1a23bdac6af8cd43509278c5"
+    },
+    {
+      "original": "bogdanchik",
+      "destination": "source/bogdanchik",
+      "commit": "5e16b03b6b07c0a9f523515edb38b8d648d62061"
+    },
+    {
+      "original": "codex/artifact-audit",
+      "destination": "source/codex/artifact-audit",
+      "commit": "ec007fa232d4ae4655f85a18f5490d6d7c6603cc"
+    },
+    {
+      "original": "codex/boosting-optuna-search",
+      "destination": "source/codex/boosting-optuna-search",
+      "commit": "3265122701903e2733d9b67f3c995ac90cc499d5"
+    },
+    {
+      "original": "codex/weighted-mse-training",
+      "destination": "source/codex/weighted-mse-training",
+      "commit": "d36c1ea6503e62b23b0ea32567a804b29a5295de"
+    },
+    {
+      "original": "docs/a192-feature-ab36-results-20261103",
+      "destination": "source/docs/a192-feature-ab36-results-20261103",
+      "commit": "0ac82e2ef4da148f8a8f7f9c2661e4f038e0cf9d"
+    },
+    {
+      "original": "docs/feature-ab-registry-36",
+      "destination": "source/docs/feature-ab-registry-36",
+      "commit": "464278e8d5bff380b2f4aeea649c0e2352df9eda"
+    },
+    {
+      "original": "docs/feature-ab-unblock-7",
+      "destination": "source/docs/feature-ab-unblock-7",
+      "commit": "2dd2583d722fa5876801d4cc46136098327a6eae"
+    },
+    {
+      "original": "docs/gru-history-and-update-stride",
+      "destination": "source/docs/gru-history-and-update-stride",
+      "commit": "5f375da479b30726eed6c38cafe58829a273fc9d"
+    },
+    {
+      "original": "docs/model-architecture-roadmap",
+      "destination": "source/docs/model-architecture-roadmap",
+      "commit": "a8542f413b2a1211d6223a53cdc98c3fc62c1083"
+    },
+    {
+      "original": "docs/roadmap-training-followups",
+      "destination": "source/docs/roadmap-training-followups",
+      "commit": "67441a9da39bf2612ffe1cff5c531f89562142c3"
+    },
+    {
+      "original": "feat/deeplob",
+      "destination": "source/feat/deeplob",
+      "commit": "2b165b57bee98dc1a09ba309c7ba64c995b9ddeb"
+    },
+    {
+      "original": "feat/training-checkpoint-validation",
+      "destination": "source/feat/training-checkpoint-validation",
+      "commit": "7dc8bdde5c28b74df307c078b1e5211b684ef78f"
+    },
+    {
+      "original": "fix/restore-validation-history",
+      "destination": "source/fix/restore-validation-history",
+      "commit": "822d666ff29f378ae2b13ec3380b761367726dd8"
+    },
+    {
+      "original": "local/AK_research",
+      "destination": "local/AK_research",
+      "commit": "6968343a4e1f6471eef8a99e04c3454d1daa7549"
+    },
+    {
+      "original": "local/main",
+      "destination": "local/main",
+      "commit": "33f4ffdb4c0e7ffdcf54fea82225ab750a5ae803"
+    },
+    {
+      "original": "main",
+      "destination": "source/main",
+      "commit": "a91ded6928695b0f11d498e503e8c5209f55b0c6"
+    },
+    {
+      "original": "refactor/training-statistics-name",
+      "destination": "source/refactor/training-statistics-name",
+      "commit": "21ab3b3a53cf15fef4c65ea13fe03609e073a7d1"
+    }
+  ],
+  "excluded": [
+    {
+      "path": "wnn_connectome_starterpack.zip",
+      "bytes": 33779197334,
+      "reason": "Original competition dataset archive; larger than GitHub normal-Git object limit."
+    },
+    {
+      "path": ".venv/",
+      "reason": "Generated machine-specific Python environment; restore from uv.lock."
+    },
+    {
+      "path": ".pytest_cache/ and .ruff_cache/",
+      "reason": "Generated tool caches."
+    }
+  ],
+  "lossless_substitutions": [
+    {
+      "original": "outputs/deeplob-v2-profile-20261102/ort_profile_2026-11-02_04-03-27_903.json",
+      "stored": "outputs/deeplob-v2-profile-20261102/ort_profile_2026-11-02_04-03-27_903.json.gz",
+      "original_sha256": "15782cbf365d71bd4d642d82839e82c11a40070a092ef8aa75e17fc3a73ab804",
+      "compressed_bytes": 8519182
+    }
+  ],
+  "datasets_in_local_archive": [
+    {
+      "path": "wnn_connectome_starterpack/datasets/train.parquet",
+      "bytes": 29240219011,
+      "crc32": "ed0dc1d8"
+    },
+    {
+      "path": "wnn_connectome_starterpack/datasets/valid_mask.parquet",
+      "bytes": 91972846,
+      "crc32": "f9cbd7d6"
+    },
+    {
+      "path": "wnn_connectome_starterpack/datasets/valid.parquet",
+      "bytes": 5615509128,
+      "crc32": "3a65feaf"
+    }
+  ],
+  "pull_refs": [
+    {
+      "original": "refs/pull/1/head",
+      "destination": "source-pr/1/head",
+      "commit": "0c109cfd71437527ce7b91df7173b0dc3c654ebb"
+    },
+    {
+      "original": "refs/pull/10/head",
+      "destination": "source-pr/10/head",
+      "commit": "822d666ff29f378ae2b13ec3380b761367726dd8"
+    },
+    {
+      "original": "refs/pull/11/head",
+      "destination": "source-pr/11/head",
+      "commit": "67441a9da39bf2612ffe1cff5c531f89562142c3"
+    },
+    {
+      "original": "refs/pull/12/head",
+      "destination": "source-pr/12/head",
+      "commit": "7dc8bdde5c28b74df307c078b1e5211b684ef78f"
+    },
+    {
+      "original": "refs/pull/13/head",
+      "destination": "source-pr/13/head",
+      "commit": "3265122701903e2733d9b67f3c995ac90cc499d5"
+    },
+    {
+      "original": "refs/pull/13/merge",
+      "destination": "source-pr/13/merge",
+      "commit": "704784582cdbf30c5b48b42547ee1affce9af7d7"
+    },
+    {
+      "original": "refs/pull/14/head",
+      "destination": "source-pr/14/head",
+      "commit": "aeea2354630137405cc56d54fc283531247c94b7"
+    },
+    {
+      "original": "refs/pull/15/head",
+      "destination": "source-pr/15/head",
+      "commit": "fe747d08aea751308d2dbe03574cc222d5c15c34"
+    },
+    {
+      "original": "refs/pull/16/head",
+      "destination": "source-pr/16/head",
+      "commit": "d36c1ea6503e62b23b0ea32567a804b29a5295de"
+    },
+    {
+      "original": "refs/pull/16/merge",
+      "destination": "source-pr/16/merge",
+      "commit": "33bcbea35bb27dd89636bfb3c22b200a0040275c"
+    },
+    {
+      "original": "refs/pull/2/head",
+      "destination": "source-pr/2/head",
+      "commit": "4020cf9df825da567db5f84de6796d11b688e4a6"
+    },
+    {
+      "original": "refs/pull/3/head",
+      "destination": "source-pr/3/head",
+      "commit": "7c08cf6ecbee3fa912b162ca615fc58a137bf274"
+    },
+    {
+      "original": "refs/pull/4/head",
+      "destination": "source-pr/4/head",
+      "commit": "001c1daa8cb9b40e86943d5387cd7ad6b2addcca"
+    },
+    {
+      "original": "refs/pull/5/head",
+      "destination": "source-pr/5/head",
+      "commit": "21ab3b3a53cf15fef4c65ea13fe03609e073a7d1"
+    },
+    {
+      "original": "refs/pull/6/head",
+      "destination": "source-pr/6/head",
+      "commit": "a8542f413b2a1211d6223a53cdc98c3fc62c1083"
+    },
+    {
+      "original": "refs/pull/7/head",
+      "destination": "source-pr/7/head",
+      "commit": "5f375da479b30726eed6c38cafe58829a273fc9d"
+    },
+    {
+      "original": "refs/pull/7/merge",
+      "destination": "source-pr/7/merge",
+      "commit": "a4026a6611fa92b7b65f3915043f29a34e1f27a7"
+    },
+    {
+      "original": "refs/pull/8/head",
+      "destination": "source-pr/8/head",
+      "commit": "3c96bfc626915660ab65b3623ca13a4a2d8a4a33"
+    },
+    {
+      "original": "refs/pull/9/head",
+      "destination": "source-pr/9/head",
+      "commit": "2b165b57bee98dc1a09ba309c7ba64c995b9ddeb"
+    }
+  ]
+}

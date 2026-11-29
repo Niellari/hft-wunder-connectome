@@ -1,0 +1,44 @@
+{
+  "passed": true,
+  "before_adamw_steps": [
+    79.0
+  ],
+  "after_adamw_steps": [
+    158.0
+  ],
+  "next_epoch": 3,
+  "history": [
+    1,
+    2
+  ],
+  "checkpoint": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/continued/batch-0000000002",
+  "validation": {
+    "t0": 0.03471909790959883,
+    "t1": 0.2364779330320665,
+    "weighted_pearson": 0.13559851547083265,
+    "blocks": 1,
+    "blocks_with_scored_rows": 1,
+    "selected_rows": 146,
+    "effective_scored_rows": 146,
+    "metric_clip": [
+      -2.0,
+      2.0
+    ],
+    "metric_specification": "global_wp",
+    "aggregation": "mean of two target-wise global clipped Weighted Pearson correlations over all masked rows",
+    "split": "valid",
+    "scoring_policy": "official",
+    "max_sequences": null,
+    "artifact": "/home/andrey/Documents/wunder-connectome/outputs/deeplob-v4-hybrid-integration-20261105/continued/batch-0000000002",
+    "elapsed_seconds": 0.49779265099641634,
+    "rows_seen": 20000,
+    "scope": "full",
+    "epoch": 2,
+    "train_batches_seen": 2,
+    "validation_seq_ids": [
+      6746551
+    ],
+    "validation_sample_batches": 1,
+    "duration_seconds": 0.49779265099641634
+  }
+}
