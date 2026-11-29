@@ -236,5 +236,13 @@
       "destination": "source-pr/9/head",
       "commit": "2b165b57bee98dc1a09ba309c7ba64c995b9ddeb"
     }
+  ],
+  "extracted_dataset_files": [
+    {
+      "path": "data/valid_mask.parquet",
+      "bytes": 91972846,
+      "sha256": "301430165527a6003d44486a8c5051288c31112d327df94fb420e82c018e5251",
+      "source_zip_member": "wnn_connectome_starterpack/datasets/valid_mask.parquet"
+    }
   ]
 }

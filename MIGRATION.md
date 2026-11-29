@@ -30,6 +30,7 @@ push общих изменений в `main`, запрещённый исход�
 |---|---|
 | `outputs/`, включая модели, checkpoint и исследования | Включены в перенос |
 | `model_registry/`, включая веса и ZIP сабмитов | Включён целиком |
+| `data/valid_mask.parquet` | Извлечена из исходного ZIP и включена; 91 972 846 байт, укладывается в лимит 100 МиБ |
 | `.agents/`, `.superpowers/`, материалы участников и starterpack без датасетов | Включены |
 | `wnn_connectome_starterpack.zip` | Остался в исходной локальной папке; около 32 ГиБ, превышает лимит обычного GitHub-файла |
 | `.venv/` | Не включена: около 5,9 ГиБ установленного окружения, восстанавливается из конфигурации зависимостей |
@@ -42,8 +43,9 @@ push общих изменений в `main`, запрещённый исход�
 - `datasets/valid.parquet`: 5 615 509 128 байт;
 - `datasets/valid_mask.parquet`: 91 972 846 байт.
 
-Датасеты не опубликованы этим переносом. Это не означает, что они утрачены.
-Для воспроизведения нужен исходный starterpack; при его распространении также
+`train.parquet` и `valid.parquet` не опубликованы этим переносом. Это не означает,
+что они утрачены. Маска validation включена отдельно. Для воспроизведения нужен
+исходный starterpack; при его распространении также
 необходимо учитывать правила организаторов соревнования. Из корня клона:
 
 ```sh
@@ -52,8 +54,6 @@ unzip -p /path/to/wnn_connectome_starterpack.zip \
   wnn_connectome_starterpack/datasets/train.parquet > data/train.parquet
 unzip -p /path/to/wnn_connectome_starterpack.zip \
   wnn_connectome_starterpack/datasets/valid.parquet > data/valid.parquet
-unzip -p /path/to/wnn_connectome_starterpack.zip \
-  wnn_connectome_starterpack/datasets/valid_mask.parquet > data/valid_mask.parquet
 uv sync --locked
 ```
 
